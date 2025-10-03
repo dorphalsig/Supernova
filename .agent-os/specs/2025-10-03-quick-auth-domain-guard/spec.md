@@ -9,16 +9,16 @@ Implement quick-auth ping and provider domain guard to determine app entry flow 
 
 ## User Stories
 
-### Splash Auth & Domain Integrity
-As an IPTV subscriber, I want the app to validate my credentials quickly and decide whether to keep or reset my local catalog based on provider domain, so that I get a reliable startup flow and avoid stale or mixed data.
+### Splash Auth, Domain Integrity & Profile Gate
+As an IPTV subscriber, I want the app to validate my credentials quickly, honor provider-domain safety rules, and surface any profile requirements before entering Home, so that I get a reliable startup flow without stale data or missed profile actions.
 
-Detailed workflow: On launch, perform XC quick-auth (no action) using stored creds; if OK and domain unchanged → proceed to Home/Profile; if domain changed → wipe catalog and force initial sync; if INVALID → goto Config; if ERROR/timeout → Offline with Retry.
+Detailed workflow: On launch, perform XC quick-auth (no action) using stored creds. If OK and domain unchanged → check profiles: when multiple profiles need attention, route to Profile selection, enforce completion, then unlock Home; when no outstanding profile requirement, enter Home directly. If domain changed → wipe catalog, force initial sync, and route into Profile selection before Home once requirements are satisfied. If INVALID → goto Config. If ERROR/timeout → Offline with Retry.
 
 ## Spec Scope
 
 1. **Quick-auth ping** - Call XC `/player_api.php` without action to read `auth.status` and map to `AuthStatus`.
 2. **Provider domain guard** - Compare current provider domain with stored domain; same → keep data; different → wipe DB and re-sync.
-3. **Splash UI states** - Show status text and Retry on failure; route to Profile/Home/Config/Offline per result.
+3. **Splash UI states & profile gate** - Show status text and Retry on failure; on OK enforce Profile selection when required and only unlock Home after completion; otherwise route to Config/Offline per result.
 4. **SecureStorage integration** - Read creds and store domain; no logging of secrets.
 
 ## Out of Scope
@@ -27,7 +27,15 @@ Detailed workflow: On launch, perform XC quick-auth (no action) using stored cre
 
 ## Expected Deliverable
 
-1. Splash performs quick-auth and applies domain guard decisions deterministically.
-2. Catalog wipe and forced initial sync occur only when domain changes.
-3. Offline and invalid-credentials states render with Retry and correct routing.
+1. Splash performs quick-auth, applies domain guard decisions, and routes through Profile selection whenever outstanding profile actions exist before unlocking Home.
+2. Catalog wipe and forced initial sync occur only when domain changes, after which Profile selection is re-run before Home.
+3. Offline and invalid-credentials states render with Retry and correct routing across Config, Offline, Profile, and Home outcomes.
+
+## Spec Review Checklist (Re-run)
+
+- [x] Splash covers OK → Profile selection when profile actions are required.
+- [x] Splash covers OK → Home only after profile requirements are satisfied.
+- [x] Splash covers Invalid/Missing credentials → Config.
+- [x] Splash covers network/timeout errors → Offline with Retry.
+- [x] Domain change forces catalog wipe + initial sync before returning to Profile/Home.
 
