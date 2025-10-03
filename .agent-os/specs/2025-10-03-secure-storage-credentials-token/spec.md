@@ -5,7 +5,7 @@
 
 ## Overview
 
-Implement secure storage for XC credentials and an optional TMDB token override using Android Keystore (AES-GCM) with the `SecureStorage` interface.
+Implement secure storage for XC credentials and an optional TMDB token override using Android Keystore (AES-GCM) with the `SecureStorage` interface defined in §15 of the Architecture Design Document.
 
 ## User Stories
 
@@ -16,7 +16,7 @@ Detailed workflow: On config, store creds via `SecureStorage.put`; on startup, r
 
 ## Spec Scope
 
-1. **Interface** - `SecureStorage { put(key: String, value: ByteArray); get(key: String): ByteArray?; remove(key: String) }`.
+1. **Interface** - `SecureStorage { fun put(key: String, value: ByteArray); fun get(key: String): ByteArray?; fun remove(key: String) }` (no listeners or extra helpers).
 2. **Keystore** - AES-GCM keys per install; no plaintext at rest; avoid logging.
 3. **Integration** - XC quick-auth and TMDB clients consume values; Instrumented tests via `SecureStorageTestKit`.
 
@@ -26,7 +26,8 @@ Detailed workflow: On config, store creds via `SecureStorage.put`; on startup, r
 
 ## Expected Deliverable
 
-1. Secrets stored/retrieved/removed securely; survive process death.
-2. TMDB token override honored when present; never logged.
-3. Instrumented tests validate round-trip and persistence.
+1. Secrets stored/retrieved/removed through the AES-GCM backed `SecureStorage`; survive process death without exposing plaintext.
+2. Domain changes detected by quick-auth trigger the mandated catalog wipe with SecureStorage state refreshed to match the new provider domain.
+3. TMDB token override honored when present; never logged.
+4. Instrumented tests validate AES-GCM round-trip, persistence, and domain-change wipe behavior.
 
