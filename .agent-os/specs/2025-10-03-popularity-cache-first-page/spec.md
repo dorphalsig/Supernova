@@ -5,25 +5,25 @@
 
 ## Overview
 
-Implement a popularity cache to rank items for the first two screenfuls of rails, updating incrementally and weekly to guide rail ordering and hero candidates.
+Implement a popularity cache to rank items for the first screenfuls of rails, refreshing from TMDB trending data to guide early rail ordering.
 
 ## User Stories
 
 ### Relevant First Impressions
 As a viewer, I want the most popular items surfaced early so that discovery feels relevant without manual sorting.
 
-Detailed workflow: Compute popularity scores from TMDB trending and local signals; write to `PopularityCache`; materializer uses this to order the first two screenfuls; beyond that, stable category order applies.
+Detailed workflow: When the TMDB refresh pipeline completes (architecture §§6‑7), invoke `PopularityRefresher.recomputeFirstPage()` to translate the refreshed TMDB trending payloads into scores. Persist them into `PopularityCache`, then allow `RailMaterializer.rebuildRails(...)` to consume those scores for the first screenfuls; beyond that, stable category ordering applies.
 
 ## Spec Scope
 
-1. **Popularity computation** - `PopularityRefresher.recomputeFirstPage()` aggregates signals into scores.
-2. **Cache schema** - Use `PopularityCache(content_type, content_id, score, as_of_epoch)` with unique index.
-3. **Integration** - Materializer reads cache; rail ordering influenced for first two screenfuls.
-4. **Refresh cadence** - Incremental updates after TMDB fetches; weekly recompute.
+1. **Popularity computation** - `PopularityRefresher.recomputeFirstPage()` derives scores solely from TMDB trending responses captured during the refresh pipeline.
+2. **Cache schema** - Persist results in `PopularityCache(content_type, content_id, score, as_of_epoch)` with unique (`content_type`, `content_id`).
+3. **Integration** - `RailMaterializer` reads `PopularityCache` to drive ordering for the first screenfuls before falling back to stable category order.
+4. **Refresh cadence** - Trigger recompute immediately after TMDB trending/config ingestion and ensure the weekly TMDB job re-runs the popularity update in the post-ingest order (FTS → popularity → rails).
 
 ## Out of Scope
 
-- Personalized ranking beyond first two screenfuls.
+- Personalized ranking beyond the first screenfuls governed by the cache.
 
 ## Expected Deliverable
 
