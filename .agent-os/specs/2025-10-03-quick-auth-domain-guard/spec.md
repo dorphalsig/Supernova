@@ -5,29 +5,47 @@
 
 ## Overview
 
-Implement quick-auth ping and provider domain guard to determine app entry flow and protect local catalog integrity when provider identity changes.
+Implement the splash quick-auth probe that pings the XC `/player_api.php` endpoint without an action to validate credentials and ensure provider domain changes trigger the mandated data wipe before continuing into the app shell.
 
 ## User Stories
 
-### Splash Auth & Domain Integrity
-As an IPTV subscriber, I want the app to validate my credentials quickly and decide whether to keep or reset my local catalog based on provider domain, so that I get a reliable startup flow and avoid stale or mixed data.
+### Returning subscriber completes splash quickly
+As an authenticated IPTV subscriber, I want the splash screen to confirm my credentials and network reachability in under a second so that I can enter the Home experience without re-entering my login details.
 
-Detailed workflow: On launch, perform XC quick-auth (no action) using stored creds; if OK and domain unchanged → proceed to Home/Profile; if domain changed → wipe catalog and force initial sync; if INVALID → goto Config; if ERROR/timeout → Offline with Retry.
+The splash screen streams a quick-auth request using the stored username and password, reads only the `auth.status` field, and transitions when the response is handled as defined below while displaying inline status text.
 
-## Spec Scope
+### Provider domain guard prevents stale catalogs
+As a subscriber who switches providers, I want Supernova to detect that the domain has changed so that stale channel catalogs and watch data are cleared before the new initial sync begins.
 
-1. **Quick-auth ping** - Call XC `/player_api.php` without action to read `auth.status` and map to `AuthStatus`.
-2. **Provider domain guard** - Compare current provider domain with stored domain; same → keep data; different → wipe DB and re-sync.
-3. **Splash UI states** - Show status text and Retry on failure; route to Profile/Home/Config/Offline per result.
-4. **SecureStorage integration** - Read creds and store domain; no logging of secrets.
+When the quick-auth ping succeeds but the resolved domain differs from the previously persisted `Provider.domain`, the app must wipe catalog tables, secure items tied to the previous provider, and enqueue a fresh initial sync before allowing progression to Home.
+
+### Splash Auth, Domain Integrity & Profile Gate
+As an IPTV subscriber, I want the app to validate my credentials quickly, honor provider-domain safety rules, and surface any profile requirements before entering Home, so that I get a reliable startup flow without stale data or missed profile actions.
+
+When multiple profiles exist and any of them require attention, the app must rou
 
 ## Out of Scope
 
-- Multi-provider merge; full login UI beyond quick-config; DVR or EPG grid.
+- Implementing the Config flow UI beyond invoking it on invalid credentials.
+- Any ingestion or sync routines beyond queuing the required initial sync action when the domain changes.
+- Persisting or encrypting credentials (covered by secure storage specification).
 
 ## Expected Deliverable
 
-1. Splash performs quick-auth and applies domain guard decisions deterministically.
-2. Catalog wipe and forced initial sync occur only when domain changes.
-3. Offline and invalid-credentials states render with Retry and correct routing.
+1. **Launch Splash → Quick-auth probe**
+   - Call `XC /player_api.php` (no action) with stored credentials; read `auth.status`.
+
+2. **When `auth.status == OK`:**
+   1) **Provider Domain Guard**
+      - If resolved provider domain **matches** stored domain: retain catalog and continue.
+      - If resolved provider domain **differs**: wipe catalog DB + provider-scoped secure items, enqueue **Initial Sync**, and wait for fresh metadata before evaluating profiles.
+   2) **Profile Gate (multi-profile aware)**
+      - Evaluate all accessible profiles for required actions (e.g., PIN reset, ToS acceptance, parental confirmation, missing profile metadata).
+      - **If any profile requires attention:** route to **Profile selection**, block Home, and resume gating after each completion until **no profiles** remain with outstanding requirements.
+      - **If no profiles require attention:** proceed to **Home**.
+   - **Hand-off to Home occurs only after** (a) domain guard is satisfied (including any post-sync), and (b) **all profile requirements are resolved**.
+
+3. **When `auth.status == INVALID` or credentials missing:** route to **Config** (reauthentication).
+
+4. **When quick-auth error/timeout/unreachable:** show **Offline** surface with **Retry** (keeps user on Splash).
 

@@ -1,4 +1,3 @@
 # Spec Summary (Lite)
 
-Stream-parse XC catalog (live, VOD, series, series info) and XMLTV EPG, persisting in Room with batched transactions and shadow table swaps, then refresh FTS, recompute popularity, and rebuild rails to keep local data fresh and UI deterministic.
-
+Implement streaming XC catalog and XMLTV ingestion that batches writes into Room, maintains SyncState cursors, and runs post-ingest FTS, popularity, and rail refresh hooks without violating provider rate limits.
