@@ -4,19 +4,19 @@ This is the database schema implementation for the spec detailed in @.agent-os/s
 
 ## Changes
 
-- Create core tables: Provider, Profile, Stream, VodItem, Series, Episode, Program, TmdbMetadata, Rail, RailEntry, PopularityCache, SyncState, HeroImpression, SecureItem.
-- Create `SearchFts` virtual table: `FTS4` (`unicode61`, `remove_diacritics=2`) with `content="ContentIndex"`.
-- Indexes and uniqueness per Architecture §7.
+- Introduce Room entities mirroring Architecture §7.1 tables with Room annotations for primary keys, indices, and foreign keys (e.g., `Episode.series_id` → `Series.id`).
+- Add the `SearchFts` virtual table configured with `FTS4` external content referencing a consolidated `ContentIndex` view/table for titles, cast, and keywords.
+- Define migrations from an empty database to version 1 that create all tables, constraints, and triggers atomically.
 
 ## Specifications
 
-- Enforce unique constraints: RailEntry (`rail_id`, `profile_id` NULLS FIRST, `position`); PopularityCache (`content_type`, `content_id`).
-- Indexes: title/category/tmdb_id where specified; program channel+start composite.
-- Foreign keys: Episode→Series.id; RailEntry→Rail.id; RailEntry→Profile.id; referential integrity enforced.
-- FTS triggers: external-content triggers to mirror changes into `SearchFts`.
+- Use `@Entity(tableName = "stream", primaryKeys = ["id"])` style declarations with `@Index` annotations matching each listed index name (`idx_stream_title`, `idx_vod_tmdb`, etc.).
+- Implement `@Fts4(contentEntity = ContentIndex::class, tokenizer = "unicode61", tokenizerArgs = ["remove_diacritics=2"])` for the search table and create external triggers to sync on insert/update/delete.
+- Write SQL migration scripts (or `Migration` objects) that create uniqueness constraints via `UNIQUE` indexes (`uniq_rail_pos`, `idx_pop_content`) and ensure foreign keys enforce cascade deletes where required by architecture (e.g., `Program.epg_channel_id`).
 
 ## Rationale
 
-- Schema mirrors normative Architecture for deterministic rails, efficient lookups, and robust search.
-- FTS boosts ensure relevant ranking; constraints protect data integrity.
+- Aligns Room schema with the normative Data Model so ingestion, rails, and search features share a consistent storage layer.
+- FTS4 external content keeps write amplification low while supporting the mandated ranking multipliers for responsive search.
+- Atomic migrations guarantee deterministic schema setup for TestGate SQL/FTS audits and prevent partial table creation during app upgrades.
 
