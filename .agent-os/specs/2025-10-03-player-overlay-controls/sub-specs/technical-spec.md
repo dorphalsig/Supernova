@@ -4,9 +4,10 @@ This is the technical specification for the spec detailed in @.agent-os/specs/20
 
 ## Technical Requirements
 
-- API: `PlayerController` interfaces (play, pause, seekBy, audioTracks, subtitleTracks, selectAudioTrack, selectSubtitleTrack) per Architecture §12.1.
-- Overlay behavior: Controls row per §5.5; scrub bar; Info opens EPG (Live) or details (VOD).
-- Remote keys: Map global keys per §12.2 via MediaSession and key handling in player view.
-- State: Track selection persisted per session by type; no cross-session persistence.
-- UI: Compose components sized for TV; accessible contentDescription; I18n via stringResource.
+- Build overlay composables using Compose Material3 TV components; align layout with §5.5 (bottom row, top info bar optional) and ensure focus order flows left→right, top→bottom.
+- Hook remote key events via `MediaSession` callbacks and `Modifier.onPreviewKeyEvent` to map Play/Pause, FF, RW, Menu, Info, Back, and Channel ± keys per §12.2.
+- Implement track panels as modal side sheets listing `TrackInfo` entries; selecting a track calls `PlayerController.selectAudioTrack()` or `selectSubtitleTrack()` (null disables subtitles) and updates local state.
+- Seek operations call `PlayerController.seekBy(±10_000)` for both overlay buttons and hardware FF/RW keys; display scrub bar progress using player position flow.
+- Overlay visibility uses coroutine timers to auto-hide after 5 seconds of inactivity; Back key toggles overlay before closing playback screen.
+- Tests simulate key events and verify interactions via fake `PlayerController`; Compose UI tests ensure focus traversal and TalkBack content descriptions exist for each control.
 
