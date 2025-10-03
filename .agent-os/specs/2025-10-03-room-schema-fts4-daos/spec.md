@@ -5,29 +5,37 @@
 
 ## Overview
 
-Implement the Room database schema and FTS4 virtual table with DAO interfaces exactly as defined in the Architecture document to enable local-first operation and fast search.
+Establish the canonical Room database for Supernova, implementing the mandated entities, indexes, and FTS4 virtual table so domain modules can query live streams, VOD, series, rails, popularity, and hero history exactly as defined by the architecture contracts.
 
 ## User Stories
 
-### Stable Local Catalog & Search
-As a developer and user, I want a well-defined local schema and FTS search so that UI screens load instantly and search results are relevant and fast.
+### Domain layer loads canonical data
 
-Detailed workflow: Define entities (Provider, Profile, Stream, VodItem, Series, Episode, Program, TmdbMetadata, Rail, RailEntry, PopularityCache, SyncState, HeroImpression, SecureItem) and FTS4 `SearchFts`. Implement DAO interfaces with simple PK, FTS MATCH, and `ORDER BY position` queries.
+As a domain developer, I want deterministic Room entities and DAO contracts so that the domain module can expose streams, rails, search hits, and hero impressions without leaking data-layer concerns.
+
+DAO implementations must match the domain interfaces, rely on simple indexed queries, and back the TV UI use cases described in the architecture document.
+
+### Search returns results instantly
+
+As a viewer using the search route, I want relevant results to appear immediately so that I can jump to live channels or on-demand content without delays.
+
+The Room schema must include the `SearchFts` virtual table with FTS4 `unicode61` tokenizer, external content triggers, and ranking boosts to guarantee ≤30 matches sorted per bm25 weights.
 
 ## Spec Scope
 
-1. **Entities & tables** - Create all tables and indexes per §7 of Architecture.
-2. **FTS4 virtual table** - Implement `SearchFts(content="ContentIndex", title_norm, cast, keywords)` with ranking boosts.
-3. **DAO interfaces** - Provide DAO contracts under `:domain` and implementations in `:data`.
-4. **Triggers** - External-content triggers to maintain FTS parity.
+1. **Room Entities & Indices** - Define `Provider`, `Profile`, `Stream`, `VodItem`, `Series`, `Episode`, `Program`, `TmdbMetadata`, `Rail`, `RailEntry`, `PopularityCache`, `SyncState`, `HeroImpression`, and `SecureItem` with exact columns and uniqueness constraints.
+2. **FTS4 Search Table** - Implement the `SearchFts` external-content virtual table with required triggers and ranking multipliers (`title_norm×2.0`, `keywords×1.2`, `cast×1.0`).
+3. **DAO Implementations** - Provide Room DAO classes that satisfy `RailEntryDao`, `StreamDao`, `VodDao`, `SeriesDao`, `ProgramDao`, and `SearchDao` signatures with simple indexed queries.
+4. **Schema Tests** - Supply migration/DAO tests validating table creation, unique constraints, FTS triggers, and DAO method behavior using the testing harness utilities.
 
 ## Out of Scope
 
-- New tables not in Architecture; advanced queries; migration paths beyond initial.
+- Network ingestion or synchronization workflows that populate the tables.
+- ViewModel or UI wiring that consumes the DAOs.
+- Secure storage keystore implementation (handled separately).
 
 ## Expected Deliverable
 
-1. Room compiles with schema matching the spec; indexes and constraints enforced.
-2. DAOs return correct results and ordering; FTS ranking follows boosts.
-3. Tests validate FTS parity and DAO behavior using harness utilities.
+1. Room database module exposing the full schema, DAOs, and migrations with automated tests covering entity creation, FTS maintenance, and DAO query correctness.
+2. Verified schema dump or migration test ensuring constraints (unique rail positions, popularity uniqueness, provider domain PK) align with the architecture definitions.
 
