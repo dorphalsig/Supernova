@@ -30,6 +30,8 @@ import probe.errorCode
 class PlayResult {
     var error: String? = null
     var responseMs: Long? = null
+    var redirects = 0
+    var otherServer = false
     var firstFrameMs: Long? = null
     var soundMs: Long? = null
     var video = "no video track"
@@ -49,6 +51,7 @@ class PlayResult {
         append(if (started) "started" else "did not start")
         error?.let { append(", error $it") }
         responseMs?.let { append(", answer ${it}ms") }
+        if (redirects > 0) append(", redirected $redirects times" + if (otherServer) " to another server" else "")
         firstFrameMs?.let { append(", picture ${it}ms") }
         soundMs?.let { append(", sound ${it}ms") }
         append(", video $video, audio ${audio.ifEmpty { listOf("none") }.joinToString("+")} ($audioTracks tracks)")
@@ -82,7 +85,16 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
         .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
         .addNetworkInterceptor { chain ->
             val response = chain.proceed(chain.request())
-            if (result.responseMs == null && !response.isRedirect) result.responseMs = SystemClock.elapsedRealtime() - startedAt
+            if (result.responseMs == null) {
+                // Where the answer came from says whether the provider or its streaming server refused. No address is kept.
+                if (response.isRedirect) {
+                    result.redirects++
+                } else {
+                    result.responseMs = SystemClock.elapsedRealtime() - startedAt
+                    val first = chain.call().request().url
+                    result.otherServer = chain.request().url.let { it.host != first.host || it.port != first.port }
+                }
+            }
             response
         }
         .build()
@@ -155,7 +167,7 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
     }
 
     private fun create(): ExoPlayer = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(OkHttpDataSource.Factory(client).setTransferListener(received)))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(OkHttpDataSource.Factory(client).setUserAgent(probe.AGENT).setTransferListener(received)))
         // The player's share of the memory budget (DEC-19).
         .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(100 * 1024 * 1024).build())
         .build()
