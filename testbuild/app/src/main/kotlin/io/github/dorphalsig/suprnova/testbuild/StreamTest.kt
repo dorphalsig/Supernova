@@ -2,6 +2,9 @@ package io.github.dorphalsig.suprnova.testbuild
 
 import android.os.SystemClock
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runInterruptible
 import kotlinx.serialization.json.JsonArray
@@ -85,6 +88,8 @@ class StreamTest(
                 pause()
             }
         }
+        // Runs whenever any channel can be opened, also if only one of them plays.
+        catalogDuringPlayback(played.ifEmpty { channels }, preferred)
         titles()
         if (played.isEmpty()) {
             report.add(section, "No channel played, so the connection tests were skipped.")
@@ -92,7 +97,6 @@ class StreamTest(
         }
         zapping(played, preferred)
         freeing(played, preferred)
-        catalogDuringPlayback(played.first(), preferred)
         longPlay(played.first(), preferred, longPlayMinutes)
         streams.stop()
     }
@@ -173,25 +177,63 @@ class StreamTest(
         }
     }
 
-    /** One catalog request while a stream plays. No second stream is opened. */
-    private suspend fun catalogDuringPlayback(channel: Entry, extension: String) {
-        progress("A catalog request while a channel plays")
-        streams.open(live(channel, extension))
-        val r = streams.watch(8)
-        val before = r.rebuffers
-        val request = try {
-            runInterruptible(Dispatchers.IO) { xc.json("action" to Kind.LIVE.categories) }.first.let { "ok in ${it.totalMs} ms" }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            errorCode(e)
+    /** Catalog requests while one stream plays, alone and several at once. No second stream is opened. */
+    private suspend fun catalogDuringPlayback(candidates: List<Entry>, extension: String) {
+        progress("Catalog requests while a channel plays")
+        // A provider may refuse a single attempt, so a few are made before giving up.
+        var r: PlayResult? = null
+        for (attempt in 0 until 12) {
+            if (attempt > 0) pause()
+            streams.open(live(candidates[attempt % candidates.size], extension))
+            r = streams.watch(8)
+            if (r.started && r.error == null) break
         }
-        val during = login()?.activeCons
+        if (r == null || !r.started || r.error != null) {
+            report.add(section, "catalog requests during playback: not tried, because no channel played in 12 attempts (${r?.error})")
+            pause()
+            return
+        }
+        val idle = login()?.activeCons
+        // The same length of time without and with requests, so that the two can be compared.
+        var buffered = r.rebuffers
+        var stalled = r.stalledMs
+        fun interruptions(): String {
+            val line = "${r.rebuffers - buffered} rebuffers (${r.stalledMs - stalled}ms)"
+            buffered = r.rebuffers
+            stalled = r.stalledMs
+            return line
+        }
         streams.watch(30)
+        val quiet = interruptions()
+        val categories = db.sample(Kind.MOVIE, 8).mapNotNull { it.category }.distinct()
+        val results = HashMap<String, Int>()
+        var during: Int? = null
+        val from = SystemClock.elapsedRealtime()
+        coroutineScope {
+            val requests = categories.map { category ->
+                async(Dispatchers.IO) {
+                    try {
+                        runInterruptible { xc.fetch("playing-$category.json", "action" to Kind.MOVIE.list, "category_id" to category) }.second.delete()
+                        "ok"
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        errorCode(e)
+                    }
+                }
+            }
+            during = login()?.activeCons
+            requests.awaitAll().forEach { results.merge(it, 1, Int::plus) }
+        }
+        val took = SystemClock.elapsedRealtime() - from
+        streams.watch((30 - took / 1000).toInt().coerceAtLeast(0))
+        val loaded = interruptions()
         report.add(
             section,
-            "catalog request during playback: $request; active connections then: $during; in the next 30 s the stream " +
-                "${if (r.error == null && !r.ended) "went on" else "stopped (${r.error ?: "ended"})"}, rebuffers ${r.rebuffers - before}",
+            "${categories.size} catalog requests at once during playback: $results in $took ms; active connections: $idle while only playing, " +
+                "$during during the requests; the stream " +
+                "${if (r.error == null && !r.ended) "went on" else "stopped (${r.error ?: "ended"})"}; " +
+                "30 s without requests: $quiet, 30 s with them: $loaded",
         )
         pause(5000)
     }

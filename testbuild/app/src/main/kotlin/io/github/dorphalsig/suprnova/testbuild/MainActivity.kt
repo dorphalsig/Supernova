@@ -34,6 +34,7 @@ import probe.CatalogTest
 import probe.GuideTest
 import probe.Kind
 import probe.LogoTest
+import probe.ParallelTest
 import probe.Report
 import probe.SearchTest
 import probe.Xc
@@ -43,7 +44,7 @@ import probe.readList
 import java.io.File
 import timber.log.Timber
 
-private enum class Step { DEVICE, CATALOG, STREAMS, SCREEN, SEARCH, PICTURES, GUIDE }
+private enum class Step { DEVICE, CATALOG, PARALLEL, STREAMS, SCREEN, SEARCH, PICTURES, GUIDE }
 
 /** Plain screens made for a remote control. This is a measuring tool, not the app. */
 class MainActivity : ComponentActivity() {
@@ -52,6 +53,7 @@ class MainActivity : ComponentActivity() {
     private var server: ReportServer? = null
     private var listening = false
     private var providerGuide = true
+    private var database = "catalog.db"
     private val store by lazy { LoginStore(this) }
     private val report = Report()
     private val http by lazy { httpClient() }
@@ -73,6 +75,8 @@ class MainActivity : ComponentActivity() {
         val asked = intent.getStringExtra("steps")
         if (asked != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
             providerGuide = "GUIDE_PUBLIC" !in asked
+            // Debug builds can load into a second database, so that the stored catalog stays.
+            if (intent.getStringExtra("db") == "scratch") database = "scratch.db"
             run(Step.entries.filter { it.name in asked || it == Step.GUIDE && "GUIDE_PUBLIC" in asked })
         }
     }
@@ -146,13 +150,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun menu(note: String = "") {
-        val all = button("Run everything (about 30 minutes)") { run(Step.entries) }
+        val all = button("Run everything (about 35 minutes)") { run(Step.entries) }
         show(
             column(
                 text("Suprnova Test", 28f),
                 text("Do not watch on this login while the test runs. Press Back to stop a test.$note"),
                 all,
-                button("Only device and catalog") { run(listOf(Step.DEVICE, Step.CATALOG)) },
+                button("Only device and catalog") { run(listOf(Step.DEVICE, Step.CATALOG, Step.PARALLEL)) },
                 button("Only streams (needs the catalog)") { run(listOf(Step.DEVICE, Step.STREAMS)) },
                 button("Only screen speed, search, pictures and guide (needs the catalog)") {
                     run(listOf(Step.SCREEN, Step.SEARCH, Step.PICTURES, Step.GUIDE))
@@ -215,7 +219,7 @@ class MainActivity : ComponentActivity() {
                 if (!running.isActive) throw CancellationException()
                 runOnUiThread { screen.status.text = message }
             }
-            val db = CatalogDb(File(filesDir, "catalog.db").path)
+            val db = CatalogDb(File(filesDir, database).path)
             val xc = Xc(account, http, work)
             var note = " The report is ready."
             try {
@@ -228,6 +232,10 @@ class MainActivity : ComponentActivity() {
                                     runInterruptible(Dispatchers.IO) { accountReport(xc) }
                                 }
                                 Step.CATALOG -> runInterruptible(Dispatchers.IO) { CatalogTest(xc, db, report, filesDir, progress).run() }
+                                Step.PARALLEL -> runInterruptible(Dispatchers.IO) {
+                                    val log = Timber.tag("SuprnovaLoad")
+                                    ParallelTest(xc, db, report, progress, info = { log.i(it) }, debug = { log.d(it) }).run()
+                                }
                                 Step.STREAMS -> {
                                     screen = runningScreen()
                                     Streams(this@MainActivity, http, screen.surface, account.base).use { streams ->

@@ -54,9 +54,14 @@ class CatalogTest(
         var noEpg = 0
         var bad = 0
         var count = 0
-        db.Writer().use { writer ->
+        var addNanos = 0L
+        var countingNanos = 0L
+        val writer = db.Writer()
+        writer.use {
             bad = readList(file, kind) { e ->
+                val begin = System.nanoTime()
                 writer.add(e)
+                val added = System.nanoTime()
                 if (!ids.add(e.id)) duplicates++
                 if (e.tmdb == null) noTmdb++
                 if (e.icon == null) noIcon++
@@ -64,10 +69,19 @@ class CatalogTest(
                 if (e.category !in categories) unknownCategory++
                 if (e.epg == null) noEpg++
                 prefixTag(e.name)?.let { tags.merge(it, 1, Int::plus) }
+                addNanos += added - begin
+                countingNanos += System.nanoTime() - added
             }
             count = writer.count
         }
-        report.add(section, "${kind.key} read and store: ${millisSince(start)} ms for $count entries, $bad unusable")
+        val total = millisSince(start)
+        report.add(section, "${kind.key} read and store: $total ms for $count entries, $bad unusable")
+        fun ms(nanos: Long) = nanos / 1_000_000
+        report.add(
+            section,
+            "${kind.key} read and store, by part: reading JSON ${total - ms(addNanos + countingNanos)} ms, cleaning names ${ms(writer.cleanNanos)} ms, " +
+                "rows ${ms(writer.rowNanos)} ms, search index ${ms(writer.wordNanos)} ms, commits ${ms(writer.commitNanos)} ms, test counting ${ms(countingNanos)} ms",
+        )
         report.add(
             section,
             "${kind.key} faults: duplicate ids $duplicates, without TMDB ID $noTmdb, without picture $noIcon, adult $adult, " +

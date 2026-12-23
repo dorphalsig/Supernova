@@ -248,7 +248,12 @@ class Streams(
             while (r.error == null && !r.ended && SystemClock.elapsedRealtime() - from < seconds * 1000L) delay(200)
             r.playedMs = since()
         }
-        if (bufferingSince != 0L) r.stalledMs += SystemClock.elapsedRealtime() - bufferingSince
+        // Counts a pause that is still running, and only once if watch() is called again.
+        if (bufferingSince != 0L) {
+            val now = SystemClock.elapsedRealtime()
+            r.stalledMs += now - bufferingSince
+            bufferingSince = now
+        }
         return r
     }
 
