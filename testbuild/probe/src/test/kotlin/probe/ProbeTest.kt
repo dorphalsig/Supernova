@@ -151,6 +151,29 @@ class ProbeTest {
     }
 
     @Test
+    fun serverNamesHoldNoAddress() {
+        fun url(s: String) = Account(s, USER, PASSWORD).base
+        val labels = ServerLabels(url("http://tv.provider.example:8080"))
+        assertEquals("provider", labels.label(url("http://tv.provider.example:8080")))
+        assertEquals("redirect target 1", labels.label(url("http://192.0.2.7:25461")))
+        assertEquals("redirect target 2", labels.label(url("http://tv.provider.example:9000")))
+        assertEquals("redirect target 1", labels.label(url("http://192.0.2.7:25461")))
+        assertEquals("nginx", labels.software("nginx/1.24 (Ubuntu)"))
+        assertNull(labels.software("edge7.provider.example"))
+        assertNull(labels.software(null))
+    }
+
+    @Test
+    fun errorPagesLoseAddressesAndLogin() {
+        val provider = Account("http://tv.provider.example:8080", USER, PASSWORD)
+        val page = "<html><style>p{}</style><h1>511 Network Authentication Required</h1><p>$USER / $PASSWORD denied on " +
+            "tv.provider.example (192.0.2.7:80), see http://help.example/x</p><hr>nginx/1.24.0</html>"
+        val said = ServerLabels(provider.base).excerpt(page, provider.stream("live", "42", "ts"))
+        assertTrue(said, said.startsWith("511 Network Authentication Required"))
+        for (hidden in listOf(USER, PASSWORD, "example", "192.0.2.7", "http")) assertFalse(said, hidden in said)
+    }
+
+    @Test
     fun guideTimesUseTheirOffset() {
         assertEquals(xmltvTime("20261223100000 +0000"), xmltvTime("20261223110000 +0100"))
         assertNull(xmltvTime("soon"))

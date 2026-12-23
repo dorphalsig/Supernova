@@ -1,6 +1,8 @@
 package io.github.dorphalsig.suprnova.testbuild
 
+import android.content.pm.ApplicationInfo
 import android.os.Bundle
+import android.util.Log
 import android.text.InputType
 import android.view.Gravity
 import android.view.SurfaceView
@@ -39,6 +41,7 @@ import probe.errorCode
 import probe.httpClient
 import probe.readList
 import java.io.File
+import timber.log.Timber
 
 private enum class Step { DEVICE, CATALOG, STREAMS, SCREEN, SEARCH, PICTURES, GUIDE }
 
@@ -48,6 +51,7 @@ class MainActivity : ComponentActivity() {
     private var job: Job? = null
     private var server: ReportServer? = null
     private var listening = false
+    private var providerGuide = true
     private val store by lazy { LoginStore(this) }
     private val report = Report()
     private val http by lazy { httpClient() }
@@ -56,6 +60,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Info messages are sparse and always written. Debug messages only in a debug build.
+        if (Timber.treeCount == 0) Timber.plant(Logs(if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) Log.DEBUG else Log.INFO))
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -63,6 +69,12 @@ class MainActivity : ComponentActivity() {
             }
         })
         if (store.load() == null) setup() else menu()
+        // A debug build can be told to run some steps only: am start ... --es steps PICTURES,GUIDE_PUBLIC
+        val asked = intent.getStringExtra("steps")
+        if (asked != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            providerGuide = "GUIDE_PUBLIC" !in asked
+            run(Step.entries.filter { it.name in asked || it == Step.GUIDE && "GUIDE_PUBLIC" in asked })
+        }
     }
 
     override fun onDestroy() {
@@ -218,7 +230,7 @@ class MainActivity : ComponentActivity() {
                                 Step.CATALOG -> runInterruptible(Dispatchers.IO) { CatalogTest(xc, db, report, filesDir, progress).run() }
                                 Step.STREAMS -> {
                                     screen = runningScreen()
-                                    Streams(this@MainActivity, http, screen.surface).use { streams ->
+                                    Streams(this@MainActivity, http, screen.surface, account.base).use { streams ->
                                         val test = StreamTest(xc, db, streams, report, progress)
                                         test.run()
                                         heard.putAll(test.heard)
@@ -230,7 +242,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 Step.SEARCH -> runInterruptible(Dispatchers.IO) { SearchTest(db, report, progress).run() }
                                 Step.PICTURES -> runInterruptible(Dispatchers.IO) { LogoTest(account, http, db, report, progress).run() }
-                                Step.GUIDE -> runInterruptible(Dispatchers.IO) { GuideTest(account, http, db, report, work, progress).run() }
+                                Step.GUIDE -> runInterruptible(Dispatchers.IO) { GuideTest(account, http, db, report, work, progress, providerGuide = providerGuide).run() }
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -314,7 +326,7 @@ class MainActivity : ComponentActivity() {
         report.start("Listen test")
         val items = heard.values.toList()
         val screen = runningScreen()
-        val streams = Streams(this, http, screen.surface)
+        val streams = Streams(this, http, screen.surface, account.base)
         fun next(i: Int) {
             screen.screen.removeViews(3, screen.screen.childCount - 3)
             if (i == items.size) {
@@ -344,4 +356,9 @@ class MainActivity : ComponentActivity() {
         listening = true
         next(0)
     }
+}
+
+/** Writes to Android's log from the given level up. Messages never hold a login or an address. */
+private class Logs(private val level: Int) : Timber.DebugTree() {
+    override fun isLoggable(tag: String?, priority: Int) = priority >= level
 }
