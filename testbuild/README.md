@@ -26,7 +26,7 @@ With a computer instead: turn on developer options and USB debugging on the TV, 
 
 1. Type the server address, user name and password. Choose "Save".
 2. Stop watching on this login on every device.
-3. Choose "Run everything". Leave the TV on for about 30 minutes.
+3. Choose "Run everything". Leave the TV on for about 35 minutes. About 5 of them time several catalog requests at once.
 4. Then choose "Listen test" and answer for each sound format whether you hear sound.
 5. If possible, choose "Only device and catalog" again a day later. It shows whether the provider keeps its IDs.
 
