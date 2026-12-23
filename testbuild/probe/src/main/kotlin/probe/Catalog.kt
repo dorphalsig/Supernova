@@ -121,19 +121,37 @@ class CatalogDb(val file: String) : AutoCloseable {
         var count = 0
             private set
 
+        /** Time spent so far in each part of storing, in nanoseconds. */
+        var cleanNanos = 0L
+            private set
+        var rowNanos = 0L
+            private set
+        var wordNanos = 0L
+            private set
+        var commitNanos = 0L
+            private set
+
         fun add(e: Entry) {
             if (open == 0) db.execSQL("BEGIN")
+            val start = System.nanoTime()
             val sort = fold(cleanName(e.name))
+            val cleaned = System.nanoTime()
             row.bind(arrayOf<Any?>(e.kind.ordinal, e.id, e.name, sort, e.category, e.tmdb, e.icon, if (e.adult) 1 else 0, e.epg, e.extension))
             row.step(); row.reset()
+            val stored = System.nanoTime()
             text.bind(arrayOf<Any?>(++next, sort))
             text.step(); text.reset()
+            cleanNanos += cleaned - start
+            rowNanos += stored - cleaned
+            wordNanos += System.nanoTime() - stored
             count++
             if (++open == 1000) commit()
         }
 
         private fun commit() {
+            val start = System.nanoTime()
             if (open > 0) db.execSQL("COMMIT")
+            commitNanos += System.nanoTime() - start
             open = 0
         }
 

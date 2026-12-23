@@ -174,6 +174,40 @@ class ProbeTest {
     }
 
     @Test
+    fun parallelRequestsStopAtTheFirstRefusal() {
+        val server = MockWebServer()
+        val running = java.util.concurrent.atomic.AtomicInteger()
+        val list = (1..40).joinToString(",", "[", "]") { """{"stream_id":$it,"name":"Film $it","category_id":"${it % 20}"}""" }
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                fun ok(body: String) = MockResponse.Builder().body(body).build()
+                val category = request.url.queryParameter("category_id") ?: return ok(list)
+                // Refuses a third request while two are running.
+                if (running.incrementAndGet() > 2) {
+                    running.decrementAndGet()
+                    return MockResponse.Builder().code(429).build()
+                }
+                Thread.sleep(50)
+                running.decrementAndGet()
+                return ok("""[{"stream_id":${category.toInt() + 100},"name":"a","category_id":"$category"},
+                    {"stream_id":${category.toInt() + 200},"name":"b","category_id":"$category"}]""")
+            }
+        }
+        server.start()
+        val dir = folder.newFolder()
+        val report = Report()
+        CatalogDb(File(dir, "c.db").path).use { db ->
+            db.Writer().use { writer -> for (i in 1..40) writer.add(Entry(Kind.MOVIE, "$i", "Film $i", "${i % 20}", null, null, false, null, null)) }
+            ParallelTest(Xc(Account(server.url("/").toString(), USER, PASSWORD), httpClient(), dir), db, report, {}, listOf(1, 2, 4, 8), 4).run()
+        }
+        server.close()
+        val text = report.render()
+        assertTrue(text, "1 at a time" in text && "8 of 8 entries" in text)
+        assertTrue(text, "stopped at 4 at a time" in text)
+        assertFalse(text, "8 at a time:" in text)
+    }
+
+    @Test
     fun guideTimesUseTheirOffset() {
         assertEquals(xmltvTime("20261223100000 +0000"), xmltvTime("20261223110000 +0100"))
         assertNull(xmltvTime("soon"))
