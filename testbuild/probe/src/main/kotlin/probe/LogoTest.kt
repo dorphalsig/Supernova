@@ -46,10 +46,25 @@ class LogoTest(
             val result = runCatching {
                 client.newCall(Request.Builder().url(url).build()).execute().use { r ->
                     if (!r.isSuccessful) throw HttpError(r.code)
-                    val bytes = r.body.bytes()
-                    if (!isPicture(bytes, r.header("Content-Type"))) return@use "not a picture"
+                    // Only the first bytes are kept. A huge picture must not fill the memory.
+                    val input = r.body.byteStream()
+                    val head = ByteArray(16)
+                    var kept = 0
+                    while (kept < head.size) {
+                        val n = input.read(head, kept, head.size - kept)
+                        if (n < 0) break
+                        kept += n
+                    }
+                    if (!isPicture(head.copyOf(kept), r.header("Content-Type"))) return@use "not a picture"
+                    val rest = ByteArray(16_384)
+                    var size = kept.toLong()
+                    while (true) {
+                        val n = input.read(rest)
+                        if (n < 0) break
+                        size += n
+                    }
                     times.add(millisSince(start))
-                    sizes.add(bytes.size.toLong())
+                    sizes.add(size)
                     "loaded"
                 }
             }.getOrElse { if (it is java.util.concurrent.CancellationException) throw it else errorCode(it) }
@@ -65,7 +80,7 @@ class LogoTest(
 }
 
 fun isPicture(bytes: ByteArray, contentType: String?): Boolean {
-    fun starts(vararg head: Int) = bytes.size > head.size && head.indices.all { bytes[it] == head[it].toByte() }
+    fun starts(vararg head: Int) = bytes.size >= head.size && head.indices.all { bytes[it] == head[it].toByte() }
     return starts(0x89, 0x50, 0x4E, 0x47) || starts(0xFF, 0xD8) || starts(0x47, 0x49, 0x46) ||
         starts(0x52, 0x49, 0x46, 0x46) || contentType?.startsWith("image/") == true
 }
