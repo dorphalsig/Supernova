@@ -113,7 +113,7 @@ class GuideTest(
         var last = Long.MIN_VALUE
         var open = 0
         // Texts are stored once, as in the design (DEC-26).
-        val texts = HashMap<Pair<String, String>, Long>()
+        val texts = HashMap<Long, Long>()
         val start = System.nanoTime()
         db.db.prepare("INSERT INTO program VALUES(?,?,?,?)").use { row ->
             db.db.prepare("INSERT INTO text VALUES(?,?,?)").use { text ->
@@ -124,7 +124,9 @@ class GuideTest(
                         return@readGuide
                     }
                     if (open == 0) db.db.execSQL("BEGIN")
-                    val id = texts.getOrPut(p.title to p.description) {
+                    // Only a number for each text stays in memory. A large guide would not fit otherwise.
+                    val key = (p.title.hashCode().toLong() shl 32) or (p.description.hashCode().toLong() and 0xffffffffL)
+                    val id = texts.getOrPut(key) {
                         val next = texts.size + 1L
                         text.bind(arrayOf<Any?>(next, p.title, p.description)); text.step(); text.reset()
                         next

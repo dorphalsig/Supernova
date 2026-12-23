@@ -84,8 +84,9 @@ class CatalogTest(
     private fun stableIds() = attempt("stable IDs") {
         val file = File(dir, "ids.tsv")
         val now = HashMap<String, String>()
-        db.db.query("SELECT kind, sid, name FROM entry") { Triple(it.getLong(0), it.getText(1), it.getText(2)) }
-            .forEach { (kind, sid, name) -> now["$kind\t$sid"] = hash(name) }
+        db.db.prepare("SELECT kind, sid, name FROM entry").use {
+            while (it.step()) now["${it.getLong(0)}\t${it.getText(1)}"] = hash(it.getText(2))
+        }
         if (file.exists()) {
             var kept = 0
             var renamed = 0
@@ -103,7 +104,7 @@ class CatalogTest(
         } else {
             report.add(section, "IDs: first run. Run the catalog test again after a day to see whether they stay.")
         }
-        if (now.isNotEmpty()) file.writeText(now.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+        if (now.isNotEmpty()) file.bufferedWriter().use { out -> now.forEach { (key, value) -> out.appendLine("$key\t$value") } }
     }
 
     private fun hash(s: String): String =
