@@ -38,7 +38,7 @@ class ParallelTest(
         val single = Kind.entries.map { request("one-${it.key}.json", "action" to it.list) }
         val singleMillis = millisSince(start)
         add("lists one after another: $singleMillis ms (${describe(single)})")
-        // Only the sizes are needed from here on. The files are large.
+        // The files are large.
         single.forEach { it.file?.delete() }
 
         progress("The three lists at once")
@@ -48,10 +48,8 @@ class ParallelTest(
         add("lists all three at once: $togetherMillis ms (${describe(together)})")
         Kind.entries.forEachIndexed { i, kind ->
             val file = together[i].file ?: return@forEachIndexed
-            // The same number of bytes means the same list. Only a different size is worth reading again.
-            if (together[i].bytes != single[i].bytes) {
-                add("${kind.key} list at once differs in size: ${entries(file, kind)} entries, ${db.count(kind)} stored")
-            }
+            // Read in full, because an answer can be wrong and still have the expected size.
+            add("${kind.key} list at once: ${entries(file, kind)} entries, ${db.count(kind)} stored")
             file.delete()
         }
     }

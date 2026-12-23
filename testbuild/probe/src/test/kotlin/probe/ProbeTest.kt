@@ -204,6 +204,7 @@ class ProbeTest {
         val text = report.render()
         assertTrue(text, "1 at a time" in text && "8 of 8 entries" in text)
         assertTrue(text, "stopped at 4 at a time" in text)
+        assertTrue(text, "movie list at once: 40 entries, 40 stored" in text)
         assertFalse(text, "8 at a time:" in text)
     }
 
