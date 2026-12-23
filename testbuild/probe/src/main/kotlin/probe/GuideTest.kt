@@ -69,12 +69,13 @@ class GuideTest(
     private val dir: File, private val progress: (String) -> Unit,
     private val publicFiles: List<String> = listOf("DE1", "US_LOCALS1"),
     private val publicBase: String = "https://epgshare01.online/epgshare01/",
+    private val providerGuide: Boolean = true,
 ) {
     private val section = "Guide"
 
     fun run() {
         report.start(section)
-        read("provider guide", "provider.xml", match = true) { http.download(account.guide(), it) }
+        if (providerGuide) read("provider guide", "provider.xml", match = true) { http.download(account.guide(), it) }
         for (name in publicFiles) {
             read("public guide $name", "public.xml", match = false) {
                 http.download("${publicBase}epg_ripper_$name.xml.gz".toHttpUrlOrNull()!!, it)

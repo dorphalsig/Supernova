@@ -24,14 +24,16 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import probe.ServerLabels
 import probe.errorCode
+import timber.log.Timber
 
 /** Everything that was measured while one stream played. */
 class PlayResult {
     var error: String? = null
     var responseMs: Long? = null
     var redirects = 0
-    var otherServer = false
+    var answeredBy: String? = null
     var firstFrameMs: Long? = null
     var soundMs: Long? = null
     var video = "no video track"
@@ -51,7 +53,8 @@ class PlayResult {
         append(if (started) "started" else "did not start")
         error?.let { append(", error $it") }
         responseMs?.let { append(", answer ${it}ms") }
-        if (redirects > 0) append(", redirected $redirects times" + if (otherServer) " to another server" else "")
+        if (redirects > 0) append(", redirected $redirects times")
+        answeredBy?.let { append(", answered by $it") }
         firstFrameMs?.let { append(", picture ${it}ms") }
         soundMs?.let { append(", sound ${it}ms") }
         append(", video $video, audio ${audio.ifEmpty { listOf("none") }.joinToString("+")} ($audioTracks tracks)")
@@ -74,8 +77,16 @@ private fun codeOf(e: PlaybackException): String {
     return e.errorCodeName + (e.cause?.let { " " + errorCode(it) } ?: "")
 }
 
+private val log get() = Timber.tag("SuprnovaStream")
+
 /** One player on one surface. All functions run on the main thread. One stream at a time. */
-class Streams(private val context: Context, http: OkHttpClient, private val surface: SurfaceView) : AutoCloseable {
+class Streams(
+    private val context: Context, http: OkHttpClient, private val surface: SurfaceView, provider: HttpUrl,
+) : AutoCloseable {
+    private val providerUrl = provider
+    private var servers = ServerLabels(provider)
+    /** Counts the streams, so that log lines of one stream can be told apart. */
+    private var number = 0
     private var player: ExoPlayer? = null
     private var result = PlayResult()
     private var startedAt = 0L
@@ -84,15 +95,38 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
     private val client = http.newBuilder()
         .readTimeout(8, java.util.concurrent.TimeUnit.SECONDS)
         .addNetworkInterceptor { chain ->
-            val response = chain.proceed(chain.request())
+            val request = chain.request()
+            val from = servers.label(request.url)
+            log.d("stream %d: asking %s over %s", number, from, request.url.scheme)
+            val response = chain.proceed(request)
+            val to = response.header("Location")?.let { request.url.resolve(it) }
+            log.d(
+                "stream %d: %s sent headers %s", number, from,
+                response.headers.filter { it.first.lowercase() != "location" && it.first.lowercase() != "set-cookie" }
+                    .joinToString { "${it.first}=${servers.excerpt(it.second, request.url)}" },
+            )
+            if (!response.isSuccessful && !response.isRedirect) {
+                log.d("stream %d: %s says: %s", number, from, servers.excerpt(response.peekBody(4096).string(), request.url))
+            }
+            when {
+                response.isRedirect && to != null ->
+                    log.i("stream %d: %s answered %d after %d ms and sends the player to %s", number, from, response.code, since(), servers.label(to))
+                else -> log.i("stream %d: %s answered %d after %d ms", number, from, response.code, since())
+            }
+            if (!response.isSuccessful && !response.isRedirect) {
+                log.i(
+                    "stream %d: refused by %s; server software %s, proxy header %s, content type %s", number, from,
+                    servers.software(response.header("Server")), servers.software(response.header("Via")),
+                    response.header("Content-Type")?.substringBefore(';'),
+                )
+            }
             if (result.responseMs == null) {
-                // Where the answer came from says whether the provider or its streaming server refused. No address is kept.
+                // Where the answer came from says whether the provider or its streaming server refused.
                 if (response.isRedirect) {
                     result.redirects++
                 } else {
-                    result.responseMs = SystemClock.elapsedRealtime() - startedAt
-                    val first = chain.call().request().url
-                    result.otherServer = chain.request().url.let { it.host != first.host || it.port != first.port }
+                    result.responseMs = since()
+                    result.answeredBy = from + (servers.software(response.header("Server"))?.let { " ($it)" } ?: "")
                 }
             }
             response
@@ -103,7 +137,10 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
 
     private val listener = object : AnalyticsListener {
         override fun onRenderedFirstFrame(eventTime: AnalyticsListener.EventTime, output: Any, renderTimeMs: Long) {
-            if (result.firstFrameMs == null) result.firstFrameMs = since()
+            if (result.firstFrameMs == null) {
+                result.firstFrameMs = since()
+                log.i("stream %d: first picture after %d ms", number, result.firstFrameMs)
+            }
         }
 
         override fun onAudioPositionAdvancing(eventTime: AnalyticsListener.EventTime, playoutStartSystemTimeMs: Long) {
@@ -151,6 +188,7 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
 
         override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
             result.error = codeOf(error)
+            log.i("stream %d: player failed with %s", number, result.error)
         }
     }
 
@@ -168,6 +206,9 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
 
     private fun create(): ExoPlayer = ExoPlayer.Builder(context)
         .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(OkHttpDataSource.Factory(client).setUserAgent(probe.AGENT).setTransferListener(received)))
+        // release() waits this long for the connection to close. The default of 500 ms was too short on a slow
+        // device, and the next stream must not open while this one is still connected.
+        .setReleaseTimeoutMs(5_000)
         // The player's share of the memory budget (DEC-19).
         .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(100 * 1024 * 1024).build())
         .build()
@@ -180,7 +221,11 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
     /** Starts a stream and returns at once. The player is kept, as when a viewer changes channel. */
     fun open(url: HttpUrl) {
         val p = player ?: create()
+        if (number > 0) log.d("stream %d: stopping it before the next one", number)
         p.stop()
+        number++
+        servers = ServerLabels(providerUrl)
+        log.i("stream %d: opening %s stream", number, url.pathSegments.firstOrNull())
         result = PlayResult()
         received.into = result
         bufferingSince = 0
@@ -221,6 +266,7 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
 
     /** Stops and releases, which closes the connection. */
     fun stop() {
+        if (player != null) log.i("stream %d: closed after %d ms", number, since())
         player?.release()
         player = null
     }
