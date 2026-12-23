@@ -50,7 +50,8 @@ fun Rails(names: List<String>, state: LazyListState) {
 }
 
 /** Times of the frames that the window draws. */
-class FrameWatch(private val activity: Activity) {
+class FrameWatch(private val activity: Activity) : AutoCloseable {
+    private var closed = false
     private val times = ArrayList<Long>()
     private val thread = HandlerThread("frames").apply { start() }
     private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
@@ -61,9 +62,16 @@ class FrameWatch(private val activity: Activity) {
         activity.window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
     }
 
-    fun finish(report: Report, label: String) {
+    /** Stops watching. Also runs when the test is stopped. */
+    override fun close() {
+        if (closed) return
+        closed = true
         activity.window.removeOnFrameMetricsAvailableListener(listener)
         thread.quitSafely()
+    }
+
+    fun finish(report: Report, label: String) {
+        close()
         val s = synchronized(times) { times.sorted() }
         if (s.isEmpty()) {
             report.add("Screen", "$label: no frames measured")

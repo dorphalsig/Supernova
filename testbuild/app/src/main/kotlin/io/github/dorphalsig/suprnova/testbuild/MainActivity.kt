@@ -282,18 +282,22 @@ class MainActivity : ComponentActivity() {
         }
         setContent { Rails(names, rememberLazyListState()) }
         delay(2000)
-        FrameWatch(this).also { delay(15_000); it.finish(report, "scrolling") }
+        FrameWatch(this).use {
+            delay(15_000)
+            it.finish(report, "scrolling")
+        }
         val file = File(work, "screen.json")
         try {
             runInterruptible(Dispatchers.IO) { Xc(account, http, work).fetch("screen.json", "action" to Kind.LIVE.list) }
-            val watch = FrameWatch(this)
-            val start = System.nanoTime()
-            runInterruptible(Dispatchers.IO) {
-                CatalogDb(File(work, "screen.db").path).use { other ->
-                    other.Writer().use { writer -> readList(file, Kind.LIVE) { writer.add(it) } }
+            FrameWatch(this).use { watch ->
+                val start = System.nanoTime()
+                runInterruptible(Dispatchers.IO) {
+                    CatalogDb(File(work, "screen.db").path).use { other ->
+                        other.Writer().use { writer -> readList(file, Kind.LIVE) { writer.add(it) } }
+                    }
                 }
+                watch.finish(report, "scrolling while the channel list is stored (${probe.millisSince(start)} ms)")
             }
-            watch.finish(report, "scrolling while the channel list is stored (${probe.millisSince(start)} ms)")
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
