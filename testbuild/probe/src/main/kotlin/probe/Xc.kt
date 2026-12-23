@@ -55,7 +55,7 @@ fun httpClient(): OkHttpClient = OkHttpClient.Builder()
     .readTimeout(30, TimeUnit.SECONDS)
     .build()
 
-private const val AGENT = "SuprnovaTest/0.1"
+const val AGENT = "SuprnovaTest/0.1"
 
 /** Downloads to a file, still compressed if the server compressed it. Throws [HttpError] for a bad code. */
 fun OkHttpClient.download(url: HttpUrl, into: File): Fetch {
