@@ -23,11 +23,20 @@ android {
         // Speed is measured, so the APK for the TV is not debuggable.
         release { signingConfig = signingConfigs.getByName(if (testKey != null) "test" else "debug") }
     }
+    // For runs behind a proxy that re-signs HTTPS: -PtestCa=<folder> with a manifest and resources that
+    // trust its certificate. It reaches only the debug build, never the APK for a TV, and is not in the repository.
+    providers.gradleProperty("testCa").orNull?.let { dir ->
+        sourceSets.getByName("debug") {
+            manifest.srcFile("$dir/AndroidManifest.xml")
+            res.srcDir("$dir/res")
+        }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 dependencies {
     implementation(project(":probe"))
+    implementation("com.jakewharton.timber:timber:5.0.1")
     implementation("androidx.media3:media3-exoplayer:1.11.2")
     implementation("androidx.media3:media3-exoplayer-hls:1.11.2")
     implementation("androidx.media3:media3-datasource-okhttp:1.11.2")
