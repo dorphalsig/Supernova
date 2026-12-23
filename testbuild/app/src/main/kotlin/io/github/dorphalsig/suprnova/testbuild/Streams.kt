@@ -11,15 +11,16 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Tracks
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DecoderReuseEvaluation
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.exoplayer.source.LoadEventInfo
-import androidx.media3.exoplayer.source.MediaLoadData
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -123,14 +124,6 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
             result.dropped += droppedFrames
         }
 
-        override fun onLoadCompleted(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
-            result.bytes += loadEventInfo.bytesLoaded
-        }
-
-        override fun onLoadCanceled(eventTime: AnalyticsListener.EventTime, loadEventInfo: LoadEventInfo, mediaLoadData: MediaLoadData) {
-            result.bytes += loadEventInfo.bytesLoaded
-        }
-
         override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
             val now = SystemClock.elapsedRealtime()
             if (bufferingSince != 0L && state != Player.STATE_BUFFERING) {
@@ -149,8 +142,20 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
         }
     }
 
+    /** Counts the bytes as they arrive. A live stream never completes a load. */
+    private val received = object : TransferListener {
+        @Volatile var into = result
+
+        override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+        override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+        override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+            into.bytes += bytesTransferred
+        }
+        override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit
+    }
+
     private fun create(): ExoPlayer = ExoPlayer.Builder(context)
-        .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(OkHttpDataSource.Factory(client)))
+        .setMediaSourceFactory(DefaultMediaSourceFactory(context).setDataSourceFactory(OkHttpDataSource.Factory(client).setTransferListener(received)))
         // The player's share of the memory budget (DEC-19).
         .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(100 * 1024 * 1024).build())
         .build()
@@ -165,6 +170,7 @@ class Streams(private val context: Context, http: OkHttpClient, private val surf
         val p = player ?: create()
         p.stop()
         result = PlayResult()
+        received.into = result
         bufferingSince = 0
         startedAt = SystemClock.elapsedRealtime()
         p.setMediaItem(MediaItem.fromUri(url.toString()))
