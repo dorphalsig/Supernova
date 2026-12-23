@@ -86,8 +86,8 @@ class StreamTest(
             }
         }
         titles()
-        if (played.size < 2) {
-            report.add(section, "Fewer than 2 channels played, so the connection tests were skipped.")
+        if (played.isEmpty()) {
+            report.add(section, "No channel played, so the connection tests were skipped.")
             return
         }
         zapping(played, preferred)
@@ -166,7 +166,7 @@ class StreamTest(
             streams.open(live(channels[0], extension))
             streams.watch(5)
             streams.stop()
-            streams.open(live(channels[1], extension))
+            streams.open(live(channels[1 % channels.size], extension))
             val r = streams.watch(3)
             report.add(section, "new stream at once after closing, try ${i + 1}: ${if (r.started) "started" else "did not start"} ${r.error ?: ""}")
             pause(3000)
