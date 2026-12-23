@@ -179,6 +179,10 @@ class StreamTest(
 
     /** Catalog requests while one stream plays, alone and several at once. No second stream is opened. */
     private suspend fun catalogDuringPlayback(candidates: List<Entry>, extension: String) {
+        if (candidates.isEmpty()) {
+            report.add(section, "catalog requests during playback: not tried, because the catalog has no channel to play")
+            return
+        }
         progress("Catalog requests while a channel plays")
         // A provider may refuse a single attempt, so a few are made before giving up.
         var r: PlayResult? = null
