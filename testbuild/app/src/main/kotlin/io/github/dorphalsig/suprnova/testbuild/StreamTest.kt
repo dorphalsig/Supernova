@@ -61,10 +61,6 @@ class StreamTest(
             report.add(section, "The login did not work, so no stream was tried.")
             return
         }
-        report.add(
-            "Account",
-            "max connections ${login.maxConnections}, active now ${login.activeCons}, formats ${login.formats}, status ${login.status}",
-        )
         if (db.count(Kind.LIVE) == 0L) {
             report.add(section, "No catalog is stored. Run the catalog test first.")
             return

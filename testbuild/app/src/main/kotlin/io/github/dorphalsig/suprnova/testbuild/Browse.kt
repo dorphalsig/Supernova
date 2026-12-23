@@ -26,7 +26,8 @@ import probe.Report
 /** Rows of cards that scroll by themselves, to see whether Compose for TV stays smooth (QA-8). */
 @Composable
 fun Rails(names: List<String>, state: LazyListState) {
-    val rows = names.chunked(20)
+    // Always 30 rows of 20 cards, so that there is something to scroll with a small list too.
+    val rows = List(30) { r -> List(20) { i -> names[(r * 20 + i) % names.size] } }
     LaunchedEffect(Unit) {
         var row = 0
         while (rows.isNotEmpty()) {

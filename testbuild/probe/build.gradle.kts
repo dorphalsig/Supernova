@@ -4,6 +4,11 @@ plugins {
 }
 java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
+tasks.test {
+    maxHeapSize = "192m"
+    System.getProperty("provider")?.let { systemProperty("provider", it) }
+    providers.gradleProperty("provider").orNull?.let { systemProperty("provider", it) }
+}
 dependencies {
     api("com.squareup.okhttp3:okhttp:5.5.1")
     api("androidx.sqlite:sqlite-bundled:2.7.1")
