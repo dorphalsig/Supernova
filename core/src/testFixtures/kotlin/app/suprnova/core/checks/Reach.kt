@@ -1,5 +1,8 @@
 package app.suprnova.core.checks
 
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
+
 private val DIRECTIONS = listOf("key_right", "key_down", "key_left", "key_up")
 
 /**
@@ -46,18 +49,16 @@ internal class ReachWalk(private val hand: Hand, private val screen: String, pri
         return null
     }
 
-    /** Back to a part that the keys have reached before. False if it is gone, for example scrolled away. */
-    private fun goTo(part: String): Boolean {
-        if (here() == part) return true
-        return try {
-            hand.focus(part)
-            true
-        } catch (_: NotPossible) {
-            false
-        }
+    /** Back to an element that the keys have reached before. False if it is gone, for example scrolled away. */
+    private fun goTo(place: String): Boolean {
+        val node = hand.all().firstOrNull { SemanticsActions.RequestFocus in it.config && nameOf(it) == place } ?: return false
+        hand.focusOn(node)
+        return here() == place
     }
 
+    private fun here(): String? = hand.focused()?.let(::nameOf)
+
     // An element without a name can stand on the way to the next part.
-    private fun here(): String? = hand.focused()?.let { it.partOfAction()?.partName ?: it.partName ?: "element ${it.id}" }
+    private fun nameOf(node: SemanticsNode) = node.partOfAction()?.partName ?: "element ${node.id}"
     private fun screens(): Set<String> = hand.all().mapNotNull { it.screenName }.toSet()
 }

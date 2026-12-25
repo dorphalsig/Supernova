@@ -70,9 +70,13 @@ class Hand internal constructor(val compose: ComposeUiTest, val device: Device) 
     fun focus(part: String) {
         val node = find(part)
         val target = node.all().firstOrNull { SemanticsActions.RequestFocus in it.config } ?: throw NotPossible("`$part` cannot have the focus")
-        if (!target.isFocused) interaction(target).requestFocus()
-        compose.waitForIdle()
+        focusOn(target)
         if (find(part).all().none { it.isFocused }) throw NotPossible("`$part` does not take the focus")
+    }
+
+    internal fun focusOn(node: SemanticsNode) {
+        if (!node.isFocused) interaction(node).requestFocus()
+        compose.waitForIdle()
     }
 
     /** A key by its name in `actions.csv`, such as `key_left`. */
