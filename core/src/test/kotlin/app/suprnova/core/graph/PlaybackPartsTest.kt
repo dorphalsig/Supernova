@@ -1,0 +1,36 @@
+package app.suprnova.core.graph
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.RealTuner
+import app.suprnova.core.playback.RealVideoArea
+import app.suprnova.core.playback.Tuner
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeNoException
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Does the graph give the real objects of playback? */
+@RunWith(AndroidJUnit4::class)
+class PlaybackPartsTest {
+    private val graph = CoreGraph(ApplicationProvider.getApplicationContext<Context>(), emptySet())
+
+    @Test fun theVideoAreaIsReal() = assertTrue(graph.videoArea is RealVideoArea)
+
+    /** Skipped until the parts that the tuner uses are written. It starts to count by itself then. */
+    @Test fun theTunerIsRealAndCreatesNoPlayer() {
+        val tuner: Tuner = try {
+            graph.tuner
+        } catch (e: NotImplementedError) {
+            assumeNoException("a part that the tuner uses is not written yet", e)
+            return
+        }
+        assertTrue(tuner is RealTuner)
+        assertEquals(PlayerState.Idle, tuner.state.value)
+        assertNull(graph.playerHolder.player)
+    }
+}

@@ -19,6 +19,8 @@ object Tunables {
 
     val CONNECT_LIMIT = 8.seconds
     val READ_LIMIT = 8.seconds
+    /** From the first data to the first picture or sound. Not measured yet. */
+    val START_LIMIT = 12.seconds
     val START_RETRY_WAITS = listOf(0.seconds, 1.seconds, 2.seconds)
     val WATCH_RETRY_WAITS = listOf(0.seconds, 1.seconds, 2.seconds, 3.seconds, 4.seconds, 5.seconds)
     val STEADY_AFTER = 15.seconds

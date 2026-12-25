@@ -5,9 +5,12 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import javax.net.ssl.SSLException
+import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -329,6 +332,30 @@ class FakeProviderTest {
     }
 
     @Test
+    fun anHlsViewerHoldsNoConnection() {
+        assertEquals(200, code(live(type = "m3u8")))
+        assertEquals(404, code(live(type = "avi")))
+        read(live(), 188)
+    }
+
+    @Test
+    fun streamsAskedForAtTheSameInstantCannotPassTheLimit() {
+        repeat(3) {
+            val together = CyclicBarrier(8)
+            val responses = CopyOnWriteArrayList<Response>()
+            val threads = (1..8).map { id ->
+                thread {
+                    together.await()
+                    responses.add(call(live(id)))
+                }
+            }
+            threads.forEach { it.join() }
+            assertEquals(listOf(200) + List(7) { 403 }, responses.map { it.code }.sorted())
+            responses.forEach { it.close() }
+        }
+    }
+
+    @Test
     fun otherDevicesUseTheConnections() {
         fake.otherDevices = 1
         assertEquals("1", userInfo().text("active_cons"))
@@ -337,17 +364,45 @@ class FakeProviderTest {
         read(live(), 188)
     }
 
+    private val catalogAddresses get() = listOf(
+        api("get_live_categories"), api("get_live_streams"), api("get_vod_streams"), api("get_series"),
+        api("get_short_epg", "&stream_id=3"), guide,
+    )
+
     @Test
-    fun catalogRequestsCanCountAsConnections() {
+    fun byDefaultOnlyStreamsUseConnections() {
+        call(live()).use {
+            it.body.source().require(188)
+            for (address in catalogAddresses) assertEquals(address, 200, code(address))
+            assertEquals("1", userInfo().text("active_cons"))
+        }
+    }
+
+    @Test
+    fun countedCatalogRequestsAreRefusedWhileAStreamPlays() {
         fake.catalogCounts = true
-        fake.fail(Fault.Slow(2_000), Endpoint.LIVE)
-        val patient = http.newBuilder().readTimeout(10, TimeUnit.SECONDS).build()
-        val list = Thread { patient.newCall(Request.Builder().url(api("get_live_streams")).build()).execute().use { it.body.string() } }
-        list.start()
-        Thread.sleep(300)
-        assertEquals(403, code(live()))
-        list.join()
-        read(live(), 188)
+        call(live()).use {
+            it.body.source().require(188)
+            for (address in catalogAddresses) assertEquals(address, 403, code(address))
+            // The login check is how the app learns why.
+            assertEquals("1", userInfo().text("active_cons"))
+        }
+        for (address in catalogAddresses) assertEquals(address, 200, code(address))
+    }
+
+    @Test
+    fun countedCatalogRequestsShowAsActiveAndUseTheLimit() {
+        fake.catalogCounts = true
+        for ((endpoint, address) in listOf(Endpoint.LIVE to api("get_live_streams"), Endpoint.GUIDE to guide)) {
+            fake.fail(Fault.Slow(2_000), endpoint, times = 1)
+            call(address).use {
+                assertEquals("1", userInfo().text("active_cons"))
+                assertEquals(403, code(live()))
+                assertEquals(403, code(api("get_vod_streams")))
+                it.body.bytes()
+            }
+            read(live(), 188)
+        }
     }
 
     @Test
