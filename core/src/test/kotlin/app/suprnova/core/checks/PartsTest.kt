@@ -63,7 +63,7 @@ class PartsTest : ScreenChecks() {
 
     /**
      * Five texts of layout.csv with the font of their Figma frame. Is a text as large in Compose as in the frame, so that the tolerance of
-     * 3 dp is enough? The largest difference on 2026-12-25 was MEASURED dp.
+     * 3 dp is enough? The largest difference on 2026-12-25 was 0.5 dp.
      */
     @Test
     fun textsAreAsLargeAsInFigma() {

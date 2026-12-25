@@ -78,11 +78,15 @@ internal fun playNavigation(
     for (row in rows) {
         try {
             inApp(device, row, patience, start) { visit ->
-                visit.actionsWithoutRow(ofDevice).forEach { faults += it }
-                visit.play()
+                val (clicks, holds) = visit.actionsWithoutRow(ofDevice)
+                faults += clicks + holds
+                // Looking for a hold has carried it out, so the row would start from another state.
+                if (holds.isEmpty()) {
+                    visit.play()
+                    played += row.id
+                    log.debug("{}: as expected", row)
+                }
             }
-            played += row.id
-            log.debug("{}: as expected", row)
         } catch (e: OutOfReach) {
             leftOut[row.id] = e.message.orEmpty()
             // Only the real app may leave a row out. With fakes every condition can be set.
@@ -212,21 +216,26 @@ private class Visit(
         if (fault != null) throw AssertionError("should lead to ${row.target}: $fault")
     }
 
-    /** Parts with an action that no row names. */
-    fun actionsWithoutRow(rows: List<ActionRow>): List<String> {
+    /** Parts with an action that no row names: first those to choose, then those to hold. */
+    fun actionsWithoutRow(rows: List<ActionRow>): Pair<List<String>, List<String>> {
         val nodes = hand.all()
         val visible = nodes.mapNotNull { it.screenName }.toSet()
-        return nodes.filter { it.hasAction }.flatMap { node ->
-            val part = node.partOfAction()?.partName ?: return@flatMap listOf("${row.screen}: ${describe(node)} has an action but no test tag")
+        val clicks = mutableSetOf<String>()
+        val holds = mutableSetOf<String>()
+        for (node in nodes.filter { it.hasAction }) {
+            val part = node.partOfAction()?.partName
+            if (part == null) {
+                clicks += "${row.screen}: ${describe(node)} has an action but no test tag"
+                continue
+            }
             val own = node.above.firstNotNullOfOrNull { it.screenName }
             // The rail stands outside of the screens, and the small picture is a screen of one part.
             val places = if (own != null) setOf(own, part) else visible.map(::pageOf).toSet().let { pages -> rows.map { it.screen }.filter { pageOf(it) in pages }.toSet() }
             val named = rows.filter { it.screen in places && kindOf(it.part) == kindOf(part) }.map { it.action }
-            listOfNotNull(
-                "${own ?: row.screen}: choose `$part` has no row in actions.csv".takeIf { node.canClick && named.none { it == "choose" || it == "drag" } },
-                "${own ?: row.screen}: hold `$part` has no row in actions.csv".takeIf { node.canHold && named.none { it == "hold" || it == "drag" } },
-            )
-        }.distinct()
+            if (node.canClick && named.none { it == "choose" || it == "drag" }) clicks += "${own ?: row.screen}: choose `$part` has no row in actions.csv"
+            if (node.canHold && named.none { it == "hold" || it == "drag" } && hand.reactsToHold(node)) holds += "${own ?: row.screen}: hold `$part` has no row in actions.csv"
+        }
+        return clicks.toList() to holds.toList()
     }
 
     /** Presses a key that has no row for this screen. At the edge it must do nothing. Returns what it did. */

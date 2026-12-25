@@ -56,6 +56,13 @@ class Hand internal constructor(val compose: ComposeUiTest, val device: Device) 
         }
     }
 
+    /**
+     * Holds an element and says if it has an own action for that. Each clickable part of the TV library declares one, also
+     * without any, so only its answer tells.
+     */
+    internal fun reactsToHold(node: SemanticsNode): Boolean =
+        compose.runOnIdle { node.config.getOrNull(SemanticsActions.OnLongClick)?.action?.invoke() == true }
+
     /** Gives the focus to a part. That the remote can reach it is a question for the test of the screen. */
     fun focus(part: String) {
         val node = find(part)
