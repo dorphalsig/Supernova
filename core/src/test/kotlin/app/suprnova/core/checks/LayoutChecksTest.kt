@@ -17,12 +17,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
+import androidx.compose.ui.window.PopupProperties
 import android.graphics.BitmapFactory
 import app.suprnova.core.R
 import kotlin.math.min
@@ -125,6 +134,19 @@ class LayoutChecksTest : ScreenChecks() {
         text, Modifier.testTag(name).then(more).size(width.dp, 36.dp), style = TextStyle(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
     )
 
+    @Composable
+    private fun Menu(x: Double, y: Double, fits: Boolean = true, content: @Composable () -> Unit) = with(LocalDensity.current) {
+        val place = object : PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+                val left = x.dp.roundToPx()
+                return IntOffset(if (fits) minOf(left, windowSize.width - popupContentSize.width) else left, y.dp.roundToPx())
+            }
+        }
+        Popup(place, properties = PopupProperties(focusable = true)) {
+            Box(Modifier.size(100.dp, 96.dp)) { content() }
+        }
+    }
+
     private val examples = listOf(
         example("overlap", "`menu_a` and `menu_b` overlap by 10.0 x 40.0 dp") { wrong ->
             Part("menu_a", 0.0, 0.0, 100.0, 40.0)
@@ -140,6 +162,31 @@ class LayoutChecksTest : ScreenChecks() {
             Part("panel", 572.0, 0.0, 388.0, 540.0) {
                 Part("title", 32.0, 32.0, 308.0, if (wrong) 480.0 else 34.0)
                 Part("watch", 32.0, 464.0, 100.0, 40.0)
+            }
+        },
+        example("panel below the grid", "`panel` and `program_1_1` overlap", Device.TV, "live_details") { wrong ->
+            if (!wrong) Part("program_1_1", 500.0, 100.0, 300.0, 48.0)
+            Part("panel", 572.0, 0.0, 388.0, 540.0)
+            if (wrong) Part("program_1_1", 500.0, 100.0, 300.0, 48.0)
+        },
+        example("menu", "`menu_a` and `menu_b` overlap by 100.0 x 8.0 dp") { wrong ->
+            Part("program_1_1", 100.0, 100.0, 300.0, 64.0)
+            Menu(120.0, 120.0) {
+                Part("menu_a", 0.0, 0.0, 100.0, 48.0)
+                Part("menu_b", 0.0, if (wrong) 40.0 else 48.0, 100.0, 48.0)
+            }
+        },
+        // The right one moves to the left until it fits into the screen, as the menus of Material do.
+        example("menu at the edge", "600x932, as drawn: `menu_a` goes over the right edge of the screen") { wrong ->
+            BoxWithConstraints { Menu(maxWidth.value - 50.0, 100.0, fits = !wrong) { Part("menu_a", 0.0, 0.0, 100.0, 48.0) } }
+        },
+        example("dialog", "`cancel` and `remove` overlap by 10.0 x 48.0 dp") { wrong ->
+            Part("program_1_1", 100.0, 100.0, 300.0, 64.0)
+            Dialog({ }) {
+                Box(Modifier.size(300.dp, 200.dp)) {
+                    Part("cancel", 0.0, 100.0, 100.0, 48.0, Modifier.clickable { })
+                    Part("remove", if (wrong) 90.0 else 100.0, 100.0, 100.0, 48.0, Modifier.clickable { })
+                }
             }
         },
         example("small picture on the tablet", "`small_picture` covers `button_now`") { wrong ->
@@ -211,11 +258,15 @@ class LayoutChecksTest : ScreenChecks() {
             screen("language", "schedule") { Label("date", stringResource(R.string.common_today), 80) },
             screen("name", "schedule", long = { Label("date", LONG_NAME, 60) }) { Label("date", "Nor", 60) },
             screen("font", "schedule") { Label("date", "Nordaa", 60) },
+            screen("language in a menu", "schedule") { Menu(0.0, 0.0) { Label("date", stringResource(R.string.common_today), 80) } },
+            screen("font in a menu", "schedule") { Menu(0.0, 0.0) { Label("date", "Nordaa", 60) } },
         )).faults
         fun formsOf(name: String) = faults.filter { it.startsWith("$name (") }.map { it.substringBefore(": ").substringAfterLast(", ") }.toSet()
         assertEquals(setOf("long language"), formsOf("language"))
         assertEquals(setOf("long names"), formsOf("name"))
         assertEquals(setOf("font 1.5"), formsOf("font"))
+        assertEquals(setOf("long language"), formsOf("language in a menu"))
+        assertEquals(setOf("font 1.5"), formsOf("font in a menu"))
     }
 
     @Test
@@ -233,10 +284,12 @@ class LayoutChecksTest : ScreenChecks() {
         val report = measureLayout(Device.TV, null, setOf("settings_notice"), listOf(screen("picture test", "schedule", open = { choose("menu_a") }) {
             Box(Modifier.testTag("menu_a").size(100.dp, 48.dp).clickable { open.value = true })
             if (open.value) Box(Modifier.offset(0.dp, 100.dp).testTag("menu_b").size(960.dp, 440.dp).background(Color.Red))
+            if (open.value) Menu(400.0, 200.0) { Box(Modifier.fillMaxSize().background(Color.Blue)) }
         }))
         val picture = BitmapFactory.decodeFile(report.pictures.single().path)
         assertEquals(listOf(1920, 1080), listOf(picture.width, picture.height))
         assertEquals(android.graphics.Color.RED, picture.getPixel(1000, 700))
+        assertEquals("a menu is in the picture too", android.graphics.Color.BLUE, picture.getPixel(900, 500))
         assertTrue(picture.getPixel(1000, 100) != android.graphics.Color.RED)
     }
 

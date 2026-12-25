@@ -1,5 +1,7 @@
 package app.suprnova.core.checks
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -12,19 +14,10 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.ComposeUiTestConfig
-import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.FontScale
-import androidx.compose.ui.test.Locales
-import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.then
-import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.intl.LocaleList
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
+import androidx.core.graphics.withTranslation
 import app.suprnova.core.R
 import java.io.File
 import kotlin.math.abs
@@ -41,11 +34,11 @@ private val log = LoggerFactory.getLogger("ScreenChecks")
 
 /**
  * The settings that the checks need. A test class of a screen extends this class and has no Robolectric setting of its own.
- * The window is larger than every size under test, because a smaller one would shrink the screen.
+ * The checks set size, language and font size of the screen for each drawing.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w1400dp-h1400dp-xhdpi")
+@Config(sdk = [35], qualifiers = "w1280dp-h772dp-land-xhdpi")
 abstract class ScreenChecks
 
 /** 105 characters. 99% of the channel names in the provider's export are no longer than that. */
@@ -67,8 +60,8 @@ class ScreenState(
 /** What a layout test has measured. */
 class LayoutReport internal constructor(val faults: List<String>, val drawn: Int, val compared: Int, val pictures: List<File>, val took: Duration)
 
-private enum class Form(val text: String, val locale: String = "en-US", val fontScale: Float = 1f) {
-    AS_DRAWN("as drawn"), LONG_LANGUAGE("long language", locale = "en-XA"), LONG_NAMES("long names"), LARGE_FONT("font 1.5", fontScale = 1.5f)
+private enum class Form(val text: String, val language: String = "en-rUS", val fontScale: Float = 1f) {
+    AS_DRAWN("as drawn"), LONG_LANGUAGE("long language", language = "en-rXA"), LONG_NAMES("long names"), LARGE_FONT("font 1.5", fontScale = 1.5f)
 }
 
 private data class Drawing(val state: ScreenState, val area: Area, val form: Form) {
@@ -100,6 +93,46 @@ internal fun measureLayout(
     val start = TimeSource.Monotonic.markNow()
     val ofDevice = table.filter { it.device == device.column }
     val rows = ofDevice.filter { (task == null || it.task == task) && (screens == null || it.screen in screens) }
+    val faults = faultsOfStates(task, screens, states, ofDevice, rows).toMutableList()
+    val drawings = states.flatMap { state -> drawingsOf(state, device, ofDevice) }
+    val pictures = mutableListOf<File>()
+    var compared = 0
+    val words = mutableMapOf<Form, String>()
+    // One window for all states of the same size and form, because a new one takes the most time.
+    for ((screen, group) in drawings.groupBy { it.area to it.form }) {
+        val (area, form) = screen
+        var shown by mutableStateOf<Drawing?>(null)
+        onScreenOf(device, area, 10.minutes, form.language, form.fontScale, content = {
+            words[form] = stringResource(R.string.common_today)
+            shown?.let { key(it) { Draw(it) } }
+        }) {
+            for (drawing in group) {
+                shown = drawing
+                waitForIdle()
+                val hand = Hand(this, device)
+                try {
+                    hand.run(drawing.state.open)
+                    waitForIdle()
+                    val measured = runOnIdle { measure(hand, device, drawing, rows, ofDevice, places) }
+                    compared += measured.compared
+                    measured.faults.mapTo(faults) { "$drawing: $it" }
+                } catch (e: NotPossible) {
+                    faults += "$drawing: ${e.message}"
+                }
+                if (form == Form.AS_DRAWN && area == sizeOfFrame(drawing.state, device, ofDevice)) pictures += picture(hand, device, drawing.state)
+            }
+        }
+    }
+    if (Form.LONG_LANGUAGE in words && words[Form.LONG_LANGUAGE] == words[Form.AS_DRAWN]) {
+        faults += "en-XA shows the plain English text. The module of the test needs isPseudoLocalesEnabled for its debug build"
+    }
+    val report = LayoutReport(faults, drawings.size, compared, pictures, start.elapsedNow())
+    log.info("Layout of {} {}: {} drawings, {} comparisons, {} faults, {}", device, screens ?: task, report.drawn, compared, faults.size, report.took)
+    return report
+}
+
+/** Whether each frame has its state, and each state the screen of its frame. [ofDevice] are all rows of the device, [rows] those to compare. */
+private fun faultsOfStates(task: String?, screens: Set<String>?, states: List<ScreenState>, ofDevice: List<LayoutRow>, rows: List<LayoutRow>): List<String> {
     val faults = mutableListOf<String>()
     if (states.map { it.name }.toSet().size != states.size) faults += "Two states have the same name"
     // Some screens have no frame. For them only the six checks run.
@@ -110,38 +143,7 @@ internal fun measureLayout(
         val screen = ofDevice.find { it.frame == state.name }?.screen
         if (screen != null && screen != state.screen) faults += "${state.name}: the frame shows $screen, not ${state.screen}"
     }
-
-    val drawings = states.flatMap { state -> drawingsOf(state, device, ofDevice) }
-    val pictures = mutableListOf<File>()
-    var compared = 0
-    var shown by mutableStateOf<Drawing?>(null)
-    var word = ""
-    runComposeUiTest(ComposeUiTestConfig(testTimeout = 10.minutes, inputMode = device.inputMode)) {
-        setContent { shown?.let { drawing -> key(drawing) { Draw(drawing) { word = stringResource(R.string.common_today) } } } }
-        val english = mutableMapOf<Form, String>()
-        for (drawing in drawings) {
-            shown = drawing
-            waitForIdle()
-            val hand = Hand(this, device)
-            try {
-                hand.run(drawing.state.open)
-                waitForIdle()
-                english[drawing.form] = word
-                val measured = runOnIdle { measure(hand, device, drawing, rows, ofDevice, places) }
-                compared += measured.compared
-                measured.faults.mapTo(faults) { "$drawing: $it" }
-            } catch (e: NotPossible) {
-                faults += "$drawing: ${e.message}"
-            }
-            if (drawing.form == Form.AS_DRAWN && drawing.area == sizeOfFrame(drawing.state, device, ofDevice)) pictures += picture(device, drawing.state)
-        }
-        if (Form.LONG_LANGUAGE in english && english[Form.LONG_LANGUAGE] == english[Form.AS_DRAWN]) {
-            faults += "en-XA shows the plain English text. The module of the test needs isPseudoLocalesEnabled for its debug build"
-        }
-    }
-    val report = LayoutReport(faults, drawings.size, compared, pictures, start.elapsedNow())
-    log.info("Layout of {} {}: {} drawings, {} comparisons, {} faults, {}", device, screens ?: task, report.drawn, compared, faults.size, report.took)
-    return report
+    return faults
 }
 
 internal val Device.inputMode get() = if (this == Device.TV) androidx.compose.ui.input.InputMode.Keyboard else androidx.compose.ui.input.InputMode.Touch
@@ -155,19 +157,9 @@ private fun drawingsOf(state: ScreenState, device: Device, rows: List<LayoutRow>
     return sizes.flatMap { size -> forms.map { Drawing(state, size, it) } }
 }
 
-@OptIn(ExperimentalTestApi::class)
 @Composable
-private fun Draw(drawing: Drawing, seeLanguage: @Composable () -> Unit) {
-    val size = DpSize(drawing.area.width.dp, drawing.area.height.dp)
-    DeviceConfigurationOverride(
-        DeviceConfigurationOverride.WindowSize(size) then DeviceConfigurationOverride.FontScale(drawing.form.fontScale) then
-            DeviceConfigurationOverride.Locales(LocaleList(drawing.form.locale)),
-    ) {
-        seeLanguage()
-        Box(Modifier.fillMaxSize().testTag(AREA)) {
-            if (drawing.form == Form.LONG_NAMES) checkNotNull(drawing.state.longNames)() else drawing.state.content()
-        }
-    }
+private fun Draw(drawing: Drawing) = Box(Modifier.fillMaxSize().testTag(AREA)) {
+    if (drawing.form == Form.LONG_NAMES) checkNotNull(drawing.state.longNames)() else drawing.state.content()
 }
 
 private class Measured(val faults: List<String>, val compared: Int)
@@ -177,15 +169,14 @@ private fun measure(hand: Hand, device: Device, drawing: Drawing, rows: List<Lay
     val corner = everything.first { it.tag == AREA }
     val density = corner.layoutInfo.density.density
     check(abs(corner.size.width / density - drawing.area.width) < 1 && density == hand.compose.density.density) {
-        "The window of the test is too small for ${drawing.area} or has another density. The test class must extend ScreenChecks"
+        "The window of the test does not have the size ${drawing.area} or has another density. The test class must extend ScreenChecks"
     }
-    val nodes = corner.all()
-    val elsewhere = everything.filter { it.isPart && it.root !== corner.root }
+    // The screen, and the menus and dialogs in windows in front of it.
+    val nodes = corner.all() + everything.filter { it.root !== corner.root }
     val parts = nodes.filter { it.isPart }.map { Part(it, corner, density) }
     val rules = ScreenRules(device, drawing.state.screen, drawing.area, parts)
     val faults = mutableListOf<String>()
     if (drawing.state.screen !in nodes.mapNotNull { it.screenName }) faults += "no element has the tag screen:${drawing.state.screen}"
-    elsewhere.mapTo(faults) { "`${it.partName}` stands in a window of its own (Popup or Dialog), whose place cannot be measured. Draw it inside the screen" }
     faults += rules.overlaps() + rules.offScreen() + rules.cutParts() + rules.cutTexts(nodes) + rules.touchTargets() + rules.actionsWithoutName(nodes) + rules.roomForContent()
 
     var compared = 0
@@ -207,11 +198,19 @@ private fun measure(hand: Hand, device: Device, drawing: Drawing, rows: List<Lay
     return Measured(faults, compared)
 }
 
+/** Saves what the screen shows. A picture of an element has only its own window, so those of menus and dialogs are drawn over it. */
 @OptIn(ExperimentalTestApi::class)
-private fun ComposeUiTest.picture(device: Device, state: ScreenState): File {
+private fun ComposeUiTest.picture(hand: Hand, device: Device, state: ScreenState): File {
     val file = File("build/screen-pictures/${device.column}-${state.name}.png")
     file.parentFile?.mkdirs()
-    val bitmap = onNodeWithTag(AREA, useUnmergedTree = true).captureToImage().asAndroidBitmap()
-    file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+    val bitmap = onNodeWithTag(AREA, useUnmergedTree = true).captureToImage().asAndroidBitmap().copy(Bitmap.Config.ARGB_8888, true)
+    runOnIdle {
+        val canvas = Canvas(bitmap)
+        for (window in hand.windows().drop(1)) {
+            val corner = IntArray(2).also(window.view::getLocationOnScreen)
+            canvas.withTranslation(corner[0].toFloat(), corner[1].toFloat()) { window.view.draw(this) }
+        }
+    }
+    file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     return file
 }

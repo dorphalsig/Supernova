@@ -34,7 +34,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Three screens: the settings with About, the schedule with its days, and the loading screen. */
-private enum class Fault { NONE, WRONG_NEXT, NO_CALL, NO_ROW, NO_ROW_FOR_KEY, NO_TAG, STAYS_OPEN }
+private enum class Fault { NONE, WRONG_NEXT, NO_CALL, NO_ROW, NO_ROW_FOR_KEY, NO_TAG, STAYS_OPEN, OTHER_CALL }
 
 private class SmallApp(private val device: Device, private val fault: Fault = Fault.NONE, private val delayed: Boolean = false) : AppUnderTest {
     private var screen by mutableStateOf("schedule")
@@ -57,7 +57,10 @@ private class SmallApp(private val device: Device, private val fault: Fault = Fa
     override val content: @Composable () -> Unit = {
         when (screen) {
             "schedule", "schedule_details" -> Page("schedule") {
-                Part("program_1", hold = { made += "ScheduleViewModel.watch()" }) { screen = if (fault == Fault.WRONG_NEXT) "loading" else "schedule_details" }
+                Part("program_1", hold = { made += "ScheduleViewModel.watch()" }) { 
+                    if (fault == Fault.OTHER_CALL) made += "SettingsViewModel.deleteAccount()"
+                    screen = if (fault == Fault.WRONG_NEXT) "loading" else "schedule_details"
+                }
                 var asked by remember { mutableStateOf(false) }
                 if (asked) LaunchedEffect(Unit) { delay(500); screen = "loading" }
                 Part("retry") {
@@ -134,6 +137,9 @@ class NavigationChecksTest : ScreenChecks() {
 
     @Test
     fun aMissingCallFails() = assertFaults(Fault.NO_CALL, "R3 schedule: choose retry: retry(CHANNELS) was not called. Called: nothing")
+
+    @Test
+    fun aCallThatTheRowDoesNotNameFails() = assertFaults(Fault.OTHER_CALL, "R1 schedule: choose program_1: calls [SettingsViewModel.deleteAccount()], which the row does not name")
 
     @Test
     fun anActionWithoutARowFails() {

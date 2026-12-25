@@ -78,7 +78,7 @@ internal fun compareOnOtherSize(row: LayoutRow, now: Box, area: Area, places: Bo
     }
 }.found
 
-/** The checks that need no frame. Each returns what is wrong, with the name of the part. */
+/** The checks that need no frame. [parts] stand in the order in which they are drawn. Each check returns what is wrong, with the name of the part. */
 internal class ScreenRules(private val device: Device, private val screen: String, private val area: Area, private val parts: List<Part>) {
     private val facts = PartFacts(device, screen)
     private fun isOver(part: Part) = part.names.any(facts::over)
@@ -92,6 +92,7 @@ internal class ScreenRules(private val device: Device, private val screen: Strin
     fun overlaps(): List<String> {
         val solid = parts.filter { it.name !in BEHIND }
         return solid.flatMapIndexed { index, one ->
+            // The second one is drawn later, so it covers the first one.
             solid.drop(index + 1).mapNotNull { two ->
                 val a = one.visible ?: return@mapNotNull null
                 val b = two.visible ?: return@mapNotNull null
@@ -100,9 +101,11 @@ internal class ScreenRules(private val device: Device, private val screen: Strin
                 val samePanel = panelOf(one).let { it != null && it == panelOf(two) }
                 when {
                     width <= 1 || height <= 1 || one.isInside(two) || two.isInside(one) -> null
-                    one.name == SMALL_PICTURE && mayBeCovered(two) || two.name == SMALL_PICTURE && mayBeCovered(one) -> null
-                    one.name == SMALL_PICTURE || two.name == SMALL_PICTURE -> "`$SMALL_PICTURE` covers `${if (one.name == SMALL_PICTURE) two.name else one.name}`"
-                    (isOver(one) || isOver(two)) && !samePanel -> null
+                    // A menu or dialog in a window of its own lies over the whole screen.
+                    !one.isInWindowOf(two) -> null
+                    two.name == SMALL_PICTURE -> if (mayBeCovered(one)) null else "`$SMALL_PICTURE` covers `${one.name}`"
+                    isOver(two) && !samePanel -> null
+                    one.name == SMALL_PICTURE -> "`${two.name}` covers `$SMALL_PICTURE`"
                     else -> "`${one.name}` and `${two.name}` overlap by ${dp(width)} x ${dp(height)} dp"
                 }
             }

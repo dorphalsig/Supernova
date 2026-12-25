@@ -1,6 +1,8 @@
 package app.suprnova.core.checks
 
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
@@ -42,7 +44,8 @@ class Hand internal constructor(val compose: ComposeUiTest, val device: Device) 
         } else {
             val node = find(part)
             val place = if (part in BEHIND) freePlace(node) else null
-            interaction(node).performTouchInput { if (place == null) click() else click(place) }
+            if (!isBehind(node)) interaction(node).performTouchInput { if (place == null) click() else click(place) }
+            else tapBehind(node, place)
         }
     }
 
@@ -82,10 +85,15 @@ class Hand internal constructor(val compose: ComposeUiTest, val device: Device) 
     fun back() {
         val activity = activity()
         compose.runOnUiThread {
-            // As in Android: the screen gets the key first, and the activity only what the screen leaves.
-            val used = device == Device.TV &&
-                listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).map { activity.window.superDispatchKeyEvent(KeyEvent(it, KeyEvent.KEYCODE_BACK)) }.any { it }
-            if (!used) activity.onBackPressedDispatcher.onBackPressed()
+            val keys = listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).map { KeyEvent(it, KeyEvent.KEYCODE_BACK) }
+            val window = front().view
+            if (window !== activity.window.decorView) {
+                keys.forEach { window.dispatchKeyEvent(it) }
+            } else {
+                // As in Android: the screen gets the key first, and the activity only what the screen leaves.
+                val used = device == Device.TV && keys.map { activity.window.superDispatchKeyEvent(it) }.any { it }
+                if (!used) activity.onBackPressedDispatcher.onBackPressed()
+            }
         }
     }
 
@@ -113,11 +121,20 @@ class Hand internal constructor(val compose: ComposeUiTest, val device: Device) 
         }
     }
 
-    /** All elements on the screen, also those of dialogs. */
-    internal fun all(): List<SemanticsNode> =
-        compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).flatMap { it.all() }
+    /** The windows of the app, the front one last. A later window has a higher id, while Compose returns them in any order. */
+    internal fun windows(): List<AppWindow> =
+        compose.onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes(atLeastOneRootRequired = false).sortedBy { it.id }.map(::AppWindow)
 
-    internal fun focused(): SemanticsNode? = all().lastOrNull { it.isFocused }
+    /** The window that gets the keys and the touches. */
+    private fun front(): AppWindow = windows().run { lastOrNull { it.isModal } ?: lastOrNull() } ?: throw NotPossible("Nothing is on the screen")
+
+    /** Whether an open menu or dialog keeps keys and touches away from this element. */
+    internal fun isBehind(node: SemanticsNode) = windows().dropWhile { !it.holds(node) }.drop(1).any { it.isModal }
+
+    /** All elements of all windows, in the order in which they are drawn. */
+    internal fun all(): List<SemanticsNode> = windows().flatMap { it.root.all() }
+
+    internal fun focused(): SemanticsNode? = if (windows().isEmpty()) null else front().root.all().lastOrNull { it.isFocused }
 
     internal fun activity(): ComponentActivity {
         val root = all().firstOrNull()?.root as? ViewRootForTest ?: throw NotPossible("Nothing is on the screen")
@@ -140,20 +157,37 @@ class Hand internal constructor(val compose: ComposeUiTest, val device: Device) 
     }
 
     private fun interaction(node: SemanticsNode): SemanticsNodeInteraction {
+        if (isBehind(node)) throw NotPossible("`${node.tag}` lies behind an open menu or dialog")
         val found = compose.onNode(SemanticsMatcher("element ${node.id} (${node.tag})") { it.id == node.id }, useUnmergedTree = true)
         if (node.above.any { it.config.getOrNull(SemanticsActions.ScrollBy) != null }) found.performScrollTo()
         return found
     }
 
-    // A key goes to the element with the focus. Without one, the first root gets it, as a window without focus does.
+    /** A tap beside an open menu or dialog. The window in front gets it, not the element behind. */
+    private fun tapBehind(node: SemanticsNode, place: Offset?) {
+        val window = front()
+        val point = node.boundsOnScreen.let { bounds -> place?.plus(bounds.topLeft) ?: bounds.center }
+        if (window.root.boundsOnScreen.contains(point)) throw NotPossible("`${node.partName}` is covered by an open window")
+        compose.runOnUiThread {
+            val corner = IntArray(2).also(window.view::getLocationOnScreen)
+            val time = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(time, time, action, point.x - corner[0], point.y - corner[1], 0)
+                window.view.dispatchTouchEvent(event)
+                event.recycle()
+            }
+        }
+    }
+
+    // A key goes to the element with the focus. Without one, the front window gets it.
     private fun input(): SemanticsNodeInteraction = focused()?.let { node ->
         compose.onNode(SemanticsMatcher("element with the focus") { it.id == node.id }, useUnmergedTree = true)
-    } ?: compose.onAllNodes(isRoot(), useUnmergedTree = true)[0]
+    } ?: front().root.let { root -> compose.onNode(SemanticsMatcher("the front window") { it.id == root.id }, useUnmergedTree = true) }
 
     /** A place of a part that no other part covers, from its corner. */
     private fun freePlace(node: SemanticsNode): Offset {
-        val own = node.boundsInRoot
-        val others = all().filter { other -> other.isPart && other.partName !in BEHIND && node.above.none { it.id == other.id } }.map { it.boundsInRoot }
+        val own = node.boundsOnScreen
+        val others = all().filter { other -> other.isPart && other.partName !in BEHIND && node.above.none { it.id == other.id } }.map { it.boundsOnScreen }
         val steps = listOf(0.5f, 0.1f, 0.3f, 0.7f, 0.9f)
         return steps.flatMap { x -> steps.map { y -> Offset(own.width * x, own.height * y) } }
             .firstOrNull { place -> others.none { it.contains(place + own.topLeft) } } ?: throw NotPossible("`${node.partName}` is covered")

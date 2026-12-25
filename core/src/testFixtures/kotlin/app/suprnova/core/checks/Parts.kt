@@ -45,10 +45,11 @@ internal fun SemanticsNode.partOfAction(): SemanticsNode? = (sequenceOf(this) + 
 internal fun SemanticsNode.actionOfPart(): SemanticsNode? =
     if (hasAction) this else all().filter { it.hasAction && it.partOfAction()?.id == id }.singleOrNull()
 
-/** A named part on the screen, measured in dp from the corner of the area under test. */
+/** A named part on the screen, measured in dp from the corner of the area under test, also if it stands in the window of a menu. */
 internal class Part(val node: SemanticsNode, area: SemanticsNode, density: Float) {
     val name = checkNotNull(node.partName)
-    private val corner = area.positionInRoot
+    // The corner of the area, seen from the window of the part.
+    private val corner = area.positionOnScreen - node.windowPlace
     private val scale = density
 
     // The bounds of the SemanticsNode would be those of its click, behind all paddings and scales. The tag knows the whole part.
@@ -64,9 +65,9 @@ internal class Part(val node: SemanticsNode, area: SemanticsNode, density: Float
         Box(x, y, minOf(seen.right, box.right) - x, minOf(seen.bottom, box.bottom) - y).takeIf { it.width > 0 && it.height > 0 }
     }
 
-    /** The element with the action, if the part has one, and the place where a finger reaches it. The screen ends at its edges. */
+    /** The element with the action, if the part has one, and the place where a finger reaches it. It ends at the edges of the screen and of the window. */
     val action = node.actionOfPart()
-    val touch = action?.touchBoundsInRoot?.let { rect(it.intersect(Rect(corner, area.size.toSize()))) }
+    val touch = action?.touchBoundsInRoot?.let { rect(it.intersect(Rect(corner, area.size.toSize())).intersect(Rect(Offset.Zero, root.size.toSize()))) }
 
     // The part itself may scroll. Then only its content moves.
     val scrollsSideways = node.above.any { SemanticsProperties.HorizontalScrollAxisRange in it.config }
@@ -76,6 +77,7 @@ internal class Part(val node: SemanticsNode, area: SemanticsNode, density: Float
     val around = node.above.filter { it.isPart }.toList()
     val names = listOf(name) + around.map { checkNotNull(it.partName) }
 
+    fun isInWindowOf(other: Part) = node.root === other.node.root
     fun isInside(other: Part) = node.above.any { it.id == other.node.id }
 
     private fun rect(it: Rect) =

@@ -9,14 +9,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
-import androidx.compose.ui.test.ComposeUiTestConfig
-import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.WindowSize
-import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runEmptyComposeUiTest
-import androidx.compose.ui.unit.DpSize
-import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.lifecycle.Lifecycle
 import kotlin.time.Duration
@@ -159,15 +153,9 @@ private fun inApp(device: Device, row: ActionRow, patience: Duration, start: () 
     if (content == null) {
         runEmptyComposeUiTest { visit(this, app) }
     } else {
-        val size = sizeFor(row, device)
-        runComposeUiTest(ComposeUiTestConfig(testTimeout = 1.minutes, inputMode = device.inputMode)) {
-            setContent {
-                DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(size.width.dp, size.height.dp))) {
-                    CompositionLocalProvider(LocalActivityResultRegistryOwner provides dialogs) { content() }
-                }
-            }
-            visit(this, app)
-        }
+        onScreenOf(device, sizeFor(row, device), 1.minutes, content = {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides dialogs) { content() }
+        }) { visit(this, app) }
     }
     failure?.let { throw it }
 }
@@ -205,6 +193,8 @@ private class Visit(
         settle()
         app.calls()?.drop(before)?.let { made ->
             missingCall(row.call, made)?.let { throw AssertionError("$it was not called. Called: ${made.ifEmpty { "nothing" }}") }
+            val unnamed = made.filter(::isAction) - callsOf(row.call).flatMap { call -> made.filter { isSameCall(call, it) } }.toSet()
+            if (unnamed.isNotEmpty()) throw AssertionError("calls $unnamed, which the row does not name")
         }
         if (row.then.isNotEmpty()) app.answer(row)
         settle()
@@ -216,13 +206,13 @@ private class Visit(
         if (fault != null) throw AssertionError("should lead to ${row.target}: $fault")
     }
 
-    /** Parts with an action that no row names: first those to choose, then those to hold. */
+    /** Parts within reach that have an action, but no row: first those to choose, then those to hold. */
     fun actionsWithoutRow(rows: List<ActionRow>): Pair<List<String>, List<String>> {
         val nodes = hand.all()
         val visible = nodes.mapNotNull { it.screenName }.toSet()
         val clicks = mutableSetOf<String>()
         val holds = mutableSetOf<String>()
-        for (node in nodes.filter { it.hasAction }) {
+        for (node in nodes.filter { it.hasAction && !hand.isBehind(it) }) {
             val part = node.partOfAction()?.partName
             if (part == null) {
                 clicks += "${row.screen}: ${describe(node)} has an action but no test tag"
@@ -268,7 +258,7 @@ private class Visit(
         return null
     }
 
-    private fun calls() = app.calls().orEmpty().filter { nameOf(it).substringAfterLast('.') !in NO_ACTION }
+    private fun calls() = app.calls().orEmpty().filter(::isAction)
     private fun state() = activity.lifecycle.currentState
 
     // The start screen of an app goes to the background on Android 12 and later. It does not end.
@@ -303,7 +293,7 @@ private class Visit(
         private val pages = nodes.mapNotNull { it.pageName }.toSet()
         private val screens = nodes.filter { it.screenName != null }
         private val names = screens.map { it.screenName!! }.toSet()
-        private val focus = nodes.lastOrNull { it.isFocused }?.let { node -> (sequenceOf(node) + node.above).firstNotNullOfOrNull { it.screenName } }
+        private val focus = hand.focused()?.let { node -> (sequenceOf(node) + node.above).firstNotNullOfOrNull { it.screenName } }
 
         /** For comparing before and after. In Live TV on the TV, the area with the focus is part of it. */
         fun seen(): Set<String> = pages.map { "page $it" }.toSet() + names + setOfNotNull(focus?.takeIf { hand.device == Device.TV && pageOf(it) == "live_tv" }?.let { "focus in $it" })
@@ -316,7 +306,8 @@ private class Visit(
             // The frame has the page already, but nobody has drawn the screen yet.
             if (pages.isNotEmpty() && names.none { pageOf(it) == page }) return null
             val node = screens.lastOrNull { it.screenName == screen } ?: return shown()
-            val around = node.above.mapNotNull { it.screenName }.toSet()
+            // What lies around it, or behind its window.
+            val around = (node.above + nodes.takeWhile { it.root !== node.root }).mapNotNull { it.screenName }.toSet()
             val beside = when {
                 screen == "settings_sections" && !isWide -> emptySet()
                 screen == "settings_sections" -> names.filter { it.startsWith("settings_") }.toSet()
@@ -350,12 +341,16 @@ private val BASE = setOf(
 private fun SemanticsNode.canTakeFocus() = androidx.compose.ui.semantics.SemanticsActions.RequestFocus in config
 
 private fun nameOf(call: String) = call.substringBefore('(').trim()
+private fun isAction(call: String) = nameOf(call).substringAfterLast('.') !in NO_ACTION
 
-/** The first call of the table that is not among those [made], or null. The table names a view model and values only where they matter. */
-internal fun missingCall(wanted: String, made: List<String>): String? =
-    wanted.split(Regex(",(?![^(]*\\))")).map { it.trim() }.filter { it.isNotEmpty() }.firstOrNull { call ->
-        made.none { other ->
-            val sameName = if ('.' in nameOf(call)) nameOf(other) == nameOf(call) else nameOf(other).substringAfterLast('.') == nameOf(call)
-            sameName && ('(' !in call || call.substringAfter('(') == other.substringAfter('('))
-        }
-    }
+/** The calls in one cell of the table. */
+private fun callsOf(cell: String) = cell.split(Regex(",(?![^(]*\\))")).map { it.trim() }.filter { it.isNotEmpty() }
+
+/** The table names a view model and values only where they matter. */
+private fun isSameCall(wanted: String, made: String): Boolean {
+    val sameName = if ('.' in nameOf(wanted)) nameOf(made) == nameOf(wanted) else nameOf(made).substringAfterLast('.') == nameOf(wanted)
+    return sameName && ('(' !in wanted || wanted.substringAfter('(') == made.substringAfter('('))
+}
+
+/** The first call of the table that is not among those [made], or null. */
+internal fun missingCall(wanted: String, made: List<String>): String? = callsOf(wanted).firstOrNull { call -> made.none { isSameCall(call, it) } }
