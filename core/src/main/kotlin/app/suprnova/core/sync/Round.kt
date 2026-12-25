@@ -16,6 +16,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.isActive
@@ -69,7 +70,8 @@ internal class Round(
     private val events = Channel<Event>(Channel.UNLIMITED)
     private val login = DueStep(account, SyncStep.LOGIN_CHECK)
 
-    private lateinit var facts: RoundFacts
+    /** A flow, because a reason that comes later can end a pause. */
+    private val facts = MutableStateFlow(RoundFacts(account, firstLoad = false, reasons = emptySet(), retried = emptySet()))
     private var jobs: Map<DueStep, JobState> = emptyMap()
     private var wanted: List<WantedStep> = emptyList()
     private var guideFiles: Set<String>? = null
@@ -106,7 +108,7 @@ internal class Round(
             log.debug("No sync round, because the setup is not finished")
             return true
         }
-        facts = RoundFacts(account, ListType.entries.any { parts.lists.listState(account, it).lastComplete == null }, emptySet(), emptySet())
+        facts.value = facts.value.copy(firstLoad = ListType.entries.any { parts.lists.listState(account, it).lastComplete == null })
         try {
             // Whoever asked may have given up in the meantime.
             if (!takeAsks()) return true
@@ -159,8 +161,8 @@ internal class Round(
         val asks = newAsks()
         for (ask in asks) {
             log.debug("Sync round for account {}: asked by {}, retry of {}", account.value, ask.reason, ask.retry)
-            ask.reason?.let { facts = facts.copy(reasons = facts.reasons + it) }
-            ask.retry?.let { facts = facts.copy(retried = facts.retried + it) }
+            ask.reason?.let { facts.value = facts.value.copy(reasons = facts.value.reasons + it) }
+            ask.retry?.let { facts.value = facts.value.copy(retried = facts.value.retried + it) }
             if (ask.retry != null || ask.reason == SyncQueue.Reason.MANUAL) allowSecondTry()
             if (ask.reason == SyncQueue.Reason.SETTINGS_CHANGED) stopPublicGuide()
         }
@@ -210,8 +212,8 @@ internal class Round(
             outcomes[step] == Outcome.FAILED -> false
             wanted.everyHours == 0 -> true
             outcomes[step] == Outcome.DONE -> false
-            partOf(step.step) in facts.retried || last == null -> true
-            SyncQueue.Reason.MANUAL in facts.reasons && step.step in REFRESHED -> true
+            partOf(step.step) in facts.value.retried || last == null -> true
+            SyncQueue.Reason.MANUAL in facts.value.reasons && step.step in REFRESHED -> true
             else -> last + wanted.everyHours * SECONDS_PER_HOUR <= parts.now()
         }
     }
@@ -223,7 +225,7 @@ internal class Round(
 
     /** The next step that may start now. It is the login check if that one must come first. */
     private fun nextReady(): DueStep? {
-        val order = StepOrder(daily.listsTogether(facts))
+        val order = StepOrder(daily.listsTogether(facts.value))
         val next = order.next(open, running.keys, held.keys)
         val needsLogin = next != null && next.step in PROVIDER_STEPS && login !in outcomes && runnerOf(login) != null
         return if (needsLogin) login else next
@@ -235,7 +237,7 @@ internal class Round(
         val runner = checkNotNull(runnerOf(step))
         if (waiting.mustPause(step, facts).firstOrNull() == true) return hold(step)
         if (begun.isEmpty()) {
-            log.info("Sync round for account {} started: reason {}, first load {}", account.value, facts.reasons.firstOrNull(), facts.firstLoad)
+            log.info("Sync round for account {} started: reason {}, first load {}", account.value, facts.value.reasons.firstOrNull(), facts.value.firstLoad)
         }
         if (begun.add(step) && !book.tried(step)) return ended(step, SyncProblem.STORAGE_FULL)
         log.debug("Step {} number {} starts", step.step, number(step))
@@ -247,6 +249,10 @@ internal class Round(
                 if (isActive || answer !is StepResult.Failed) result = answer
             } catch (stopped: CancellationException) {
                 log.debug("Step {} number {} was cancelled, pause {}", step.step, number(step), stopped is StepPausedException)
+            } catch (fault: Throwable) {
+                // A runner never throws by contract. If it does, one lost step is better than an app that ends during playback.
+                log.error("Step {} number {} broke", step.step, number(step), fault)
+                result = StepResult.Failed(SyncProblem.BAD_FILE)
             }
         }
         running[step] = job
@@ -343,7 +349,7 @@ internal class Round(
 
     private suspend fun checkOtherDevices(right: StepResult.LoginRight) {
         val stored = parts.accounts.account(account).first() ?: return
-        if (daily.providerStepsAllowed(facts, stored, right.facts)) return
+        if (daily.providerStepsAllowed(facts.value, stored, right.facts)) return
         log.info("Sync round for account {} skips the provider, because other devices use its connections", account.value)
         providerAllowed = false
         skipped = true

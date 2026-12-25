@@ -186,6 +186,6 @@ internal class RecordingLogger : LegacyAbstractLogger() {
     override fun getFullyQualifiedCallerName(): String? = null
     override fun handleNormalizedLoggingCall(level: Level, marker: Marker?, message: String?, arguments: Array<out Any?>?, throwable: Throwable?) {
         arguments?.forEach { check(it == null || it is Number || it is Boolean || it is Enum<*>) { "the log removes $it" } }
-        lines += "$level ${MessageFormatter.basicArrayFormat(message, arguments)}"
+        lines += "$level ${MessageFormatter.basicArrayFormat(message, arguments)}" + (throwable?.let { " ${it.javaClass.simpleName}" } ?: "")
     }
 }

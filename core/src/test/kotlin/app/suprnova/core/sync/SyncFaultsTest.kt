@@ -9,6 +9,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -267,9 +270,9 @@ class SyncFaultsTest {
         val hold = MutableStateFlow(Hold.WAIT_FOR_PLAYBACK)
         val waiting = { connections: Connections ->
             object : WaitingRules(connections) {
-                override fun mustPause(step: DueStep, round: RoundFacts): Flow<Boolean> =
+                override fun mustPause(step: DueStep, round: StateFlow<RoundFacts>): Flow<Boolean> =
                     if (step.step in LIST_STEPS) playing else super.mustPause(step, round)
-                override fun hold(step: DueStep, round: RoundFacts): Flow<Hold> = hold
+                override fun hold(step: DueStep, round: StateFlow<RoundFacts>): Flow<Hold> = hold
             }
         }
         var stopped: Throwable? = null
@@ -290,6 +293,50 @@ class SyncFaultsTest {
         runCurrent()
         assertEquals(PartState.Done, queue.status.value.parts[CatalogPart.CHANNELS])
         assertEquals("one round", 1, load.started().count { it == "LOGIN_CHECK" })
+    }
+
+    /** Pauses the lists while a channel plays, unless the user refreshes by hand. */
+    private class ManualGoesOn(connections: Connections, private val playing: StateFlow<Boolean>) : WaitingRules(connections) {
+        override fun mustPause(step: DueStep, round: StateFlow<RoundFacts>): Flow<Boolean> =
+            combine(playing, round) { plays, facts -> plays && step.step in LIST_STEPS && Reason.MANUAL !in facts.reasons }
+        override fun hold(step: DueStep, round: StateFlow<RoundFacts>): Flow<Hold> =
+            mustPause(step, round).map { if (it) Hold.WAIT_FOR_PLAYBACK else Hold.GO }
+    }
+
+    @Test
+    fun aManualRefreshEndsAPause() = runTest {
+        val queue = load.queue(backgroundScope, waiting = { ManualGoesOn(it, MutableStateFlow(true)) })
+        queue.start(ACCOUNT, Reason.TIMER)
+        runCurrent()
+        assertFalse(ran("CHANNELS"))
+        assertEquals(PartState.WaitingForPlayback, queue.status.value.parts[CatalogPart.MOVIES])
+        queue.start(ACCOUNT, Reason.MANUAL)
+        runCurrent()
+        assertTrue(ran("CHANNELS") && ran("MOVIES") && ran("SERIES"))
+        assertFalse(queue.status.value.running)
+    }
+
+    @Test
+    fun aManualRefreshKeepsARunningListFromAPause() = runTest {
+        val playing = MutableStateFlow(false)
+        load.hang(step(SyncStep.CHANNELS))
+        val queue = load.queue(backgroundScope, waiting = { ManualGoesOn(it, playing) })
+        queue.start(ACCOUNT, Reason.TIMER)
+        runCurrent()
+        queue.start(ACCOUNT, Reason.MANUAL)
+        runCurrent()
+        playing.value = true
+        runCurrent()
+        assertFalse("-CHANNELS " in load.events)
+        assertEquals(PartState.Loading(0), queue.status.value.parts[CatalogPart.CHANNELS])
+    }
+
+    @Test
+    fun aRunnerThatThrowsFailsItsStepAndIsLogged() = runTest {
+        load.answers[step(SyncStep.MOVIES)] = { throw IllegalStateException() }
+        assertTrue(firstLoad().parts[CatalogPart.MOVIES] is PartState.Failed)
+        assertTrue("ERROR Step MOVIES number 1 broke IllegalStateException" in load.log.lines)
+        assertTrue("the round goes on", ran("SERIES") && ran("PUBLIC_GUIDE at"))
     }
 
     @Test
