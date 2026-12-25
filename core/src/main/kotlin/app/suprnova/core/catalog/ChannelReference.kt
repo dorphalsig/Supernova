@@ -1,5 +1,6 @@
 package app.suprnova.core.catalog
 
+import android.icu.lang.UCharacter
 import java.io.File
 import java.io.InputStream
 import java.text.Normalizer
@@ -67,12 +68,26 @@ object Areas {                                                              // l
     )
 }
 
+/** ISO 3166-1 calls Great Britain GB. iptv-org says UK in its country columns and in the ends of its IDs. */
+private fun iso(code: String): String = if (code == "UK") "GB" else code
+
+/** Names that providers write and iptv-org's table does not have, from make_golden.py. */
+private val EXTRA_COUNTRY_NAMES = listOf("bosnia" to "BA", "macedonia" to "MK", "philipines" to "PH", "venezula" to "VE",
+    "kazachstan" to "KZ", "hongkong" to "HK", "ethopia" to "ET", "emirates" to "AE", "saudi" to "SA", "r.dominicana" to "DO",
+    "czech republic" to "CZ", "turkiye" to "TR").map { (name, code) -> OrgCountry(code, name) }
+
+/** Country names that mostly mean something else in a provider's category, such as the US state Jersey or a person's name. */
+private val MISLEADING_COUNTRY_NAMES = setOf("jersey", "chad", "uk")
+
 /**
  * Reads the iptv-org tables (db_<name>.csv) of one download folder, all seven of them, so that one download is read as
  * one version.
  *
  * Memory: equal strings and equal lists are shared, and logos that are not in use or are SVG are dropped, because no
  * rule and no picture of the app uses them. A channel whose `closed` date is after the download day is still on air.
+ *
+ * Every country code `UK` becomes `GB`. IDs such as `E4.uk` stay as they are. `countries` also holds the extra names that
+ * the provider rules know, after the table's own, so that they win in a map by name.
  */
 class RealReferenceReader : ReferenceReader {
     override fun read(folder: File, version: Long): ChannelReference? {
@@ -90,26 +105,27 @@ class RealReferenceReader : ReferenceReader {
             version = version,
             channels = channels.map {
                 OrgChannel(sharing.text(it.getValue("id")), sharing.text(it.getValue("name")), sharing.items(it.getValue("alt_names")),
-                    sharing.text(it.getValue("country")), sharing.items(it.getValue("categories")), it.getValue("is_nsfw") == "TRUE",
+                    sharing.text(iso(it.getValue("country"))), sharing.items(it.getValue("categories")), it.getValue("is_nsfw") == "TRUE",
                     it.getValue("closed").let { closed -> closed.isNotEmpty() && closed <= downloadDay },
                     it.getValue("replaced_by").ifEmpty { null }?.let(sharing::text))
             },
             feeds = feeds.map {
                 OrgFeed(sharing.text(it.getValue("channel")), sharing.text(it.getValue("id")), sharing.text(it.getValue("name")),
-                    sharing.items(it.getValue("alt_names")), it.getValue("is_main") == "TRUE", sharing.items(it.getValue("broadcast_area")))
+                    sharing.items(it.getValue("alt_names")), it.getValue("is_main") == "TRUE", sharing.items(it.getValue("broadcast_area")) { area -> if (area == "c/UK") "c/GB" else area })
             },
             logos = logos.filter { it.getValue("in_use") == "TRUE" && it.getValue("format") != "SVG" }.map {
                 OrgLogo(sharing.text(it.getValue("channel")), it.getValue("feed").ifEmpty { null }?.let(sharing::text), true,
                     sharing.text(it.getValue("format")), it.getValue("url"))
             },
-            regions = regions.associate { sharing.text(it.getValue("code")) to sharing.items(it.getValue("countries")).toSet() },
-            countries = countries.map { OrgCountry(sharing.text(it.getValue("code")), it.getValue("name")) },
+            regions = regions.associate { sharing.text(it.getValue("code")) to sharing.items(it.getValue("countries"), ::iso).toSet() },
+            countries = countries.map { OrgCountry(sharing.text(iso(it.getValue("code"))), it.getValue("name")) }
+                .filter { NameRules.fold(it.name) !in MISLEADING_COUNTRY_NAMES } + EXTRA_COUNTRY_NAMES,
             cities = cities.map {
-                OrgCity(sharing.text(it.getValue("country")), it.getValue("subdivision").ifEmpty { null }?.let(sharing::text),
+                OrgCity(sharing.text(iso(it.getValue("country"))), it.getValue("subdivision").ifEmpty { null }?.let(sharing::text),
                     sharing.text(it.getValue("code")), it.getValue("name"))
             },
             states = states.map {
-                OrgState(sharing.text(it.getValue("country")), sharing.text(it.getValue("code")), it.getValue("name"),
+                OrgState(sharing.text(iso(it.getValue("country"))), sharing.text(it.getValue("code")), it.getValue("name"),
                     it.getValue("parent").ifEmpty { null }?.let(sharing::text))
             },
         )
@@ -142,8 +158,9 @@ private class Sharing {
 
     fun text(value: String): String = texts.getOrPut(value) { value }
 
-    fun items(value: String): List<String> {
-        val items = list(value).map { text(it) }
+    /** The `;` separated values, each changed by [change]. */
+    fun items(value: String, change: (String) -> String = { it }): List<String> {
+        val items = list(value).map { text(change(it)) }
         return if (items.isEmpty()) emptyList() else lists.getOrPut(items) { items }
     }
 }
@@ -153,10 +170,7 @@ class RealNameIndexMaker : NameIndexMaker {
     override fun make(reference: ChannelReference): NameIndex = ReferenceNames(reference)
 }
 
-/**
- * The lookup of rules.Reference: channel names, feeds, areas and call signs, each mapped to the ids of the channels
- * that carry it. Postings are arrays, so each key costs one array, not a set of its own.
- */
+/** The ids per key of one lookup table. They are arrays, so each key costs one array, not a set of its own. */
 internal class Postings(private val map: Map<String, Array<String>>) {
     /** The ids for [key], or an empty list. */
     operator fun get(key: String): List<String> = map[key]?.asList() ?: emptyList()
@@ -174,7 +188,10 @@ internal class PostingsBuilder(private val keys: MutableMap<String, String>) {
     fun freeze(): Postings = Postings(map.mapValues { (_, ids) -> ids.toTypedArray() })
 }
 
-/** The index of rules.Reference. Only the columns that the rules read are used. */
+/**
+ * The lookup of rules.Reference: channel names, feeds, areas and call signs, each mapped to the ids of the channels
+ * that carry it. Only the columns that the rules read are used.
+ */
 private class ReferenceNames(reference: ChannelReference) : NameIndex {
     private val channels: Map<String, OrgChannel> = reference.channels.associateBy { it.id }
     private val regions: Map<String, Set<String>> = reference.regions
@@ -287,7 +304,7 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
         if (short != forms[0]) forms.add(short)
         for (scope in listOf("home", "broadcast")) {
             for ((key, looseKey) in forms) {
-                val tables = listOf("exact" to exact[key], "loose" to loose[looseKey], "feed" to feed[key] + feed[looseKey])
+                val tables = listOf("exact" to exact[key], "loose" to loose[looseKey], "feed" to (feed[key] + feed[looseKey]).distinct())
                 for ((rule, ids) in tables) {
                     var c: List<String> = if (scope == "home") ids.filter { countryOf(it) == country }
                         else ids.filter { seenIn(it, country) }
@@ -307,11 +324,10 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
     }
 
     override fun seenIn(channel: String, country: String): Boolean {
-        val iso = if (country == "UK") "GB" else country
         val a = area[channel]
-        if (a.any { it.startsWith("s/$iso-") }) return true
-        return a.any { it in setOf("c/$country", "c/$iso", "r/WW") } ||
-            a.any { it.startsWith("r/") && iso in regions[it.substring(2)].orEmpty() }
+        if (a.any { it.startsWith("s/$country-") }) return true
+        return a.any { it == "c/$country" || it == "r/WW" } ||
+            a.any { it.startsWith("r/") && country in regions[it.substring(2)].orEmpty() }
     }
 
     override fun sameName(name: ParsedName): Set<String> =
@@ -348,7 +364,7 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
             it in active && countryOf(it) in home && NameRules.keys(channels.getValue(it).name, true).first == name.key
         }.singleOrNull()
 
-    private fun countryOf(id: String): String = id.substringAfterLast('.').uppercase()
+    private fun countryOf(id: String): String = iso(id.substringAfterLast('.').uppercase())
 
     private fun words(s: String): MutableList<String> = WHITESPACE.split(s.trim()).filter { it.isNotEmpty() }.toMutableList()
 
@@ -429,7 +445,7 @@ internal object NameRules {
     private val ZONES = mapOf("east" to "east", "eastern" to "east", "west" to "west", "western" to "west", "pacific" to "west")
     val REGION_WORDS: Set<String> = setOf("europe", "european", "asia", "africa", "latinamerica", "latin", "america", "international",
         "global", "central", "eastern", "middle", "east", "mena", "balkan", "balkans", "nordic", "adria", "world")
-    private val COUNTRY_WORDS: Map<String, Set<String>> = mapOf("UK" to setOf("uk"), "US" to setOf("us", "usa"),
+    private val COUNTRY_WORDS: Map<String, Set<String>> = mapOf("GB" to setOf("uk"), "US" to setOf("us", "usa"),
         "DE" to setOf("germany", "deutschland", "de"), "FR" to setOf("france", "fr"), "ES" to setOf("spain", "espana"),
         "IT" to setOf("italy", "italia"), "PL" to setOf("poland", "polska", "pl"), "TR" to setOf("turkey", "turkiye"),
         "IN" to setOf("india"), "NL" to setOf("netherlands", "nederland"), "CA" to setOf("canada"), "BR" to setOf("brasil", "brazil"),
@@ -442,10 +458,13 @@ internal object NameRules {
     private val SHIFT = Pattern.compile("(?:\\+|\\bplus\\s?)([1-9]|2[0-4])\\s?h?$|\\btimeshift\\b",
         Pattern.UNICODE_CHARACTER_CLASS or Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
     private val CALLSIGN = Pattern.compile("\\(([KW][A-Z]{2,3})\\)", Pattern.UNICODE_CHARACTER_CLASS)
-    private val SEPARATOR = Pattern.compile("^\\W*([#=*\\u2550\\u2501-]{2,}).*\\1\\W*$", Pattern.UNICODE_CHARACTER_CLASS)
-    private val WORD = Pattern.compile("\\w", Pattern.UNICODE_CHARACTER_CLASS)
-    private val WORD_TOKEN = Pattern.compile("[^\\W_]+", Pattern.UNICODE_CHARACTER_CLASS)
-    private val PLUS_AFTER_WORD = Pattern.compile("(?<=\\w)\\s*\\+(?!\\s*\\d)", Pattern.UNICODE_CHARACTER_CLASS)
+    // Python's \w is letters, digits and "_". Java's also matches marks and the zero-width joiners.
+    private const val PY_WORD = "[\\p{L}\\p{N}_]"
+    private const val PY_NOT_WORD = "[^\\p{L}\\p{N}_]"
+    private val SEPARATOR = Pattern.compile("^$PY_NOT_WORD*([#=*\\u2550\\u2501-]{2,}).*\\1$PY_NOT_WORD*$")
+    private val WORD = Pattern.compile(PY_WORD)
+    private val WORD_TOKEN = Pattern.compile("[\\p{L}\\p{N}]+")
+    private val PLUS_AFTER_WORD = Pattern.compile("(?<=$PY_WORD)\\s*\\+(?!\\s*\\d)", Pattern.UNICODE_CHARACTER_CLASS)
     private val PLUS_DIGIT = Pattern.compile("\\+(\\d)", Pattern.UNICODE_CHARACTER_CLASS)
     private val BRACKETED = Pattern.compile("\\s*[\\[(][^\\])]*[\\])]\\s*", Pattern.UNICODE_CHARACTER_CLASS)
     private val BRACKETS = Pattern.compile("\\[[^\\]]*\\]", Pattern.UNICODE_CHARACTER_CLASS)
@@ -454,9 +473,10 @@ internal object NameRules {
     private val WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS)
     private val ZONE_SPLIT = Pattern.compile("[\\s\\-()]+", Pattern.UNICODE_CHARACTER_CLASS)
 
+    /** Python's fold: NFKD, casefold, and no characters with a combining class. ICU has both, Java has neither. */
     fun fold(s: String): String {
-        val n = Normalizer.normalize(s.replace("\u00df", "ss"), Normalizer.Form.NFKD).lowercase()
-        return buildString { for (c in n) if (Character.getType(c) != Character.NON_SPACING_MARK.toInt()) append(c) }
+        val n = UCharacter.foldCase(Normalizer.normalize(s.replace("\u00df", "ss"), Normalizer.Form.NFKD), true)
+        return buildString { n.codePoints().forEach { if (UCharacter.getCombiningClass(it) == 0) appendCodePoint(it) } }
     }
 
     fun tokens(s: String): List<String> {
@@ -511,6 +531,7 @@ internal object NameRules {
     /**
      * rules.plain: a name without a country prefix, or null for a separator row or a name without a key.
      * It is parse("UK: " + name) with the prefix taken off, which only changes the country.
+     * The prefix keeps a name such as "TV: X" or "BE One" whole.
      */
     fun plain(raw: String): ParsedName? {
         val cleaned = translate(raw)

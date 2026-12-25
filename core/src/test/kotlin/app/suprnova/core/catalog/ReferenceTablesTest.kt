@@ -7,6 +7,8 @@ import app.suprnova.core.catalog.NameRules.callSign
 import java.io.File
 import java.util.zip.ZipInputStream
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -50,7 +52,9 @@ class ReferenceTablesTest {
         val reference = RealReferenceReader().read(tables(), DOWNLOAD_DAY)
         assertTrue("the tables must be read", reference != null)
         val index = RealNameIndexMaker().make(reference!!)
+        // The golden file comes from Python, which keeps UK. The app says GB.
         val golden = parseCsv(resource("golden-channels.csv")).rows.filter { it.getValue("kind") == "channel" }
+            .map { if (it.getValue("country") == "UK") it + ("country" to "GB") else it }
         assertTrue("the golden file must hold the channel rows, found ${golden.size}", golden.size > 2000)
         val differing = golden.mapNotNull { row ->
             val name = ParsedName(
@@ -90,24 +94,104 @@ class ReferenceTablesTest {
         assertTrue("the tables and the index keep ${all / 1_000_000.0} MB, the limit is ${LIMIT_BYTES / 1_000_000} MB", all < LIMIT_BYTES)
     }
 
+    private val headers = mapOf(
+        "channels" to "id,name,alt_names,network,owners,country,categories,is_nsfw,launched,closed,replaced_by,website",
+        "feeds" to "channel,id,name,alt_names,is_main,broadcast_area,timezones,languages,format",
+        "logos" to "channel,feed,in_use,tags,width,height,format,url",
+        "regions" to "code,name,countries",
+        "countries" to "name,code,languages,flag",
+        "cities" to "country,subdivision,code,name,wikidata_id",
+        "subdivisions" to "country,code,name,parent",
+    )
+
+    /** Made-up tables in a new folder. [rows] holds the lines of a table, in the order of its columns. */
+    private fun madeUp(vararg rows: Pair<String, List<String>>): File {
+        val folder = temp.newFolder()
+        val lines = rows.toMap()
+        for ((name, header) in headers) {
+            File(folder, "db_$name.csv").writeText((listOf(header) + lines[name].orEmpty()).joinToString("\n", postfix = "\n"))
+        }
+        return folder
+    }
+
+    private fun read(folder: File): ChannelReference = checkNotNull(RealReferenceReader().read(folder, DOWNLOAD_DAY))
+
+    private fun index(vararg rows: Pair<String, List<String>>): NameIndex = RealNameIndexMaker().make(read(madeUp(*rows)))
+
+    private fun channel(id: String, name: String, country: String, categories: String = "general", closed: String = "") =
+        "$id,$name,,,,$country,$categories,FALSE,,$closed,,"
+
+    private fun named(country: String, name: String) = checkNotNull(NameRules.plain(name)).copy(country = country)
+
     @Test fun aChannelClosedAfterTheDownloadDayIsStillOnAir() {
-        val folder = temp.newFolder("closing")
-        val headers = mapOf(
-            "channels" to "id,name,alt_names,network,owners,country,categories,is_nsfw,launched,closed,replaced_by,website",
-            "feeds" to "channel,id,name,alt_names,is_main,broadcast_area,timezones,languages,format",
-            "logos" to "channel,feed,in_use,tags,width,height,format,url",
-            "regions" to "code,name,countries",
-            "countries" to "name,code,languages,flag",
-            "cities" to "country,subdivision,code,name,wikidata_id",
-            "subdivisions" to "country,code,name,parent",
-        )
-        for ((name, header) in headers) File(folder, "db_$name.csv").writeText(header + "\n")
-        File(folder, "db_channels.csv").writeText(headers.getValue("channels") + "\n" +
-            "Later.us,Later,,,,US,general,FALSE,,2026-12-31,,\nDone.us,Done,,,,US,general,FALSE,,2026-12-01,,\n")
-        val day = java.time.LocalDate.of(2026, 12, 25).atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond()
-        val reference = checkNotNull(RealReferenceReader().read(folder, day))
+        val reference = read(madeUp("channels" to listOf(
+            channel("Later.us", "Later", "US", closed = "2026-12-31"), channel("Done.us", "Done", "US", closed = "2026-12-01"))))
         assertEquals(false, reference.channels.single { it.id == "Later.us" }.isClosed)
         assertEquals(true, reference.channels.single { it.id == "Done.us" }.isClosed)
+    }
+
+    @Test fun aMissingTableOrColumnGivesNoReference() {
+        val noTable = madeUp().also { File(it, "db_cities.csv").delete() }
+        assertNull(RealReferenceReader().read(noTable, DOWNLOAD_DAY))
+        val noColumn = madeUp().also { File(it, "db_feeds.csv").writeText("channel,id,name,alt_names,is_main\n") }
+        assertNull(RealReferenceReader().read(noColumn, DOWNLOAD_DAY))
+    }
+
+    /** The name of a feed leads to its channel, also when its exact and its loose key are the same. */
+    @Test fun theNameOfAFeedFindsItsChannel() {
+        val index = index(
+            "channels" to listOf(channel("Ten.au", "Ten", "AU")),
+            "feeds" to listOf("Ten.au,Adelaide,Adelaide,10 Adelaide,FALSE,c/AU,,,"),
+        )
+        assertEquals(IndexMatch("Ten.au", "feed, home"), index.match(named("AU", "10 Adelaide")))
+    }
+
+    @Test fun greatBritainIsGbEverywhereButInIds() {
+        val folder = madeUp(
+            "channels" to listOf(channel("Harbor.uk", "Harbor", "UK"), channel("Lantern.fr", "Lantern", "FR")),
+            "feeds" to listOf("Harbor.uk,SD,SD,,TRUE,c/UK,,,", "Lantern.fr,SD,SD,,TRUE,r/EUR,,,"),
+            "regions" to listOf("EUR,Europe,FR;UK"),
+            "countries" to listOf("United Kingdom,UK,eng,", "Jersey,JE,eng,"),
+            "cities" to listOf("UK,GB-ABD,GBABD,Aberdeen,"),
+            "subdivisions" to listOf("UK,GB-ABD,Aberdeen City,"),
+        )
+        val reference = read(folder)
+        assertEquals("GB", reference.channels.first().country)
+        assertEquals("GB", reference.cities.single().country)
+        assertEquals("GB", reference.states.single().country)
+        assertEquals(setOf("FR", "GB"), reference.regions.getValue("EUR"))
+        val countries = reference.countries.associate { NameRules.fold(it.name) to it.code }
+        assertEquals("GB", countries["united kingdom"])
+        assertEquals("AE", countries["emirates"])
+        assertNull("jersey is a US state in a category", countries["jersey"])
+
+        val index = RealNameIndexMaker().make(reference)
+        assertEquals("Harbor.uk", index.match(named("GB", "Harbor")).channel)
+        assertEquals("Harbor.uk", index.match(named("GB", "Harbor UK")).channel)
+        assertTrue(index.seenIn("Harbor.uk", "GB"))
+        assertTrue("seen through its region", index.seenIn("Lantern.fr", "GB"))
+        assertFalse(index.seenIn("Harbor.uk", "FR"))
+    }
+
+    @Test fun channelsOfOneNameOrFamilyShareOnlyTheTypesAllOfThemShow() {
+        val index = index("channels" to listOf(
+            channel("Kite.de", "Kite", "DE", "news;sports"), channel("Kite.fr", "Kite", "FR", "news"),
+            channel("KiteOne.de", "Kite One Nord", "DE", "kids"), channel("Old.de", "Old", "DE", closed = "2020-01-01"),
+        ))
+        val groups = mapOf("news" to "News", "sports" to "Sport", "kids" to "Kids")
+        assertEquals(setOf("News"), index.sharedTypes(named("AT", "Kite"), groups))
+        assertEquals(emptySet<String>(), index.sharedTypes(named("AT", "Old"), groups))
+        assertEquals(setOf("Kids"), index.familyTypes("Kite", "DE", groups))
+        assertEquals(emptySet<String>(), index.familyTypes("Kite", "FR", groups))
+    }
+
+    @Test fun aUsFeedIsFoundByTheCallSignOfItsStation() {
+        val index = index(
+            "channels" to listOf(channel("Coast.us", "Coast", "US")),
+            "feeds" to listOf("Coast.us,KSBW,KSBW-TV,,TRUE,c/US,,,"),
+        )
+        assertEquals(setOf("Coast.us"), index.stations("KSBW"))
+        assertEquals(emptySet<String>(), index.stations("WXYZ"))
     }
 
     @Test fun shippedRuleTablesAreReadable() {
