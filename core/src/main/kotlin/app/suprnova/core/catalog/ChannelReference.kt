@@ -497,7 +497,9 @@ internal object NameRules {
         var t = fold(s).replace("&", " and ")
         t = PLUS_AFTER_WORD.matcher(t).replaceAll(" plus ")
         t = PLUS_DIGIT.matcher(t).replaceAll(" plus \$1")
-        return WORD_TOKEN.matcher(t).results().map { it.group() }.toList()
+        // Not Matcher.results(), which Android has only from API 34.
+        val words = WORD_TOKEN.matcher(t)
+        return generateSequence { if (words.find()) words.group() else null }.toList()
     }
 
     /** Exact key and loose key. The loose key ignores filler words and writes numbers as digits. */
