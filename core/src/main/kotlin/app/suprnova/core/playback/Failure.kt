@@ -48,6 +48,9 @@ internal enum class Failure(
     /** The login check before the try found that nothing can play, such as an expired account. */
     LOGIN_CHECK_FAILED(isFinal = true),
 
+    /** The login check before an attempt to reconnect got no answer from any server. */
+    NO_SERVER,
+
     /** The player paused by itself: headphones were unplugged, or another app took the sound for good. */
     PAUSED(isFinal = true),
 
