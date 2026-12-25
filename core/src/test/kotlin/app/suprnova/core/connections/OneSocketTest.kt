@@ -7,6 +7,7 @@ import app.suprnova.fakeprovider.Fault
 import java.io.IOException
 import java.net.InetAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -22,10 +23,15 @@ import mockwebserver3.SocketEffect
 import okhttp3.Call
 import okhttp3.Dns
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,7 +46,7 @@ class OneSocketTest {
     private val provider = FakeProvider().apply { maxConnections = Int.MAX_VALUE }
 
     /** No time limits: whatever ends here was ended by its permit. */
-    private val plain = OkHttpClient.Builder().fastFallback(false).retryOnConnectionFailure(false)
+    private val plain = OkHttpClient.Builder().protocols(listOf(Protocol.HTTP_1_1)).fastFallback(false).retryOnConnectionFailure(false)
         .connectTimeout(0, TimeUnit.MILLISECONDS).readTimeout(0, TimeUnit.MILLISECONDS).build()
 
     @After fun stop() = provider.close()
@@ -63,7 +69,7 @@ class OneSocketTest {
 
     private fun assertGone(request: CompletableFuture<*>) {
         val failure = assertThrows(ExecutionException::class.java) { request.get(5, TimeUnit.SECONDS) }
-        assertEquals(PermitGoneException::class.java, failure.cause?.javaClass)
+        if (failure.cause !is PermitGoneException) throw failure
     }
 
     private fun waitUntil(what: String, condition: () -> Boolean) {
@@ -100,8 +106,8 @@ class OneSocketTest {
     }
 
     /**
-     * 500 channel changes, half with a new permit and half with a new sender, while two threads load lists. Every other
-     * stream is not read further, as by a player with a full buffer.
+     * 500 channel changes, half with a new permit and half with a new sender, while two threads load lists. Every tenth
+     * time the channel stops for a moment. Half of the streams are not read further, as by a player with a full buffer.
      */
     private fun mostOpenDuringChannelChanges(): Int {
         val sockets = Sockets()
@@ -128,6 +134,10 @@ class OneSocketTest {
         }
         var permit = connections.openForPlayback(account)
         val streams = List(500) { number ->
+            if (number % 10 == 0) {
+                permit.close()
+                Thread.sleep(20)
+            }
             if (number % 2 == 0) permit = connections.openForPlayback(account)
             val sender = permit.requests(sockets.client)
             val stream = later {
@@ -156,7 +166,7 @@ class OneSocketTest {
         assertEquals(emptyList<Throwable>(), wrongEnds)
         assertTrue("every socket is closed at the end", sockets.seen.all { it.isClosed })
         assertTrue("channels reached the server: ${sockets.seen.size}", sockets.seen.size > 250)
-        println("sockets ${sockets.seen.size}, lists read ${listsRead.get()}")
+        assertTrue("lists were read in between", listsRead.get() > 0)
         return sockets.mostOpen.get()
     }
 
@@ -224,12 +234,29 @@ class OneSocketTest {
         later { sender.get(channel(1)).close() }.get(5, TimeUnit.SECONDS)
     }
 
+    /** The client keeps idle connections here, as OkHttp does by default. The permit must not let one hold the place. */
     @Test
     fun aFinishedRequestLeavesThePlaceFreeForAnotherHost() {
         provider.fail(Fault.Redirect(), Endpoint.STREAM, times = 1)
         val sender = connections.openForPlayback(account).requests(plain.newBuilder().followRedirects(false).build())
         val target = sender.get(channel(1)).use { it.header("Location")!! }
         later { sender.get(target).use { it.body.source().readByte() } }.get(5, TimeUnit.SECONDS)
+    }
+
+    @Test
+    fun aSilentRequestHoldsUpTheNextOneOnlyUntilItsOwnTimeLimit() {
+        val client = plain.newBuilder().readTimeout(400, TimeUnit.MILLISECONDS).build()
+        for (fault in listOf(Fault.Silence, Fault.Stall)) {
+            provider.reset()
+            provider.fail(fault, Endpoint.LIVE, times = 1)
+            val before = provider.requests.size
+            val sender = connections.openForPlayback(account).requests(client)
+            val silent = later { sender.get(list()).use { it.body.bytes() } }
+            waitUntil("the silent request arrives") { provider.requests.size > before }
+            assertTrue(later { sender.get(list()).use { it.body.bytes() } }.get(5, TimeUnit.SECONDS).isNotEmpty())
+            val failure = assertThrows(ExecutionException::class.java) { silent.get(5, TimeUnit.SECONDS) }
+            assertTrue("$failure", failure.cause is SocketTimeoutException)
+        }
     }
 
     // After close()
@@ -267,7 +294,7 @@ class OneSocketTest {
             silent.start()
             silent.enqueue(MockResponse.Builder().body("x").onResponseBody(SocketEffect.Stall).build())
             silent.enqueue(MockResponse(body = "after"))
-            val url = silent.url("/").toString().replace("127.0.0.1", "localhost")
+            val url = "https://localhost:${silent.port}/"
             val permit = connections.openForPlayback(account)
             val sender = permit.requests(client)
             val request = later { sender.get(url).use { it.body.bytes() } }
@@ -277,6 +304,22 @@ class OneSocketTest {
             assertGone(request)
             assertEquals("after", connections.openForPlayback(account).requests(client).get(url).use { it.body.string() })
         }
+    }
+
+    @Test
+    fun anAnswerThatEndsWithTheCloseOfThePermitIsNotComplete() {
+        val permit = connections.openForSync(account, onScreen = false)!!
+        val endsWithClose = object : ForwardingSource(Buffer()) {
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                permit.close()
+                return super.read(sink, byteCount)
+            }
+        }
+        val client = plain.newBuilder().addInterceptor { chain ->
+            chain.proceed(chain.request()).newBuilder().body(endsWithClose.buffer().asResponseBody()).build()
+        }.build()
+        val response = permit.requests(client).get(list())
+        assertThrows(PermitGoneException::class.java) { response.body.bytes() }
     }
 
     @Test

@@ -108,7 +108,9 @@ private class Sender : SocketFactory(), Interceptor {
         val response = orGone { chain.proceed(chain.request()) }
         val body = response.body
         val source = object : ForwardingSource(body.source()) {
+            // The second check: an end that comes with the close of the permit must not look like a complete answer.
             override fun read(sink: Buffer, byteCount: Long) = orGone { super.read(sink, byteCount) }
+                .also { if (ended) throw PermitGoneException() }
         }
         return response.newBuilder().body(source.buffer().asResponseBody(body.contentType(), body.contentLength())).build()
     }

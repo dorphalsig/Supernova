@@ -52,6 +52,16 @@ class PermitRulesTest {
     }
 
     @Test
+    fun noLimitClosesTheChannelThatPlays() {
+        limit(3)
+        val playing = playback()
+        for (count in listOf(1, 0)) limit(count)
+        limit(1, catalogCounts = false)
+        limit(1, catalogCounts = true)
+        assertTrue(playing.isOpen)
+    }
+
+    @Test
     fun theLimitHoldsAsSoonAsCatalogRequestsCount() {
         limit(1, catalogCounts = false)
         val playing = playback()
