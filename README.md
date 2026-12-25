@@ -24,6 +24,57 @@ On a fresh Ubuntu machine, as root:
 Modules: `core` (everything without layout), `tv` and `tablet` (screens), `app` (activities and manifest),
 `fakeprovider` (invented provider for tests). Fakes of `core` for tests are in `core/src/testFixtures/`.
 
+## Finding an error
+
+Read the code first. If that does not explain it, stop the program and look at the values. All commands run from
+the repository. They were tried in a cloud session, which has no interactive terminal, so `scripts/jdb.sh` feeds
+`jdb`: it takes the breakpoints, runs `where` and `locals` at every stop (change with `AT_STOP`) and goes on.
+
+**In a unit test** (also Robolectric). Start the test so that it waits on port 5005, then attach:
+
+    ./gradlew :core:testDebugUnitTest --tests '*PlainListTest.theShareDecidesAtTheLimit' --debug-jvm > /tmp/test.log 2>&1 &
+    scripts/jdb.sh 'stop in app.suprnova.core.screens.LiveTvKt.isPlainList'
+
+- A method is `package.Class.method`. A top-level function of `LiveTv.kt` is in the class `LiveTvKt`. A line is
+  `stop at package.Class:72`.
+- Values of objects: `AT_STOP=$'where\nlocals\nprint facts\nprint list.topic' scripts/jdb.sh ...`
+- **Stop where an exception is thrown.** `up 4` goes from JUnit's `assertEquals` to the test. Take the number
+  from `where`:
+
+        AT_STOP=$'where\nup 4\nlocals' scripts/jdb.sh 'catch all java.lang.AssertionError'
+
+- A test that Gradle holds to be up to date does not start and does not wait. Add `--rerun` then.
+- Stop a waiting test that nobody attaches to with `./gradlew --stop`.
+
+**In the debug app** on a running emulator (`scripts/emulator.sh 26`; without KVM it needs about 10 minutes to
+start and 5 to install):
+
+    adb=$ANDROID_HOME/platform-tools/adb
+    ./gradlew :app:installDebug
+    $adb shell am set-debug-app -w app.suprnova          # the next start waits for the debugger
+    $adb shell am start -n app.suprnova/.TvActivity      # tablet: .TabletActivity
+    $adb forward tcp:8700 jdwp:$($adb shell pidof app.suprnova | tr -d '\r')
+    scripts/jdb.sh -p 8700 'stop in app.suprnova.TvActivity.onCreate'
+    $adb shell am clear-debug-app
+
+To attach to an app that already runs, leave out `set-debug-app` and `am start`. `adb shell pidof` answers
+nothing while the app is not up yet; repeat the `forward` line then.
+
+**Logs.** Parts log through SLF4J into the app's log. `CoreGraph.logFile` opens it. Until something does, up to
+500 lines wait in memory and show nowhere. No code of the app does that yet.
+
+- In a Robolectric test, put `CoreGraph(context, emptySet()).logFile.setDebug(true)` at its start and
+  `println(File(context.filesDir, "log/log.txt").readText())` at its end. The lines are then in
+  `<module>/build/test-results/testDebugUnitTest/*.xml`, under `system-out`.
+- A test build (`-PtestBuild`) includes debug messages. `$adb logcat -s Suprnova` shows them, and
+  `$adb shell cat /sdcard/Android/data/app.suprnova/files/log.txt` prints the file.
+- A debug build writes nothing to logcat: `$adb shell run-as app.suprnova cat files/log/log.txt`. Debug messages
+  are there only with the setting for them on.
+- A text value is written as `[String removed]`, and a line with `://` is left out.
+- Crashes: `$adb logcat -b crash`.
+
+Do not log with `android.util.Log` in the app's code. A test refuses it.
+
 A pull request runs the check `build`: both builds and all tests without an emulator. A change of documents only
 starts nothing. The check also runs on main when the build setup changes, to fill its caches.
 
