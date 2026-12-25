@@ -5,6 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 if [ -n "${TEST_CLASS:-}" ]; then
+    # Alone it would skip itself and look passed.
+    if [[ $TEST_CLASS == *.CertificateTest ]]; then echo "CertificateTest needs scripts/certificate-test.sh" >&2; exit 1; fi
     file=$(ls */src/androidTest/kotlin/"${TEST_CLASS//.//}".kt) || { echo "No emulator test $TEST_CLASS" >&2; exit 1; }
     module=${file%%/*}
     if [ "${1:-}" = build ]; then
