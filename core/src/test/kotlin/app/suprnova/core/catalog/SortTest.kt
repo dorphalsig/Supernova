@@ -45,7 +45,7 @@ class SortTest {
 
     private fun rules(tables: ChannelReference = reference) = RealChannelRules(tables, RealNameIndexMaker(), RuleTables { File("src/main/assets/rules/$it").inputStream() }, sports)
 
-    private fun rows(file: String) = parseCsv(checkNotNull(javaClass.getResource("/iptv-org/$file")).readText(Charsets.UTF_8)).rows
+    private fun rows(file: String) = parseCsv(checkNotNull(javaClass.getResource("/iptv-org/$file")).openStream().bufferedReader()).rows.toList()
 
     private fun clean(
         listing: Long, raw: String, category: String, name: String = raw, kind: Kind = Kind.CHANNEL, country: String? = "DE",
