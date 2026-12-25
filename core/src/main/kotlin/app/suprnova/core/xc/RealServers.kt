@@ -8,6 +8,8 @@ import app.suprnova.core.common.VaultResult
 import app.suprnova.core.connections.Permit
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -166,13 +168,18 @@ class RealServers(
     /**
      * Asks the addresses one after another, beginning at [first], until one does not end in [LoginCheck.NoAnswer].
      * Returns the place of the last one asked with its result.
+     *
+     * A request blocks, so a cancel is looked for between them. Otherwise a check of the channel that the user has
+     * left would ask the next address through the permit, which ends the stream of the new channel.
      */
-    private fun askInTurn(permit: Permit, addresses: List<ServerAddress>, first: Int, login: Login): Pair<Int, LoginCheck> {
+    private suspend fun askInTurn(permit: Permit, addresses: List<ServerAddress>, first: Int, login: Login): Pair<Int, LoginCheck> {
+        currentCoroutineContext().ensureActive()
         for (step in addresses.indices) {
             val index = (first + step) % addresses.size
             val address = addresses[index]
             log.debug("Login check at server {}", address.number.value)
             val result = ask(permit, address.url, login, address.number)
+            currentCoroutineContext().ensureActive()
             if (result != LoginCheck.NoAnswer) return index to result
         }
         log.info("No server answered the login check")

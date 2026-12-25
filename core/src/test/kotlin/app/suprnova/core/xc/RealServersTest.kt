@@ -12,7 +12,12 @@ import app.suprnova.core.log.RealLogFile
 import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.FakeProvider
 import app.suprnova.fakeprovider.Fault
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.Call
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -160,6 +165,29 @@ class RealServersTest : ServersTestBase() {
         assertEquals(2, inUse())
         servers.changed(account)
         assertEquals(1, inUse())
+    }
+
+    /** Cancels a check from the first address as soon as that server has the request. */
+    private fun cancelWhileFirstIsAsked() = runBlocking {
+        val job = launch(Dispatchers.Default) { servers.check(permit, account, Servers.From.FIRST) }
+        withTimeout(5_000) { while (loginRequests(provider) == 0) delay(10) }
+        job.cancelAndJoin()
+    }
+
+    @Test
+    fun aCancelledCheckAsksNoFurtherAddress() {
+        saved(provider.address, secondProvider.address)
+        provider.fail(Fault.Silence, Endpoint.LOGIN)
+        cancelWhileFirstIsAsked()
+        assertEquals(0, loginRequests(secondProvider))
+        assertEquals(emptyList<Int>(), remembered())
+    }
+
+    @Test
+    fun aCancelledCheckRemembersNothingOfALateAnswer() {
+        provider.fail(Fault.Slow(300), Endpoint.LOGIN)
+        cancelWhileFirstIsAsked()
+        assertEquals(emptyList<Int>(), remembered())
     }
 
     // Ready and noAnswer.
