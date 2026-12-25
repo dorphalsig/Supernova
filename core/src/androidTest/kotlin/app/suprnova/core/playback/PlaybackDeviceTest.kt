@@ -1,11 +1,14 @@
 package app.suprnova.core.playback
 
 import android.content.Context
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -49,7 +52,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.After
@@ -67,6 +70,19 @@ class PlaybackDeviceTest {
     private val holder = PlayerHolder()
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** What the player reported, in order. Only on main. */
+    private val events = mutableListOf<String>()
+    private val recorder = object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) = record("state ${stateNames[playbackState]}")
+        override fun onRenderedFirstFrame() = record(FIRST_FRAME)
+        override fun onPlayerError(error: PlaybackException) =
+            record("error ${error.errorCodeName}, causes ${generateSequence(error.cause) { it.cause }.joinToString()}")
+    }
+
+    private fun record(event: String) {
+        events += event
+    }
+
     @After fun close() {
         val player = holder.player
         screen.close()
@@ -79,21 +95,32 @@ class PlaybackDeviceTest {
     @Test fun anHlsChannelPlays() = play(StreamFormat.HLS)
 
     private fun play(format: StreamFormat) {
-        val tuner = tuner(format)
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val streams = StreamPlayer(context, holder)
+        val tuner = tuner(format, streams)
         val list = OpenList(ChannelList.All(listOf(Scope.Everything)), onlyWithGuide = false)
         screen.onActivity { activity ->
+            streams.player.addListener(recorder)
             activity.setContent { RealVideoArea(holder).Show(Modifier.size(320.dp, 180.dp)) }
             tuner.tune(Filter(ProfileId(1), showsAdult = false, kidsOnly = false, ageLimit = null), TitleId(1), list)
         }
         // An emulator without hardware support decodes slowly. A channel that fails says so earlier.
-        val end = runBlocking { withTimeout(60.seconds) { tuner.state.first { it is PlayerState.Playing || it is PlayerState.Stopped } } }
-        assertTrue("$end", end is PlayerState.Playing)
-        assertTrue(tuner.stream.value!!.hasVideo)
-        screen.onActivity { tuner.stop() }
+        runBlocking { withTimeoutOrNull(60.seconds) { tuner.state.first { it is PlayerState.Playing || it is PlayerState.Stopped } } }
+        var played = false
+        var result = ""
+        // On main, so that the player has told both the tuner and this test.
+        screen.onActivity {
+            val state = tuner.state.value
+            played = state is PlayerState.Playing && FIRST_FRAME in events
+            result = "$format: ${state::class.simpleName}${(state as? PlayerState.Stopped)?.let { " ${it.cause}" }.orEmpty()}, player: $events"
+            // Before the cleanup, so that no fault there can hide it. scripts/device-test.sh prints this tag.
+            Log.i("TestResult", result)
+            tuner.stop()
+        }
+        assertTrue(result, played)
     }
 
-    private fun tuner(format: StreamFormat): RealTuner {
-        val context = ApplicationProvider.getApplicationContext<Context>()
+    private fun tuner(format: StreamFormat, streams: StreamPlayer): RealTuner {
         val account = AccountId(1)
         val server = ServerAddress(ServerNumber(1), provider.address)
         val listing = PlayableListing(ListingId(1), 1, Quality.NONE, "")
@@ -113,9 +140,16 @@ class PlaybackDeviceTest {
                 FakeAccountStore(answers("account" to flowOf(Account(account, "", 0, AccountStatus.ACTIVE, null, 1, true, true, true, null, listOf(server))))),
                 FakeConnections(answers("openForPlayback" to FakePermit(permit))), FakeServers(answers("ready" to Ready.Go(server))),
                 FakeXcApi(answers("liveAddress" to StreamAddress(address, format == StreamFormat.HLS))), FakeDeviceFacts(), { client },
-                StreamPlayer(context, holder), { System.currentTimeMillis() / 1000 },
+                streams, { System.currentTimeMillis() / 1000 },
             ),
             Tracks(), ProgramLock(), { decodableQualities() }, main,
+        )
+    }
+
+    private companion object {
+        const val FIRST_FRAME = "first picture"
+        val stateNames = mapOf(
+            Player.STATE_IDLE to "idle", Player.STATE_BUFFERING to "buffering", Player.STATE_READY to "ready", Player.STATE_ENDED to "ended",
         )
     }
 }

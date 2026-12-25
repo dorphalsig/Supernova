@@ -13,6 +13,8 @@ if [ -n "${TEST_CLASS:-}" ]; then
         ./gradlew ":$module:assembleDebugAndroidTest"
         ./gradlew --stop
     else
+        # What a test wrote with the tag TestResult, and each crash of the app or of a decoder. Also after a failed test.
+        trap 'adb logcat -d -s TestResult:I AndroidRuntime:E DEBUG:F libc:F' EXIT
         ./gradlew ":$module:connectedDebugAndroidTest" "-Pandroid.testInstrumentationRunnerArguments.class=$TEST_CLASS"
     fi
     exit
