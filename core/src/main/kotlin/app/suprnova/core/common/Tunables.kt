@@ -1,0 +1,68 @@
+package app.suprnova.core.common
+
+import java.time.LocalTime
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+private const val MB = 1024L * 1024L
+
+/** Every number that a test on the TV can change. The names are those of adjustable-values.md in the build spec. */
+object Tunables {
+    const val CATALOG_COUNTS_DEFAULT = false
+    const val PARALLEL_CATALOG_REQUESTS = 2
+    const val LOAD_WAITS_WHILE_PLAYING = false
+    const val STORE_THREADS = 1
+    const val BATCH = 1_000
+    const val DELETE_GROUP = 1_000
+
+    val CONNECT_LIMIT = 8.seconds
+    val READ_LIMIT = 8.seconds
+    val START_RETRY_WAITS = listOf(0.seconds, 1.seconds, 2.seconds)
+    val WATCH_RETRY_WAITS = listOf(0.seconds, 1.seconds, 2.seconds, 3.seconds, 4.seconds, 5.seconds)
+    val STEADY_AFTER = 15.seconds
+    const val BUFFER_MAX = 100 * MB
+    const val OTHER_MEMORY = 105 * MB
+
+    const val REFUSALS_END_ROUND = 3
+    const val LIST_FAILURES = 2
+    val WHOLE_LIST_AGAIN = 7.days
+    val CATALOG_INTERVAL = 24.hours
+    val GUIDE_INTERVAL = 20.hours
+    val FILES_INTERVAL = 7.days
+    val SECOND_READ_AFTER = 24.hours
+    val KEEP_ENDED = 1.days
+    const val RESERVE_AFTER = 2
+    const val SHORT_GUIDE_AFTER = 2
+    val OVERLAP = 5.minutes
+    val LONGEST_PROGRAM = 12.hours
+    val GUIDE_SWITCH = 2.hours
+    const val FILL_AGREEMENT = 0.30
+
+    const val PAGE_CHANNELS = 30
+    const val PAGE_HOURS = 3
+    const val EVENTS_MAX = 50
+    const val PLAIN_LIST_SHARE = 0.20
+    const val STATE_CHIPS_FROM = 40
+
+    /** The time of the evening button in a country, given as its ISO 3166-1 code. */
+    fun EVENING(country: String): LocalTime = if (country == "DE" || country == "AT") LocalTime.of(20, 15) else LocalTime.of(20, 0)
+
+    val MESSAGE_TIME = 4.seconds
+    val INFO_BAR_TIME = 4.seconds
+    val NUMBER_ENTRY_TIME = 2.seconds
+    /** The waits after wrong PIN 5, 6, 7, 8. The last one also applies to every later wrong PIN. */
+    val PIN_WAITS = listOf(1.minutes, 5.minutes, 15.minutes, 30.minutes, 60.minutes)
+
+    const val PICTURE_MEMORY = 30 * MB
+    const val PICTURE_DISK_SHARE = 0.02
+    const val PICTURE_DISK_MIN = 10 * MB
+    const val PICTURE_DISK_MAX = 250 * MB
+    val PICTURE_RETRY = 7.days
+    const val DARK_PLATE_SHARE = 0.50
+
+    const val LOG_FILES = 2
+    const val LOG_FILE_SIZE = 2 * MB
+    const val LOW_MEMORY = 1_600 * MB
+}

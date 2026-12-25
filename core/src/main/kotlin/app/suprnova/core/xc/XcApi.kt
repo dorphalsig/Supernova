@@ -1,0 +1,32 @@
+package app.suprnova.core.xc
+
+import app.suprnova.core.common.AccountId
+import app.suprnova.core.common.CategoryEntry
+import app.suprnova.core.common.GuideEntry
+import app.suprnova.core.common.ListType
+import app.suprnova.core.common.ProviderEntry
+import app.suprnova.core.common.ServerAddress
+import app.suprnova.core.common.StreamFormat
+import app.suprnova.core.common.SyncProblem
+import app.suprnova.core.connections.Permit
+import java.io.File
+import okhttp3.HttpUrl
+
+interface XcApi {
+    suspend fun categories(permit: Permit, account: AccountId, type: ListType): ListResult<List<CategoryEntry>>
+    suspend fun categoriesAt(permit: Permit, address: String, with: LoginSource, type: ListType): ListResult<List<CategoryEntry>>
+    suspend fun readList(permit: Permit, account: AccountId, type: ListType, category: String?,
+                         onBatch: suspend (List<ProviderEntry>) -> Unit): ListResult<ListSummary>
+    suspend fun guideFile(permit: Permit, account: AccountId, target: File): ListResult<Unit>
+    suspend fun shortGuide(permit: Permit, account: AccountId, channel: Long, limit: Int): ListResult<List<GuideEntry>>
+    suspend fun liveAddress(account: AccountId, channel: Long, server: ServerAddress, format: StreamFormat): StreamAddress?   // null: login unreadable
+}
+
+class StreamAddress(val url: HttpUrl, val isHls: Boolean) { override fun toString() = "stream" }
+
+sealed interface ListResult<out T> {
+    data class Complete<T>(val value: T) : ListResult<T>
+    data class Failed(val problem: SyncProblem) : ListResult<Nothing>
+}
+
+data class ListSummary(val delivered: Int, val skipped: Int, val hadUnreadableId: Boolean, val ids: LongArray)
