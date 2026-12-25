@@ -13,9 +13,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -228,7 +232,9 @@ class LayoutChecksTest : ScreenChecks() {
             Part("key_1", 100.0, if (wrong) 0.0 else 4.0, 48.0, 40.0, Modifier.clickable { })
         },
         example("no name", "an element “Retry” in `screen:player_problem` has an action but no test tag", Device.TV, "player_problem") { wrong ->
-            Box((if (wrong) Modifier else Modifier.testTag("retry")).clickable { }) { BasicText("Retry", style = TextStyle(fontSize = 14.sp)) }
+            val focus = remember { FocusRequester() }
+            Box((if (wrong) Modifier else Modifier.testTag("retry")).focusRequester(focus).clickable { }) { BasicText("Retry", style = TextStyle(fontSize = 14.sp)) }
+            LaunchedEffect(Unit) { focus.requestFocus() }
         },
         example("room for the guide", "the guide beside `channel_1` has only 184.0 dp, not 212 dp") { wrong ->
             BoxWithConstraints { Part("channel_1", maxWidth.value - (if (wrong) 184.0 else 212.0) - 208.0, 0.0, 208.0, 64.0) }

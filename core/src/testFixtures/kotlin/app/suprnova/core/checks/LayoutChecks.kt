@@ -73,6 +73,7 @@ private val TABLET_SIZES = listOf(Area(1280.0, 772.0), Area(800.0, 1252.0), Area
 
 /**
  * Draws all [states] in all sizes and forms of `screen-tests.md`, does the six checks on each, and compares each with its frame.
+ * On the TV it also walks each state with the direction keys, see [ReachWalk]. For that a state gives the focus to a part, as the app does.
  *
  * It compares all rows of `layout.csv` for [task], or for all tasks if it is null, and only those of [screens] if they are given. Each of
  * their frames needs a state with its name. [places] is false for a part of a screen: then only sizes are compared.
@@ -107,19 +108,26 @@ internal fun measureLayout(
             shown?.let { key(it) { Draw(it) } }
         }) {
             for (drawing in group) {
-                shown = drawing
-                waitForIdle()
                 val hand = Hand(this, device)
-                try {
+                val draw = {
+                    shown = null
+                    waitForIdle()
+                    shown = drawing
+                    waitForIdle()
                     hand.run(drawing.state.open)
                     waitForIdle()
+                }
+                try {
+                    draw()
                     val measured = runOnIdle { measure(hand, device, drawing, rows, ofDevice, places) }
                     compared += measured.compared
                     measured.faults.mapTo(faults) { "$drawing: $it" }
+                    if (form == Form.AS_DRAWN && area == sizeOfFrame(drawing.state, device, ofDevice)) pictures += picture(hand, device, drawing.state)
+                    // Last, because the walk moves the focus and may scroll.
+                    if (form == Form.AS_DRAWN && device == Device.TV) ReachWalk(hand, drawing.state.screen, draw).faults().mapTo(faults) { "$drawing: $it" }
                 } catch (e: NotPossible) {
                     faults += "$drawing: ${e.message}"
                 }
-                if (form == Form.AS_DRAWN && area == sizeOfFrame(drawing.state, device, ofDevice)) pictures += picture(hand, device, drawing.state)
             }
         }
     }
