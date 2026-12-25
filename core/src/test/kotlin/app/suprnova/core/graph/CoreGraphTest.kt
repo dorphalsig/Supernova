@@ -1,0 +1,30 @@
+package app.suprnova.core.graph
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.images.LetterLogo
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Can the app start with the graph while most parts are not written yet? */
+@RunWith(AndroidJUnit4::class)
+class CoreGraphTest {
+    private val graph = CoreGraph(ApplicationProvider.getApplicationContext<Context>(), emptySet())
+
+    @Test
+    fun whatTheStartNeedsIsThere() {
+        assertNotNull(graph.viewModels)
+        graph.dailyWork.schedule()
+        assertEquals(LetterLogo, graph.channelLogo)
+        assertEquals(emptyList<Any>(), graph.listSteps + graph.sortSteps + graph.guideSteps + graph.cleanupStep)
+    }
+
+    @Test
+    fun aPartThatIsNotWrittenSaysSo() {
+        assertThrows(NotImplementedError::class.java) { graph.gate }
+    }
+}
