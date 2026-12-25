@@ -40,7 +40,7 @@ internal open class DailyRules {
     /** Rounds that begin without a call of [SyncQueue.start]. The queue follows this flow from its first use on. */
     open fun starts(connections: Connections): Flow<Pair<AccountId, SyncQueue.Reason>> = emptyFlow()
 
-    /** Asked after a login check that was right. False: the round skips its provider steps and counts as failed. */
+    /** Asked after a login check that was right, and again before each choice of a step. False: the round skips its provider steps and counts as failed. */
     open fun providerStepsAllowed(round: RoundFacts, account: Account, facts: AccountFacts): Boolean = true
 
     /** Whether movies and series load at the same time. */

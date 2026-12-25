@@ -1,11 +1,13 @@
 package app.suprnova.core.sync
 
+import app.suprnova.core.common.AccountFacts
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ListType
 import app.suprnova.core.common.SettingName
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.SyncStep
 import app.suprnova.core.common.Tunables
+import app.suprnova.core.storage.Account
 import app.suprnova.core.storage.DueStep
 import app.suprnova.core.storage.JobState
 import kotlinx.coroutines.CancellationException
@@ -91,6 +93,12 @@ internal class Round(
 
     private var refusals = 0
     private var providerAllowed = true
+
+    /** What the login check found, and the account that it belongs to. Null before. */
+    private var loginFacts: AccountFacts? = null
+    private var storedAccount: Account? = null
+
+    /** The provider steps are left out, because other devices use the connections. */
     private var skipped = false
 
     /** True: no further step starts. Those in work end by themselves. */
@@ -175,7 +183,6 @@ internal class Round(
         begun -= failed
         outcomes -= failed
         providerAllowed = true
-        skipped = false
         refusals = 0
     }
 
@@ -196,8 +203,9 @@ internal class Round(
 
     private suspend fun plan() {
         readResults()
+        checkOtherDevices()
         wanted = runners.flatMap { it.wanted(account) }.filter { runnerOf(it.step) != null }
-        val due = wanted.filter(::isDue).map { it.step }.filter { providerAllowed || it.step !in PROVIDER_STEPS }
+        val due = wanted.filter(::isDue).map { it.step }.filter { (providerAllowed && !skipped) || it.step !in PROVIDER_STEPS }
         for (step in held.keys.toList()) {
             val stillDue = if (step == login) due.any { it.step in PROVIDER_STEPS } else step in due
             if (!stillDue) release(step)
@@ -314,7 +322,10 @@ internal class Round(
                 when {
                     event.result != null && problem !in STOPPED -> {
                         ended(event.step, problem)
-                        (event.result as? StepResult.LoginRight)?.let { checkOtherDevices(it) }
+                        (event.result as? StepResult.LoginRight)?.let {
+                            loginFacts = it.facts
+                            storedAccount = parts.accounts.account(account).first()
+                        }
                     }
                     // While the round ends, a stopped step stays due for the next one.
                     !stoppedBySetting && !ending -> hold(event.step)
@@ -347,12 +358,11 @@ internal class Round(
         }
     }
 
-    private suspend fun checkOtherDevices(right: StepResult.LoginRight) {
-        val stored = parts.accounts.account(account).first() ?: return
-        if (daily.providerStepsAllowed(facts.value, stored, right.facts)) return
-        log.info("Sync round for account {} skips the provider, because other devices use its connections", account.value)
-        providerAllowed = false
-        skipped = true
+    /** Asked before each choice, because a reason that comes later can allow the provider again. */
+    private fun checkOtherDevices() {
+        val before = skipped
+        skipped = storedAccount?.let { account -> loginFacts?.let { !daily.providerStepsAllowed(facts.value, account, it) } } ?: false
+        if (skipped && !before) log.info("Sync round for account {} skips the provider, because other devices use its connections", account.value)
     }
 
     private fun publish() {

@@ -10,6 +10,7 @@ import app.suprnova.core.sync.SyncQueue.Reason
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -262,6 +263,24 @@ class SyncOrderTest {
         starts.emit(ACCOUNT to Reason.PLAYBACK_ENDED)
         runCurrent()
         assertTrue("CHANNELS" in load.started())
+    }
+
+    @Test
+    fun aReasonThatComesLaterBringsTheSkippedProviderStepsBack() = runTest {
+        val daily = object : DailyRules() {
+            override fun providerStepsAllowed(round: RoundFacts, account: Account, facts: AccountFacts) = round.reasons != setOf(Reason.TIMER)
+        }
+        val guide = load.block(publicGuide("de"))
+        val queue = load.queue(backgroundScope, daily = daily)
+        val worker = backgroundScope.async { queue.round(ACCOUNT, Reason.TIMER) }
+        runCurrent()
+        assertFalse("CHANNELS" in load.started())
+        queue.start(ACCOUNT, Reason.OPENED)
+        guide.complete(StepResult.Done)
+        runCurrent()
+        assertTrue("CHANNELS" in load.started())
+        assertTrue("nothing was skipped in the end", worker.await())
+        assertEquals(1, load.started().count { it == "LOGIN_CHECK" })
     }
 
     private fun MemoryJobStore.setSuccess(steps: Set<DueStep>, at: Long) = steps.forEach { set(it, at) }
