@@ -62,6 +62,9 @@ dependencies {
     testFixturesApi(composeBom)
     testFixturesApi(libs.compose.runtime)
     testFixturesApi(libs.compose.ui)
+    testFixturesApi(libs.compose.foundation)
+    testFixturesApi(libs.compose.ui.test.junit4)
+    testFixturesApi(libs.robolectric)
     testFixturesApi(libs.coroutines.core)
 
     testImplementation(libs.bundles.unit.test)

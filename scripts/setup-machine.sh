@@ -4,7 +4,11 @@
 #   scripts/setup-machine.sh emulator   also the emulator and its two system images (about 3 GB of downloads)
 set -euo pipefail
 SDK=${ANDROID_HOME:-/opt/android-sdk}
-[ -d /usr/lib/jvm/java-17-openjdk-amd64 ] || { apt-get update -qq; apt-get install -y -qq openjdk-17-jdk-headless >/dev/null; }
+needed=()
+[ -d /usr/lib/jvm/java-17-openjdk-amd64 ] || needed+=(openjdk-17-jdk-headless)
+command -v curl >/dev/null || needed+=(curl ca-certificates)
+command -v unzip >/dev/null || needed+=(unzip)
+if [ ${#needed[@]} -gt 0 ]; then apt-get update -qq; apt-get install -y -qq "${needed[@]}" >/dev/null; fi
 M="$SDK/cmdline-tools/latest/bin/sdkmanager"
 if [ ! -x "$M" ]; then
     tmp=$(mktemp -d)

@@ -22,5 +22,11 @@ On a fresh Ubuntu machine, as root:
 Modules: `core` (everything without layout), `tv` and `tablet` (screens), `app` (activities and manifest),
 `fakeprovider` (invented provider for tests). Fakes of `core` for tests are in `core/src/testFixtures/`.
 
-A machine without `/dev/kvm` runs the emulator in software. Start it once, keep it running, and let the tests
-install into it. The checks of a pull request run both emulators with KVM.
+A pull request runs the check `build`: both builds and all tests without an emulator. It does not run emulator
+tests. Those run once for each milestone, on the check `emulator`, which is started by hand (Actions, "emulator",
+"Run workflow") and covers Android 8 and 16.
+
+A machine without `/dev/kvm` runs the emulator in software, which is very slow. Start it once, keep it running,
+and let the tests install into it.
+
+Tests of screens run without an emulator, under Robolectric with SDK 35.

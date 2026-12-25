@@ -3,8 +3,8 @@ package app.suprnova.tv
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.suprnova.core.testing.FakeClock
-import org.junit.Assert.assertEquals
+import app.suprnova.core.R
+import app.suprnova.core.testing.showAndFindText
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,7 +21,7 @@ class TvRootTest {
     }
 
     @Test
-    fun fakesOfCoreAreUsableHere() {
-        assertEquals(5, FakeClock(5)())
+    fun aTextOfTheAppShows() {
+        compose.showAndFindText(R.string.common_today)
     }
 }
