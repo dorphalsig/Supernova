@@ -3,6 +3,7 @@ package app.suprnova.core.storage
 import android.content.Context
 import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
+import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
@@ -15,9 +16,12 @@ import app.suprnova.core.parts.FakeCleanup
 import kotlinx.coroutines.Dispatchers
 
 /** A database with one account and an empty provider list, and what the tests of the titles do with it. */
-class ChannelData(cleanup: Cleanup = FakeCleanup(Calls().apply { set("freeSpace", false) })) {
+class ChannelData(
+    cleanup: Cleanup = FakeCleanup(Calls().apply { set("freeSpace", false) }),
+    driver: SQLiteDriver = AndroidSQLiteDriver(),
+) {
     val account = AccountId(1)
-    val database = AppDatabase.open(ApplicationProvider.getApplicationContext<Context>(), AndroidSQLiteDriver())
+    val database = AppDatabase.open(ApplicationProvider.getApplicationContext<Context>(), driver)
     val dao = database.titleDao()
     val store = RealTitleStore(database, cleanup, Dispatchers.Default, { NOW }) { mapOf("Alps" to setOf("AT", "CH")) }
 
