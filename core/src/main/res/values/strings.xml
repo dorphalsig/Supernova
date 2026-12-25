@@ -1,8 +1,344 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Every text of the app, for TV and tablet. One block for each screen. -->
+<!-- Every text of the app, for TV and tablet. One block for each screen.
+     Two names with the same text need a comment that gives the reason.
+     %1$s and %2$s are values that textOf formats. Quotes keep double spaces. -->
 <resources>
     <!-- common -->
     <string name="app_name" translatable="false">Suprnova</string>
     <string name="common_today">Today</string>
     <string name="common_tomorrow">Tomorrow</string>
+    <string name="common_back">Back</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_continue">Continue</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_watch">Watch</string>
+    <string name="common_live_tv">Live TV</string>
+    <string name="common_settings">Settings</string>
+    <string name="common_loading">Loading</string>
+    <string name="common_username">Username</string>
+    <string name="common_password">Password</string>
+    <string name="common_server_address">Server address</string>
+    <string name="common_server_address_number">Server address %1$s</string>
+    <string name="common_add_address">Add another address</string>
+    <string name="common_remove_address">Remove address %1$s</string>
+    <string name="common_delete_digit">Delete the last digit</string>
+    <string name="common_digits_entered">%1$s of %2$s digits entered</string>
+    <string name="common_favorite">Favorite</string>
+    <string name="common_remove_from_favorites">Remove from favorites</string>
+    <string name="common_quality">Quality</string>
+    <string name="common_schedule">Schedule</string>
+    <string name="common_no_guide">No guide information</string>
+    <string name="common_locked_program">Locked program</string>
+    <string name="common_more_options">More options for %1$s</string>
+    <string name="common_browse_catalog">Browse stored catalog</string>
+
+    <!-- common: formats that join values -->
+    <string name="common_two_parts">"%1$s  ·  %2$s"</string>
+    <string name="common_number_name">"%1$s  %2$s"</string>
+    <string name="common_time_range">%1$s – %2$s</string>
+    <string name="common_name_count">%1$s (%2$s)</string>
+    <string name="common_minutes">%1$s min</string>
+
+    <!-- common: problems with the provider and the login -->
+    <string name="common_provider_not_answering">Your provider isn’t answering</string>
+    <string name="common_login_refused">The provider refused this login</string>
+    <string name="common_account_expired">This account has expired</string>
+    <!-- Its own text: a full sentence below a form, not a title. -->
+    <string name="common_login_expired">This account has expired.</string>
+    <string name="common_login_expired_on">This account expired on %1$s.</string>
+    <string name="common_login_wrong">The provider refused this username or password.</string>
+    <string name="common_login_no_answer">No server answers at this address.</string>
+    <string name="common_login_no_network">This device has no network connection.</string>
+    <string name="common_login_too_many_requests">The provider accepts no more requests at the moment. Try again in a few minutes.</string>
+    <string name="common_login_not_stored">This device could not store the login safely.</string>
+    <string name="common_storage_full">This could not be saved. The device’s storage is full.</string>
+    <string name="common_address_not_encrypted">This address is not encrypted. Others on the network can read your login.</string>
+    <!-- Privacy notice of the setup and Settings, Privacy. -->
+    <string name="common_guide_sites_note">The sites that supply these guides see this device’s IP address.</string>
+
+    <!-- common: menu of Live TV and the player -->
+    <string name="common_favorites">Favorites</string>
+    <string name="common_recently_watched">Recently watched</string>
+    <string name="common_all_topics">All topics</string>
+    <string name="common_all_my_regions">All my regions</string>
+    <string name="common_everything">Everything</string>
+
+    <!-- common: topics. A theme of a 24/7 channel with the same name uses the topic's text. -->
+    <string name="common_topic_entertainment">Entertainment</string>
+    <string name="common_topic_movies">Movies</string>
+    <string name="common_topic_sports">Sports</string>
+    <string name="common_topic_news">News</string>
+    <string name="common_topic_kids">Kids</string>
+    <string name="common_topic_documentary">Documentary</string>
+    <string name="common_topic_lifestyle">Lifestyle</string>
+    <string name="common_topic_music">Music</string>
+    <string name="common_topic_religion">Religion</string>
+    <string name="common_topic_shopping">Shopping</string>
+    <string name="common_topic_local">Local</string>
+    <string name="common_topic_always_on">24/7</string>
+    <string name="common_topic_radio">Radio</string>
+    <string name="common_topic_other">Other channels</string>
+
+    <!-- common: themes of 24/7 channels that are no topic -->
+    <string name="common_theme_action">Action &amp; adventure</string>
+    <string name="common_theme_comedy">Comedy</string>
+    <string name="common_theme_drama">Drama</string>
+    <string name="common_theme_thriller">Thriller &amp; mystery</string>
+    <string name="common_theme_crime">Crime</string>
+    <string name="common_theme_horror">Horror</string>
+    <string name="common_theme_scifi">Sci-fi &amp; fantasy</string>
+    <string name="common_theme_romance">Romance</string>
+    <string name="common_theme_family">Family &amp; kids</string>
+    <string name="common_theme_animation">Animation</string>
+    <string name="common_theme_anime">Anime</string>
+    <string name="common_theme_war">War &amp; history</string>
+    <string name="common_theme_western">Western</string>
+    <string name="common_theme_reality">Reality &amp; talk</string>
+    <string name="common_theme_soap">Soap</string>
+    <string name="common_theme_adult">Adult</string>
+
+    <!-- common: sports -->
+    <string name="common_sport_football">Football</string>
+    <string name="common_sport_american_football">American football</string>
+    <string name="common_sport_basketball">Basketball</string>
+    <string name="common_sport_handball">Handball</string>
+    <string name="common_sport_volleyball">Volleyball</string>
+    <string name="common_sport_ice_hockey">Ice hockey</string>
+    <string name="common_sport_tennis">Tennis</string>
+    <string name="common_sport_padel">Padel</string>
+    <string name="common_sport_golf">Golf</string>
+    <string name="common_sport_motorsport">Motorsport</string>
+    <string name="common_sport_cycling">Cycling</string>
+    <string name="common_sport_cricket">Cricket</string>
+    <string name="common_sport_rugby">Rugby</string>
+    <string name="common_sport_baseball">Baseball</string>
+    <string name="common_sport_boxing">Boxing and martial arts</string>
+    <string name="common_sport_wrestling">Wrestling</string>
+    <string name="common_sport_darts">Darts</string>
+    <string name="common_sport_snooker">Snooker and pool</string>
+    <string name="common_sport_athletics">Athletics</string>
+    <string name="common_sport_swimming">Swimming and water sports</string>
+    <string name="common_sport_horses">Horses</string>
+    <string name="common_sport_winter_sports">Winter sports</string>
+
+    <!-- common: areas of several countries. Country names come from the device. -->
+    <string name="common_area_arabic">Arabic</string>
+    <string name="common_area_south_asia">South Asia</string>
+    <string name="common_area_ex_yugoslavia">Ex-Yugoslavia</string>
+    <string name="common_area_latin_america">Latin America</string>
+    <string name="common_area_africa">Africa</string>
+    <string name="common_area_kurdish">Kurdish</string>
+    <string name="common_area_caribbean">Caribbean</string>
+
+    <!-- common: qualities -->
+    <string name="common_quality_standard">Unknown quality</string>
+    <string name="common_quality_sd">SD</string>
+    <string name="common_quality_hd">HD</string>
+    <string name="common_quality_fhd">Full HD</string>
+    <string name="common_quality_4k">4K</string>
+    <string name="common_quality_8k">8K</string>
+
+    <!-- setup -->
+    <string name="setup_low_memory_title">This device has little memory</string>
+    <string name="setup_low_memory_text">Suprnova needs %1$s GB to run well. You can continue, but the app may be slow or close by itself.</string>
+    <string name="setup_welcome">Welcome to Suprnova</string>
+    <string name="setup_privacy_device_title">Stays on this device</string>
+    <string name="setup_privacy_device_text">Your login, favorites and everything you watch.</string>
+    <string name="setup_privacy_provider_title">Goes to your provider and its servers</string>
+    <string name="setup_privacy_provider_text">Your login, what you play and which pictures load.</string>
+    <string name="setup_privacy_guides_title">Public TV guides</string>
+    <string name="setup_privacy_download_title">Downloaded for the app</string>
+    <string name="setup_privacy_download_text">A channel list from iptv-org.</string>
+    <string name="setup_account_name">Account name</string>
+    <string name="setup_choose_pin_title">Choose a PIN</string>
+    <string name="setup_choose_pin_text">You need it to open Settings and locked programs.</string>
+    <string name="setup_repeat_pin_title">Enter the PIN again</string>
+    <string name="setup_repeat_pin_text">Both entries must match.</string>
+    <string name="setup_pins_differ">The two PINs differ.</string>
+    <string name="setup_pin_not_saved">The PIN could not be saved. Try again.</string>
+
+    <!-- loading -->
+    <string name="loading_title">Loading your catalog</string>
+    <string name="loading_channels">Channels</string>
+    <!-- Same as common_topic_movies: a part of the catalog, not a topic of channels. -->
+    <string name="loading_movies">Movies</string>
+    <string name="loading_series">Series</string>
+    <string name="loading_guide">Guide</string>
+    <string name="loading_waiting">Waiting</string>
+    <string name="loading_waiting_playback">Waiting until playback ends</string>
+    <string name="loading_done">Done</string>
+    <string name="loading_storage_full">The device’s storage is full</string>
+    <string name="loading_login_unreadable">The stored login can’t be read. Restart the device</string>
+    <string name="loading_too_many_requests">The provider accepts no more requests at the moment</string>
+    <string name="loading_part_failed">This part could not be loaded</string>
+    <string name="loading_start">Start watching live TV</string>
+    <string name="loading_start_note">Movies, series and the guide keep loading while you watch.</string>
+    <string name="loading_playback_note">You can keep watching. The rest loads when nothing is playing.</string>
+    <plurals name="loading_picture_notice">
+        <item quantity="one">Pictures also come from %1$s. This server sees this device’s IP address and which pictures load. You can turn this off in Settings, Privacy.</item>
+        <item quantity="other">Pictures also come from %1$s. These servers see this device’s IP address and which pictures load. You can turn this off in Settings, Privacy.</item>
+    </plurals>
+
+    <!-- live -->
+    <string name="live_now">Now</string>
+    <string name="live_tonight">Tonight %1$s</string>
+    <string name="live_tomorrow_evening">Tomorrow %1$s</string>
+    <string name="live_choose_day">Choose a day</string>
+    <string name="live_only_with_guide">Only with guide</string>
+    <string name="live_times_not_checked">Times not checked</string>
+    <string name="live_guide_age">Updated %1$s</string>
+    <string name="live_show_channels_from">Show channels from</string>
+    <string name="live_region">Region</string>
+    <string name="live_language">Language</string>
+    <string name="live_edit_regions">Edit regions and languages</string>
+    <string name="live_chip_all">All</string>
+    <string name="live_events_title">Live and upcoming</string>
+    <string name="live_event_on_now">Live</string>
+    <plurals name="live_channel_count">
+        <item quantity="one">%1$s channel</item>
+        <item quantity="other">%1$s channels</item>
+    </plurals>
+    <string name="live_unnamed_title">Event slots without a name</string>
+    <plurals name="live_unnamed_count">
+        <item quantity="one">"%1$s slot  ·  %2$s"</item>
+        <item quantity="other">"%1$s slots  ·  %2$s"</item>
+    </plurals>
+    <string name="live_unnamed_text">The provider has given these slots no title. They may carry an event later.</string>
+    <string name="live_other_states">Other</string>
+    <string name="live_all_always_on">All 24/7 channels (%1$s)</string>
+    <string name="live_all_other">All other channels (%1$s)</string>
+    <string name="live_no_program_guide">Runs around the clock. No program guide.</string>
+    <string name="live_number_playing">"%1$s  ·  Playing"</string>
+    <string name="live_small_picture">Back to full screen</string>
+    <plurals name="live_starts_in">
+        <item quantity="one">starts in %1$s minute</item>
+        <item quantity="other">starts in %1$s minutes</item>
+    </plurals>
+    <string name="live_watch_channel_now">Watch %1$s now</string>
+    <string name="live_channel_schedule">Channel schedule</string>
+    <string name="live_about_program">About this program</string>
+    <string name="live_move_in_favorites">Move in favorites</string>
+    <string name="live_move_channel">Move %1$s</string>
+    <string name="live_move_position">Position %1$s of %2$s</string>
+    <string name="live_move_keys">"Up and Down: move  ·  OK: save  ·  Back: cancel"</string>
+    <string name="live_move_title">Move favorites</string>
+    <!-- Same as loading_done: a button that saves, not a state. -->
+    <string name="live_move_done">Done</string>
+    <string name="live_still_loading">Your channels are still loading</string>
+    <string name="live_show_progress">Show progress</string>
+
+    <!-- schedule -->
+    <string name="schedule_on_now">On now, until %1$s</string>
+
+    <!-- player -->
+    <string name="player_next">Next: %1$s</string>
+    <string name="player_until">until %1$s</string>
+    <string name="player_no_guide">No guide information for this channel</string>
+    <string name="player_key_up">Up</string>
+    <string name="player_key_down">Down</string>
+    <string name="player_key_left">Left</string>
+    <string name="player_key_right">Right</string>
+    <string name="player_key_ok">OK</string>
+    <string name="player_channel_list">Channel list</string>
+    <string name="player_hint_options">Audio, subtitles, quality</string>
+    <string name="player_hint_info">This bar</string>
+    <string name="player_other_lists">Other lists</string>
+    <string name="player_lists">Lists</string>
+    <string name="player_audio">Audio</string>
+    <string name="player_subtitles">Subtitles</string>
+    <string name="player_subtitles_off">Off</string>
+    <string name="player_now_playing">Now playing</string>
+    <string name="player_unknown_number">No channel with this number</string>
+    <string name="player_no_sound">This device can’t play the sound of this channel.</string>
+    <string name="player_interrupted_title">Stream interrupted</string>
+    <string name="player_interrupted_text">Reconnecting to %1$s. This can take a moment.</string>
+    <string name="player_stop_trying">Stop trying</string>
+    <string name="player_not_responding_title">%1$s isn’t responding</string>
+    <string name="player_not_responding_text">The app kept trying, but the stream didn’t come back. The provider may have a problem with this channel.</string>
+    <string name="player_try_quality">Try the %1$s version</string>
+    <string name="player_try_other">Try another version</string>
+    <string name="player_connections_title">All connections are in use</string>
+    <plurals name="player_connections_text">
+        <item quantity="one">Your account allows %1$s stream at once. Stop watching on another device, then try again.</item>
+        <item quantity="other">Your account allows %1$s streams at once. Stop watching on another device, then try again.</item>
+    </plurals>
+    <string name="player_provider_down_text">Nothing plays until the provider is back.</string>
+    <string name="player_no_network_title">No network connection</string>
+    <string name="player_no_network_text">Check the network of this device.</string>
+    <string name="player_login_refused_text">Check the username and password in Settings.</string>
+    <string name="player_expired_on_text">%1$s ended on %2$s. Renew it with the provider.</string>
+    <string name="player_expired_text">%1$s has ended. Renew it with the provider.</string>
+    <string name="player_format_title">This device can’t play this channel</string>
+    <string name="player_format_text">Its format is not supported.</string>
+    <string name="player_gone_title">This channel is no longer available</string>
+    <string name="player_gone_text">The provider removed it from its list.</string>
+    <string name="player_unreadable_title">The stored login can’t be read</string>
+    <string name="player_unreadable_text">Restart the device and try again.</string>
+
+    <!-- pin -->
+    <string name="pin_enter_title">Enter PIN</string>
+    <string name="pin_enter_for_settings">Enter PIN to open settings</string>
+    <string name="pin_forgot">Forgot PIN</string>
+    <string name="pin_wrong">Wrong PIN.</string>
+    <string name="pin_wait_title">Too many wrong PINs</string>
+    <string name="pin_wait_text">Try again in %1$s.</string>
+    <string name="pin_continue_wait">Continue (%1$s)</string>
+    <string name="pin_unreadable">The stored PIN can’t be read. Restart the device. If that does not help, choose Forgot PIN.</string>
+    <string name="pin_prove_text">Enter the username and password of your saved account, %1$s. Then you choose a new PIN.</string>
+    <string name="pin_prove_wrong">Wrong username or password.</string>
+    <string name="pin_prove_no_answer">No answer from your provider’s server. Check the internet connection and try again.</string>
+    <string name="pin_new_title">Choose a new PIN</string>
+    <string name="pin_new_text">It replaces the old PIN everywhere in the app.</string>
+    <string name="pin_new_repeat_title">Enter the new PIN again</string>
+    <string name="pin_new_not_saved">The new PIN could not be saved. Try again.</string>
+
+    <!-- settings -->
+    <string name="settings_account">Account</string>
+    <string name="settings_regions">Regions and languages</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_about">About</string>
+    <string name="settings_status_active">Active</string>
+    <string name="settings_status_active_until">"Active  ·  expires %1$s"</string>
+    <string name="settings_status_expired">Expired</string>
+    <string name="settings_status_refused">Login refused</string>
+    <string name="settings_refresh">Refresh catalog</string>
+    <string name="settings_refreshed_today">Last refreshed today at %1$s. The catalog refreshes once a day.</string>
+    <string name="settings_refreshed_on">Last refreshed on %1$s at %2$s. The catalog refreshes once a day.</string>
+    <string name="settings_edit_login">Edit login and addresses</string>
+    <string name="settings_new_password">New password</string>
+    <string name="settings_new_password_note">Leave it empty to keep the saved password.</string>
+    <string name="settings_save">Save</string>
+    <string name="settings_other_provider">This looks like another provider’s catalog.</string>
+    <string name="settings_regions_note">Live TV offers the saved ones as a quick choice.</string>
+    <string name="settings_regions_tab">Regions</string>
+    <string name="settings_languages_tab">Languages</string>
+    <string name="settings_saved_list">Saved: %1$s</string>
+    <string name="settings_saved">Saved</string>
+    <string name="settings_privacy_note">Every service you leave on sees this device’s IP address.</string>
+    <string name="settings_public_guides">Public guide sources</string>
+    <string name="settings_guide_sources">Sources now: %1$s</string>
+    <string name="settings_provider_pictures">Pictures from your provider’s hosts</string>
+    <plurals name="settings_provider_pictures_note">
+        <item quantity="one">%1$s sees which pictures load</item>
+        <item quantity="other">%1$s see which pictures load</item>
+    </plurals>
+    <string name="settings_channel_list">Channel list from iptv-org</string>
+    <string name="settings_channel_list_note">Receives a download request, no channel names</string>
+    <string name="settings_servers">Servers your provider uses</string>
+    <plurals name="settings_servers_more">
+        <item quantity="one">%1$s and %2$s more, including redirects</item>
+        <item quantity="other">%1$s and %2$s more, including redirects</item>
+    </plurals>
+    <string name="settings_show_all">"Show all  ›"</string>
+    <string name="settings_servers_note">They can see this device’s IP address, your login and what you play.</string>
+    <string name="settings_server_entered">The address you entered</string>
+    <string name="settings_server_added">Another address you added</string>
+    <string name="settings_server_redirect">Your provider redirects to it</string>
+    <string name="settings_version">Version %1$s</string>
+    <string name="settings_privacy_notice">Privacy notice</string>
+    <string name="settings_licenses">Open source licenses</string>
+    <string name="settings_debug_log">Debug log</string>
+    <string name="settings_debug_log_note">More detail for finding errors. Never contains your login.</string>
+    <string name="settings_save_log">Save log</string>
+    <string name="settings_save_log_note">You choose where to keep the file. The app never sends a log by itself.</string>
 </resources>
