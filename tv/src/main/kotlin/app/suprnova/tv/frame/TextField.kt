@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldDecorator
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -25,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,23 +66,7 @@ fun AppTextField(
     keyboardType: KeyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
 ) {
     val state = rememberTextFieldState(text)
-    val change by rememberUpdatedState(onTextChange)
-    // The last text that the field and its owner agreed on. It tells a change by the user from one by the owner.
-    val agreed = remember { mutableStateOf(text) }
-    LaunchedEffect(text) {
-        if (text != agreed.value) {
-            agreed.value = text
-            state.setTextAndPlaceCursorAtEnd(text)
-        }
-    }
-    LaunchedEffect(state) {
-        snapshotFlow { state.text.toString() }.collect {
-            if (it != agreed.value) {
-                agreed.value = it
-                change(it)
-            }
-        }
-    }
+    OwnerSync(state, text, onTextChange)
 
     val focus = LocalFocusManager.current
     val interaction = remember { MutableInteractionSource() }
@@ -137,6 +123,40 @@ fun AppTextField(
         if (below != null) {
             Spacer(Modifier.height(4.dp))
             Text(below, style = AppText.Small, color = if (error != null) AppColors.Error else AppColors.SecondText)
+        }
+    }
+}
+
+/**
+ * Keeps [state] and the [text] of the owner equal. The owner may give a typed text back late, after the user has typed
+ * on. Such an old text must not replace the newer one, so the field remembers what it handed over.
+ */
+@Composable
+private fun OwnerSync(state: TextFieldState, text: String, onTextChange: (String) -> Unit) {
+    val change by rememberUpdatedState(onTextChange)
+    // The last content of the field that is known here. Other content comes from the user.
+    var known by remember { mutableStateOf(text) }
+    // What the owner got and has not given back yet, oldest first.
+    val handedOver = remember { mutableListOf<String>() }
+    LaunchedEffect(text) {
+        val echo = handedOver.indexOf(text)
+        if (echo >= 0) {
+            // The owner can skip texts, so the older ones are done with too.
+            handedOver.subList(0, echo + 1).clear()
+        } else if (text != known) {
+            // A change by the owner itself.
+            handedOver.clear()
+            known = text
+            state.setTextAndPlaceCursorAtEnd(text)
+        }
+    }
+    LaunchedEffect(state) {
+        snapshotFlow { state.text.toString() }.collect {
+            if (it != known) {
+                known = it
+                handedOver += it
+                change(it)
+            }
         }
     }
 }
