@@ -4,7 +4,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.Quality
 import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.Fault
-import kotlin.time.Duration
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -81,31 +80,106 @@ class BreakTest {
         assertEquals("the permit stays", 0, connectionCalls().count { it == "playbackEnded" })
     }
 
-    // A stream that ends while the user watches. T78 brings it back.
-
-    @Test fun aStreamWithACleanEndStopsAndRetryStartsIt() {
+    @Test fun aRefusedAttemptToReconnectPausesTheCatalogRequest() {
         rig = TunerRig()
-        rig.provider.fail(Fault.Truncated, Endpoint.STREAM, times = 1)
+        rig.provider.fail(Fault.Stall, Endpoint.STREAM, times = 1)
         rig.tune(1)
         rig.untilPlaying(1)
-        assertEquals(StopCause.ChannelNotResponding, rig.untilStopped().cause)
+        // A list takes the free connection until it is paused.
+        rig.connections.syncPermits = 1
+        rig.connections.whenPaused = { rig.provider.reset() }
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM)
+        rig.until("it plays again") { rig.states.count { it is PlayerState.Playing } == 2 }
+        assertEquals(1, attempts().last())
+        assertTrue("saveCatalogCounts" in rig.accounts.names())
+    }
+
+    // A stream that ends while the user watches
+
+    private fun attempts() = rig.states.filterIsInstance<PlayerState.Reconnecting>().map { it.attempt }
+
+    private fun untilPlayingAgain() = rig.until("it plays again") {
+        rig.tuner.state.value is PlayerState.Playing && rig.states.any { it is PlayerState.Reconnecting }
+    }
+
+    /** Channel 1 plays until its stream breaks off, and the network is away for this time from then on. */
+    private fun loseTheNetworkFor(seconds: Int) {
+        rig = TunerRig()
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
+        rig.tune(1)
+        rig.untilPlaying(1)
+        rig.offline = true
+        rig.device.set("hasNetwork", false)
+        rig.until("the buffer is empty") { rig.tuner.state.value is PlayerState.Reconnecting }
+        rig.letRun(seconds * 1000L)
+        rig.offline = false
+        rig.device.set("hasNetwork", true)
+    }
+
+    @Test fun aBreakOfOneSecondHealsItself() {
+        loseTheNetworkFor(seconds = 1)
+        untilPlayingAgain()
+        assertTrue("${attempts()}", attempts().last() <= 3)
+        assertEquals("watched is saved once", 1, rig.users.names().size)
+        assertEquals("the permit stays", 0, connectionCalls().count { it == "playbackEnded" })
+    }
+
+    @Test fun aBreakOfTenSecondsHealsItself() {
+        loseTheNetworkFor(seconds = 10)
+        untilPlayingAgain()
+        assertTrue("${attempts()}", attempts().last() in 5..6)
+    }
+
+    @Test fun aBreakOfAMinuteEndsWithItsCauseAndRetryStartsTheChannel() {
+        loseTheNetworkFor(seconds = 60)
+        assertEquals(StopCause.NoNetwork, rig.untilStopped().cause)
+        assertEquals((1..6).toList(), attempts().distinct())
+        assertEquals("the permit is closed", 1, connectionCalls().count { it == "playbackEnded" })
         rig.tuner.retry()
         rig.untilPlaying(1)
     }
 
-    @Test fun theRulesOfT78CanBringThePictureBackOrLeaveItToTheNextListing() {
-        val results = mutableListOf<Boolean>()
-        val breaks = object : Breaks() {
-            override suspend fun recover(failure: Failure, playedFor: Duration, tryAgain: suspend (attempt: Int) -> Failure?): Boolean =
-                (results.isEmpty() && tryAgain(7) == null).also { results += it }
-        }
-        rig = TunerRig(breaks = breaks)
-        rig.channels[1] = TunerRig.channel(1, 2L to Quality.HD, 3L to Quality.FHD)
-        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, id = "3")
+    @Test fun aCleanEndCountsAsADrop() {
+        rig = TunerRig()
+        rig.provider.fail(Fault.Truncated, Endpoint.STREAM, times = 1)
         rig.tune(1)
+        rig.untilPlaying(1)
+        untilPlayingAgain()
+        assertEquals(1, attempts().last())
+    }
+
+    @Test fun aStreamThatFallsSilentComesBack() {
+        rig = TunerRig()
+        rig.provider.fail(Fault.Stall, Endpoint.STREAM, times = 1)
+        rig.tune(1)
+        rig.untilPlaying(1)
+        untilPlayingAgain()
+        assertEquals(1, attempts().last())
+    }
+
+    @Test fun theNextListingPlaysIfThisOneStaysAway() {
+        rig = TunerRig()
+        rig.channels[1] = TunerRig.channel(1, 2L to Quality.HD, 3L to Quality.FHD)
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, id = "3", times = 1)
+        rig.tune(1)
+        assertEquals(3L, rig.untilPlaying(1).listing.listing.value)
+        rig.provider.fail(Fault.Status(404), Endpoint.STREAM, id = "3")
         rig.until("the other listing plays") { (rig.tuner.state.value as? PlayerState.Playing)?.listing?.listing?.value == 2L }
-        assertEquals(listOf(true, false), results)
-        assertEquals(7, rig.states.filterIsInstance<PlayerState.Reconnecting>().single().attempt)
-        assertEquals(2, rig.tries(3))
+        assertEquals("the start and six attempts", 7, rig.tries(3))
+        assertEquals(2L, rig.tuner.stream.value?.current?.value)
+    }
+
+    @Test fun stopTryingEndsTheAttemptsAtOnce() {
+        rig = TunerRig()
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
+        rig.tune(1)
+        rig.untilPlaying(1)
+        rig.provider.fail(Fault.Status(404), Endpoint.STREAM)
+        rig.until("it reconnects") { rig.tuner.state.value is PlayerState.Reconnecting }
+        rig.tuner.stopTrying()
+        assertEquals(StopCause.UserStopped, (rig.tuner.state.value as PlayerState.Stopped).cause)
+        val tries = rig.tries(1)
+        rig.letRun(8_000)
+        assertEquals(tries, rig.tries(1))
     }
 }

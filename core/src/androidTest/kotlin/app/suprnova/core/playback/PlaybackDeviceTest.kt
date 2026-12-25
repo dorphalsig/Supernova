@@ -101,7 +101,7 @@ class PlaybackDeviceTest {
                 FakeAccountStore(answers("account" to flowOf(Account(account, "", 0, AccountStatus.ACTIVE, null, 1, true, true, true, null, listOf(server))))),
                 FakeConnections(answers("openForPlayback" to FakePermit(permit))), FakeServers(answers("ready" to Ready.Go(server))),
                 FakeXcApi(answers("liveAddress" to StreamAddress(address, format == StreamFormat.HLS))), FakeDeviceFacts(), { client },
-                StreamPlayer(context, holder), Breaks(), { System.currentTimeMillis() / 1000 },
+                StreamPlayer(context, holder), { System.currentTimeMillis() / 1000 },
             ),
             Tracks(), ProgramLock(), { decodableQualities() }, main,
         )

@@ -1,17 +1,19 @@
 package app.suprnova.core.playback
 
+import app.suprnova.core.common.Tunables
 import kotlin.time.Duration
 
-/** The rules for a stream that stops while the user watches. T78 writes them. Until then nothing brings it back. */
-internal open class Breaks {
-    /**
-     * Called when the running stream ended and its buffer is empty.
-     *
-     * @param failure why it ended. A clean end is [Failure.BROKEN_OFF]
-     * @param playedFor how long the picture was there since the start or the last break
-     * @param tryAgain shows [PlayerState.Reconnecting] with the number of the attempt and opens the stream again. null: the
-     *   picture is back. After a failure with [Failure.isFinal], no further attempt makes sense
-     * @return whether the picture is back. Otherwise the next listing follows, then the login check
-     */
-    open suspend fun recover(failure: Failure, playedFor: Duration, tryAgain: suspend (attempt: Int) -> Failure?): Boolean = false
+/** Counts the attempts to bring one listing back while the user watches it. */
+internal class Breaks {
+    /** Number of the last attempt since the listing played steadily. The first one is 1. */
+    var attempt = 0
+        private set
+
+    /** The listing played for [duration] until it stopped. After [Tunables.STEADY_AFTER] the count starts again. */
+    fun played(duration: Duration) {
+        if (duration >= Tunables.STEADY_AFTER) attempt = 0
+    }
+
+    /** Counts one more attempt and returns the wait before it. null: all attempts are used. */
+    fun next(): Duration? = Tunables.WATCH_RETRY_WAITS.getOrNull(attempt)?.also { attempt++ }
 }
