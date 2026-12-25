@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Many providers offer only HTTP. HostList limits HTTP to the provider and to pictures. -->
+    <base-config cleartextTrafficPermitted="true" />
+    <!-- A proxy can record the traffic of a debug build. Android ignores this in a release build. -->
+    <debug-overrides>
+        <trust-anchors>
+            <certificates src="user" />
+        </trust-anchors>
+    </debug-overrides>
+</network-security-config>
