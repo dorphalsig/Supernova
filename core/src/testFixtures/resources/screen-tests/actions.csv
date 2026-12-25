@@ -1,0 +1,391 @@
+id,path,screen,action,part,condition,call,then,next,waits_for_frame,task
+N001,tv,setup_notice,choose,continue,,continueAfterMemoryNotice,Form,setup_form,,T37
+N002,tablet,setup_notice,choose,continue,,continueAfterMemoryNotice,Form,setup_form,,T48
+N003,tv,setup_notice,back,,,,,app_closed,,T37
+N004,tablet,setup_notice,back,,,,,app_closed,,T48
+N005,tv,setup_form,choose,server_address,,,,stays,,T37
+N006,tablet,setup_form,choose,server_address,,,,stays,,T48
+N007,tv,setup_form,choose,username,,,,stays,,T37
+N008,tablet,setup_form,choose,username,,,,stays,,T48
+N009,tv,setup_form,choose,password,,,,stays,,T37
+N010,tablet,setup_form,choose,password,,,,stays,,T48
+N011,tv,setup_form,choose,account_name,,,,stays,,T37
+N012,tablet,setup_form,choose,account_name,,,,stays,,T48
+N013,tv,setup_form,choose,add_address,,addAddress,,stays,,T37
+N014,tablet,setup_form,choose,add_address,,addAddress,,stays,,T48
+N015,tv,setup_form,choose,remove_address,Two or more addresses,removeAddress,,stays,,T37
+N016,tablet,setup_form,choose,remove_address,Two or more addresses,removeAddress,,stays,,T48
+N017,tv,setup_form,choose,continue,Right login,submit,ChoosePin,setup_pin,,T37
+N018,tablet,setup_form,choose,continue,Right login,submit,ChoosePin,setup_pin,,T48
+N019,tv,setup_form,choose,continue,"Wrong login, no answer or an empty field",submit,Form with errors,stays,,T37
+N020,tablet,setup_form,choose,continue,"Wrong login, no answer or an empty field",submit,Form with errors,stays,,T48
+N021,tv,setup_form,back,,checking,back,Form,stays,,T37
+N022,tablet,setup_form,back,,checking,back,Form,stays,,T48
+N023,tv,setup_form,back,,Not checking,,,app_closed,,T37
+N024,tablet,setup_form,back,,Not checking,,,app_closed,,T48
+N025,tv,setup_pin,choose,key_1,Fourth digit,enterPin,ChoosePin(repeat),setup_pin_repeat,,T37
+N026,tablet,setup_pin,choose,key_1,Fourth digit,enterPin,ChoosePin(repeat),setup_pin_repeat,,T48
+N027,tv,setup_pin,choose,key_delete,,,,stays,,T37
+N028,tablet,setup_pin,choose,key_delete,,,,stays,,T48
+N029,tv,setup_pin,back,,,back,,stays,,T37
+N030,tablet,setup_pin,back,,,back,,stays,,T48
+N031,tv,setup_pin_repeat,choose,key_delete,,,,stays,,T37
+N032,tablet,setup_pin_repeat,choose,key_delete,,,,stays,,T48
+N033,tv,setup_pin_repeat,choose,key_1,"Fourth digit, the same PIN",enterPin,Finished,loading,,T37
+N034,tablet,setup_pin_repeat,choose,key_1,"Fourth digit, the same PIN",enterPin,Finished,loading,,T48
+N035,tv,setup_pin_repeat,choose,key_1,"Fourth digit, another PIN",enterPin,ChoosePin(didNotMatch),setup_pin,,T37
+N036,tablet,setup_pin_repeat,choose,key_1,"Fourth digit, another PIN",enterPin,ChoosePin(didNotMatch),setup_pin,,T48
+N037,tv,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T37
+N038,tablet,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T48
+N039,tv,setup_pin_repeat,back,,,back,ChoosePin,setup_pin,,T37
+N040,tablet,setup_pin_repeat,back,,,back,ChoosePin,setup_pin,,T48
+N041,tv,loading,choose,start_live_tv,canStart,startLiveTv,,live_tv,,T37
+N042,tablet,loading,choose,start_live_tv,canStart,startLiveTv,,live_tv,,T48
+N043,tv,loading,choose,retry,A part failed,retry,Loading,stays,,T37
+N044,tablet,loading,choose,retry,A part failed,retry,Loading,stays,,T48
+N045,tv,loading,back,,First load,,,app_closed,,T37
+N046,tablet,loading,back,,First load,,,app_closed,,T48
+N047,tv,loading,back,,Opened from Settings,,,live_tv,,T37
+N048,tablet,loading,back,,Opened from Settings,,,live_tv,,T48
+N049,tv,live_menu,choose,menu_live_tv,,,,live_topics,,T76
+N050,tv,live_menu,choose,menu_settings,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T76
+N051,tv,live_menu,key_right,,,,,live_topics,,T76
+N052,tv,live_menu,back,,,,,live_topics,,T76
+N053,tv,live_topics,choose,region,,,,live_regions,,T56
+N054,tv,live_topics,choose,topic_sports,A topic with the grid,open,Grid,live_grid,,T56
+N055,tv,live_topics,choose,topic_radio,A topic with a plain list,open,Plain list,live_list,,T56
+N056,tv,live_topics,key_left,,,,,live_menu,,T56
+N057,tv,live_topics,key_right,,A topic with the grid has the focus,open,Grid,live_grid,,T56
+N058,tv,live_topics,key_right,,A topic with a plain list has the focus,open,Plain list,live_list,,T56
+N059,tv,live_topics,back,,,,,app_closed,,T56
+N060,tv,live_time,choose,button_now,,jumpToNow,,stays,,T57
+N061,tv,live_time,choose,button_evening,,jumpToEvening,,stays,,T57
+N062,tv,live_time,choose,button_day,,,,live_days,,T57
+N063,tv,live_time,choose,chip_1,The row has chips,chooseChip,,stays,,T57
+N064,tv,live_time,key_down,,,,,live_grid,,T57
+N065,tv,live_time,key_up,,A channel plays,,,small_picture,,T57
+N066,tv,live_time,key_right,,"Last button, a channel plays",,,small_picture,,T57
+N067,tv,live_time,back,,,,,live_topics,,T57
+N068,tv,live_grid,choose,program_1_1,On now,watch,playerOpens,player,,T57
+N069,tv,live_grid,choose,program_1_2,Later,,,live_details,,T57
+N070,tv,live_grid,choose,no_guide,A channel without a guide,watch,playerOpens,player,,T57
+N071,tv,live_grid,choose,event_1,Sports,watch,playerOpens,player,,T57
+N072,tv,live_grid,choose,unnamed_slots,Sports,openUnnamedSlots,Rows open,stays,,T57
+N073,tv,live_grid,hold,program_1_1,,,,live_row_menu,,T57
+N074,tv,live_grid,hold,gone_favorite,A grayed-out favorite,,,live_row_menu,,T57
+N075,tv,live_grid,key_right,,Right edge,moveTime,,stays,,T57
+N076,tv,live_grid,key_left,,"First program, the window is later than now",moveTime,,stays,,T57
+N077,tv,live_grid,key_left,,"First program, the window is at now",,,live_topics,,T57
+N078,tv,live_grid,key_digit,,,digit,playerOpens,player,,T57
+N079,tv,live_grid,back,,,,,live_time,,T57
+N080,tv,live_list,choose,row_1,,watch,playerOpens,player,,T38
+N081,tv,live_list,key_digit,,,digit,playerOpens,player,,T38
+N082,tv,live_list,hold,row_1,,,,live_row_menu,,T76
+N083,tv,live_list,key_right,,The channel has a guide,ScheduleViewModel.open,,schedule,,T76
+N084,tv,live_list,key_right,,The channel has no guide,,,stays,,T76
+N085,tv,live_list,key_left,,,,,live_topics,,T76
+N086,tv,live_list,back,,The list has chips,,,live_time,,T76
+N087,tv,live_list,back,,No chips,,,live_topics,,T76
+N088,tv,live_time,choose,only_with_guide,,setOnlyWithGuide,,stays,,T76
+N089,tv,small_picture,choose,small_picture,,,,player,,T86
+N090,tv,small_picture,key_down,,,,,live_time,,T86
+N091,tv,small_picture,key_left,,,,,live_time,,T86
+N092,tv,small_picture,back,,,,,live_time,,T86
+N093,tablet,live_list,choose,row_1,,watch,playerOpens,player,,T49
+N094,tablet,live_list,back,,,,,app_closed,,T49
+N095,tablet,live_list,choose,row_menu_button,,,,live_row_menu,,T77
+N096,tablet,live_list,hold,row_1,,,,live_row_menu,,T77
+N097,tablet,live_grid,choose,menu_live_tv,,,,stays,,T77
+N098,tablet,live_grid,choose,menu_settings,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T77
+N099,tablet,live_grid,back,,,,,app_closed,,T77
+N100,tablet,live_topics,choose,region,,,,live_regions,,T61
+N101,tablet,live_topics,choose,topic_sports,,open,,stays,,T61
+N102,tablet,live_topics,choose,chip_1,The row has chips,chooseChip,,stays,,T61
+N103,tablet,live_topics,choose,button_day,,,,live_days,,T61
+N104,tablet,live_topics,choose,date,,,,live_days,,T61
+N105,tablet,live_grid,choose,topics,Below 812 dp sideways or 720 dp upright,,,live_topics_open,,T61
+N106,tablet,live_topics_open,choose,topic_sports,Below 812 dp sideways or 720 dp upright,open,,live_grid,,T61
+N107,tablet,live_topics_open,choose,beside,Below 812 dp sideways or 720 dp upright,,,live_grid,,T61
+N108,tablet,live_topics_open,back,,Below 812 dp sideways or 720 dp upright,,,live_grid,,T61
+N109,tablet,live_grid,choose,button_now,,jumpToNow,,stays,,T60
+N110,tablet,live_grid,choose,button_evening,,jumpToEvening,,stays,,T60
+N111,tablet,live_grid,choose,program_1_1,On now,watch,playerOpens,player,,T60
+N112,tablet,live_grid,choose,program_1_2,Later,,,live_details,,T60
+N113,tablet,live_grid,choose,no_guide,A channel without a guide,watch,playerOpens,player,,T60
+N114,tablet,live_grid,choose,event_1,Sports,watch,playerOpens,player,,T60
+N115,tablet,live_grid,choose,unnamed_slots,Sports,openUnnamedSlots,Rows open,stays,,T60
+N116,tablet,live_grid,choose,row_menu_button,,,,live_row_menu,,T60
+N117,tablet,live_grid,hold,channel_1,,,,live_row_menu,,T60
+N118,tablet,live_grid,swipe_left,,,moveTime,,stays,,T60
+N119,tablet,live_grid,swipe_right,,,moveTime,,stays,,T60
+N120,tablet,live_grid,choose,only_with_guide,,setOnlyWithGuide,,stays,,T77
+N121,tablet,small_picture,choose,small_picture,,,,player,,T87
+N122,tv,live_regions,choose,region_1,,chooseScope,,live_topics,,T56
+N123,tablet,live_regions,choose,region_1,,chooseScope,,live_topics,,T61
+N124,tv,live_regions,choose,my_regions,Two or more saved regions,chooseScope,,live_topics,,T56
+N125,tablet,live_regions,choose,my_regions,Two or more saved regions,chooseScope,,live_topics,,T61
+N126,tv,live_regions,choose,edit_regions,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T56
+N127,tablet,live_regions,choose,edit_regions,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T61
+N128,tv,live_regions,back,,,,,live_topics,,T56
+N129,tablet,live_regions,back,,,,,live_topics,,T61
+N130,tv,live_days,choose,day_2,,jumpToDay,,live_grid,,T57
+N131,tablet,live_days,choose,day_2,,jumpToDay,,live_grid,,T61
+N132,tv,live_days,back,,,,,live_grid,,T57
+N133,tablet,live_days,back,,,,,live_grid,,T61
+N134,tv,live_details,choose,watch,,watch,playerOpens,player,,T58
+N135,tablet,live_details,choose,watch,,watch,playerOpens,player,,T62
+N136,tv,live_details,choose,schedule,The channel has a guide,ScheduleViewModel.open,,schedule,,T58
+N137,tablet,live_details,choose,schedule,The channel has a guide,ScheduleViewModel.open,,schedule,,T62
+N138,tv,live_details,back,,,,,live_grid,,T58
+N139,tablet,live_details,back,,,,,live_grid,,T62
+N140,tablet,live_details,swipe_down,,,,,live_grid,,T62
+N141,tv,live_row_menu,choose,menu_schedule,The channel has a guide,ScheduleViewModel.open,,schedule,,T58
+N142,tablet,live_row_menu,choose,menu_schedule,The channel has a guide,ScheduleViewModel.open,,schedule,,T62
+N143,tv,live_row_menu,choose,menu_favorite,,toggleFavorite,message,live_grid,,T58
+N144,tablet,live_row_menu,choose,menu_favorite,,toggleFavorite,message,live_grid,,T62
+N145,tv,live_row_menu,choose,menu_remove_gone,A favorite that is gone,removeGone,message,live_grid,,T58
+N146,tablet,live_row_menu,choose,menu_remove_gone,A favorite that is gone,removeGone,message,live_grid,,T62
+N147,tv,live_row_menu,choose,menu_move,"Favorites, two or more rows, without ""Only with guide""",startMove,moving,live_move,,T58
+N148,tablet,live_row_menu,choose,menu_move,"Favorites, two or more rows, without ""Only with guide""",startMove,moving,live_move,,T62
+N149,tv,live_row_menu,choose,menu_quality,Two or more listings,,,live_quality,,T58
+N150,tablet,live_row_menu,choose,menu_quality,Two or more listings,,,live_quality,,T62
+N151,tv,live_row_menu,back,,,,,live_grid,,T58
+N152,tablet,live_row_menu,back,,,,,live_grid,,T62
+N153,tablet,live_row_menu,choose,menu_about,,,,live_details,,T62
+N154,tv,live_quality,choose,quality_2,,watch,playerOpens,player,,T58
+N155,tablet,live_quality,choose,quality_2,,watch,playerOpens,player,,T62
+N156,tv,live_quality,back,,,,,live_row_menu,,T58
+N157,tablet,live_quality,back,,,,,live_row_menu,,T62
+N158,tv,live_move,choose,moving_row,,finishMove(true),,live_grid,,T59
+N159,tv,live_move,key_up,,,moveTo,,stays,,T59
+N160,tv,live_move,key_down,,,moveTo,,stays,,T59
+N161,tv,live_move,back,,,finishMove(false),,live_grid,,T59
+N162,tablet,live_move,drag,moving_row,,"startMove, moveTo",,stays,,T63
+N163,tablet,live_move,choose,done,,finishMove(true),,live_grid,,T63
+N164,tablet,live_move,choose,cancel,,finishMove(false),,live_grid,,T63
+N165,tablet,live_move,back,,,finishMove(false),,live_grid,,T63
+N166,tv,schedule,choose,program_1,On now,watch,,player,,T58
+N167,tablet,schedule,choose,program_1,On now,watch,,player,,T62
+N168,tv,schedule,choose,program_2,Later,,,schedule_details,,T58
+N169,tablet,schedule,choose,program_2,Later,,,schedule_details,,T62
+N170,tv,schedule,choose,day_2,,chooseDay,,stays,,T58
+N171,tablet,schedule,choose,day_2,,chooseDay,,stays,,T62
+N172,tv,schedule,back,,Opened from Live TV,,,live_grid,,T58
+N173,tablet,schedule,back,,Opened from Live TV,,,live_grid,,T62
+N174,tv,schedule,back,,Opened from the player,,,player,,T58
+N175,tablet,schedule,back,,Opened from the player,,,player,,T62
+N176,tv,schedule_details,choose,watch,,watch,,player,,T58
+N177,tablet,schedule_details,choose,watch,,watch,,player,,T62
+N178,tv,schedule_details,back,,,,,schedule,,T58
+N179,tablet,schedule_details,back,,,,,schedule,,T62
+N180,tablet,schedule_details,swipe_down,,,,,schedule,,T62
+N181,tv,schedule,key_right,,,chooseDay,,stays,,T58
+N182,tv,schedule,key_left,,,chooseDay,,stays,,T58
+N183,tv,player,key_up,,,step(true),,stays,,T39
+N184,tv,player,key_down,,,step(false),,stays,,T39
+N185,tv,player,key_channel_up,,,step(true),,stays,,T39
+N186,tv,player,key_channel_down,,,step(false),,stays,,T39
+N187,tv,player,key_digit,,,digit,,stays,,T39
+N188,tv,player,back,,,,,live_tv,,T39
+N189,tv,player,choose,picture,,showChannelList,CHANNELS,player_channels,,T65
+N190,tv,player,key_left,,,touch,infoVisible,player_info,,T65
+N191,tv,player,key_right,,,showOptions,OPTIONS,player_options,,T65
+N192,tablet,player,swipe_up,,,step(true),,stays,,T50
+N193,tablet,player,swipe_down,,,step(false),,stays,,T50
+N194,tablet,player,back,,,,,live_tv,,T50
+N195,tablet,player,choose,picture,,touch,infoVisible,player_info,,T66
+N196,tablet,player_info,choose,picture,,,,player,,T66
+N197,tablet,player_info,choose,back,,,,live_tv,,T66
+N198,tablet,player_info,choose,channel_list,,showChannelList,CHANNELS,player_channels,,T66
+N199,tablet,player_info,choose,audio,,showOptions,OPTIONS,player_options,,T66
+N200,tablet,player_info,choose,subtitles,,showOptions,OPTIONS,player_options,,T66
+N201,tablet,player_info,choose,quality,,showOptions,OPTIONS,player_options,,T66
+N202,tablet,player_info,choose,favorite,,toggleFavorite,Filled heart,stays,,T66
+N203,tablet,player_info,back,,,,,live_tv,,T66
+N204,tv,player_channels,choose,row_2,,watch,NONE,player,,T65
+N205,tablet,player_channels,choose,row_2,,watch,NONE,player,,T66
+N206,tv,player_channels,back,,,closePanel,NONE,player,,T65
+N207,tablet,player_channels,back,,,closePanel,NONE,player,,T66
+N208,tv,player_channels,key_left,,,showLists,LISTS,player_lists,,T65
+N209,tv,player_channels,key_right,,The channel has a guide,ScheduleViewModel.open,,schedule,,T65
+N210,tablet,player_channels,choose,lists,,showLists,LISTS,player_lists,,T66
+N211,tablet,player_channels,choose,picture,,closePanel,NONE,player,,T66
+N212,tablet,player_regions,choose,picture,,closePanel,NONE,player,,T66
+N213,tablet,player_lists,choose,picture,,closePanel,NONE,player,,T66
+N214,tv,player_lists,choose,list_1,,useList,CHANNELS,player_channels,,T65
+N215,tablet,player_lists,choose,list_1,,useList,CHANNELS,player_channels,,T66
+N216,tv,player_lists,choose,region,,,,player_regions,,T65
+N217,tablet,player_lists,choose,region,,,,player_regions,,T66
+N218,tv,player_lists,back,,,showChannelList,CHANNELS,player_channels,,T65
+N219,tablet,player_lists,back,,,showChannelList,CHANNELS,player_channels,,T66
+N220,tv,player_regions,choose,region_1,,chooseScope,,player_lists,,T65
+N221,tablet,player_regions,choose,region_1,,chooseScope,,player_lists,,T66
+N222,tv,player_regions,back,,,,,player_lists,,T65
+N223,tablet,player_regions,back,,,,,player_lists,,T66
+N224,tv,player_options,choose,quality_1,,chooseQuality,,stays,,T65
+N225,tablet,player_options,choose,quality_1,,chooseQuality,,stays,,T66
+N226,tv,player_options,choose,audio_1,,chooseAudio,,stays,,T65
+N227,tablet,player_options,choose,audio_1,,chooseAudio,,stays,,T66
+N228,tv,player_options,choose,subtitles_1,,chooseSubtitles,,stays,,T65
+N229,tablet,player_options,choose,subtitles_1,,chooseSubtitles,,stays,,T66
+N230,tv,player_options,back,,,closePanel,NONE,player,,T65
+N231,tablet,player_options,back,,,closePanel,NONE,player,,T66
+N232,tv,player_options,choose,favorite,,toggleFavorite,Filled heart,stays,,T65
+N233,tablet,player_options,choose,picture,,closePanel,NONE,player,,T66
+N234,tv,player_reconnecting,choose,stop_trying,,stopTrying,Stopped(UserStopped),player_problem,,T65
+N235,tablet,player_reconnecting,choose,stop_trying,,stopTrying,Stopped(UserStopped),player_problem,,T66
+N236,tv,player_reconnecting,back,,,stopTrying,Stopped(UserStopped),player_problem,,T65
+N237,tablet,player_reconnecting,back,,,stopTrying,Stopped(UserStopped),player_problem,,T66
+N238,tv,player_problem,choose,retry,A cause with Retry,retry,Loading,player,,T39
+N239,tablet,player_problem,choose,retry,A cause with Retry,retry,Loading,player,,T50
+N240,tv,player_problem,choose,back,A cause with Back,,,live_tv,,T39
+N241,tablet,player_problem,choose,back,A cause with Back,,,live_tv,,T50
+N242,tv,player_problem,choose,browse,ProviderUnreachable or AccountExpired,,,live_tv,,T39
+N243,tablet,player_problem,choose,browse,ProviderUnreachable or AccountExpired,,,live_tv,,T50
+N244,tv,player_problem,back,,,,,live_tv,,T39
+N245,tablet,player_problem,back,,,,,live_tv,,T50
+N246,tv,player_problem,choose,other_listing,Another listing,otherListing,Loading,player,,T65
+N247,tablet,player_problem,choose,other_listing,Another listing,otherListing,Loading,player,,T66
+N248,tv,player_locked,choose,back,,,,live_tv,,T39
+N249,tablet,player_locked,choose,back,,,,live_tv,,T50
+N250,tv,player_locked,back,,,,,live_tv,,T39
+N251,tablet,player_locked,back,,,,,live_tv,,T50
+N252,tv,pin,choose,key_1,"Fourth digit, right PIN",enter,Correct,settings_sections,,T70
+N253,tablet,pin,choose,key_1,"Fourth digit, right PIN",enter,Correct,settings_sections,,T72
+N254,tv,pin,choose,key_1,"Fourth digit, wrong PIN",enter,Enter(wrong) or Wait,stays,,T70
+N255,tablet,pin,choose,key_1,"Fourth digit, wrong PIN",enter,Enter(wrong) or Wait,stays,,T72
+N256,tv,pin,choose,key_delete,,,,stays,,T70
+N257,tablet,pin,choose,key_delete,,,,stays,,T72
+N258,tv,pin,choose,key_cancel,,cancel,,live_tv,,T70
+N259,tablet,pin,choose,key_cancel,,cancel,,live_tv,,T72
+N260,tv,pin,choose,forgot_pin,,forgotPin,ProveOwner,pin_login,,T70
+N261,tablet,pin,choose,forgot_pin,,forgotPin,ProveOwner,pin_login,,T72
+N262,tv,pin,back,,,cancel,,live_tv,,T70
+N263,tablet,pin,back,,,cancel,,live_tv,,T72
+N264,tv,pin_login,choose,username,,,,stays,,T70
+N265,tablet,pin_login,choose,username,,,,stays,,T72
+N266,tv,pin_login,choose,password,,,,stays,,T70
+N267,tablet,pin_login,choose,password,,,,stays,,T72
+N268,tv,pin_login,choose,continue,Right login,submitLogin,ChooseNewPin,pin_new,,T70
+N269,tablet,pin_login,choose,continue,Right login,submitLogin,ChooseNewPin,pin_new,,T72
+N270,tv,pin_login,choose,continue,Wrong login or no answer,submitLogin,ProveOwner with a message,stays,,T70
+N271,tablet,pin_login,choose,continue,Wrong login or no answer,submitLogin,ProveOwner with a message,stays,,T72
+N272,tv,pin_login,choose,cancel,,back,Enter,pin,,T70
+N273,tablet,pin_login,choose,cancel,,back,Enter,pin,,T72
+N274,tv,pin_login,back,,,back,Enter,pin,,T70
+N275,tablet,pin_login,back,,,back,Enter,pin,,T72
+N276,tv,pin_new,choose,key_delete,,,,stays,,T70
+N277,tablet,pin_new,choose,key_delete,,,,stays,,T72
+N278,tv,pin_new,choose,key_1,Fourth digit,enter,ChooseNewPin(repeat),pin_repeat,,T70
+N279,tablet,pin_new,choose,key_1,Fourth digit,enter,ChooseNewPin(repeat),pin_repeat,,T72
+N280,tv,pin_new,choose,key_back,,back,Enter,pin,,T70
+N281,tablet,pin_new,choose,key_back,,back,Enter,pin,,T72
+N282,tv,pin_new,back,,,back,Enter,pin,,T70
+N283,tablet,pin_new,back,,,back,Enter,pin,,T72
+N284,tv,pin_repeat,choose,key_delete,,,,stays,,T70
+N285,tablet,pin_repeat,choose,key_delete,,,,stays,,T72
+N286,tv,pin_repeat,choose,key_1,"Fourth digit, the same PIN",enter,Correct,settings_sections,,T70
+N287,tablet,pin_repeat,choose,key_1,"Fourth digit, the same PIN",enter,Correct,settings_sections,,T72
+N288,tv,pin_repeat,choose,key_1,"Fourth digit, another PIN",enter,ChooseNewPin(didNotMatch),pin_new,,T70
+N289,tablet,pin_repeat,choose,key_1,"Fourth digit, another PIN",enter,ChooseNewPin(didNotMatch),pin_new,,T72
+N290,tv,pin_repeat,choose,key_back,,back,ChooseNewPin,pin_new,,T70
+N291,tablet,pin_repeat,choose,key_back,,back,ChooseNewPin,pin_new,,T72
+N292,tv,pin_repeat,back,,,back,ChooseNewPin,pin_new,,T70
+N293,tablet,pin_repeat,back,,,back,ChooseNewPin,pin_new,,T72
+N294,tv,pin,choose,key_1,"Fourth digit, right PIN, opened by ""Edit regions and languages""",enter,Correct,settings_regions,,T70
+N295,tablet,pin,choose,key_1,"Fourth digit, right PIN, opened by ""Edit regions and languages""",enter,Correct,settings_regions,,T72
+N296,tv,settings_sections,choose,section_1,,,,settings_account,,T69
+N297,tablet,settings_sections,choose,section_1,,,,settings_account,,T71
+N298,tv,settings_sections,choose,section_2,,,,settings_regions,,T69
+N299,tablet,settings_sections,choose,section_2,,,,settings_regions,,T71
+N300,tv,settings_sections,choose,section_3,,,,settings_privacy,,T69
+N301,tablet,settings_sections,choose,section_3,,,,settings_privacy,,T71
+N302,tv,settings_sections,choose,section_4,,,,settings_about,,T69
+N303,tablet,settings_sections,choose,section_4,,,,settings_about,,T71
+N304,tv,settings_sections,back,,,leave,,live_tv,,T69
+N305,tablet,settings_sections,back,,,leave,,live_tv,,T71
+N306,tv,settings_account,choose,loading,A load is not finished,leave,,loading,,T69
+N307,tablet,settings_account,choose,loading,A load is not finished,leave,,loading,,T71
+N308,tv,settings_account,choose,refresh,,refreshCatalog,,stays,,T69
+N309,tablet,settings_account,choose,refresh,,refreshCatalog,,stays,,T71
+N310,tv,settings_account,choose,edit_account,,editAccount(true),form is set,settings_form,,T69
+N311,tablet,settings_account,choose,edit_account,,editAccount(true),form is set,settings_form,,T71
+N312,tv,settings_account,back,,,,,settings_sections,,T69
+N313,tablet,settings_account,back,,Upright,,,settings_sections,,T71
+N314,tablet,settings_account,back,,Sideways,leave,,live_tv,,T71
+N315,tv,settings_form,choose,server_address,,,,stays,,T69
+N316,tablet,settings_form,choose,server_address,,,,stays,,T71
+N317,tv,settings_form,choose,username,,,,stays,,T69
+N318,tablet,settings_form,choose,username,,,,stays,,T71
+N319,tv,settings_form,choose,password,,,,stays,,T69
+N320,tablet,settings_form,choose,password,,,,stays,,T71
+N321,tv,settings_form,choose,add_address,,addAddress,,stays,,T69
+N322,tablet,settings_form,choose,add_address,,addAddress,,stays,,T71
+N323,tv,settings_form,choose,remove_address,Two or more addresses,removeAddress,,stays,,T69
+N324,tablet,settings_form,choose,remove_address,Two or more addresses,removeAddress,,stays,,T71
+N325,tv,settings_form,choose,save,Right login,saveAccount,form is null,settings_account,,T69
+N326,tablet,settings_form,choose,save,Right login,saveAccount,form is null,settings_account,,T71
+N327,tv,settings_form,choose,save,An error,saveAccount,form with errors,stays,,T69
+N328,tablet,settings_form,choose,save,An error,saveAccount,form with errors,stays,,T71
+N329,tv,settings_form,choose,cancel,,editAccount(false),form is null,settings_account,,T69
+N330,tablet,settings_form,choose,cancel,,editAccount(false),form is null,settings_account,,T71
+N331,tv,settings_form,back,,,editAccount(false),form is null,settings_account,,T69
+N332,tablet,settings_form,back,,,editAccount(false),form is null,settings_account,,T71
+N333,tv,settings_regions,choose,regions,,,,stays,,T69
+N334,tablet,settings_regions,choose,regions,,,,stays,,T71
+N335,tv,settings_regions,choose,languages,,,,stays,,T69
+N336,tablet,settings_regions,choose,languages,,,,stays,,T71
+N337,tv,settings_regions,choose,row_1,,saveScopes,,stays,,T69
+N338,tablet,settings_regions,choose,row_1,,saveScopes,,stays,,T71
+N339,tv,settings_regions,back,,"Opened by ""Edit regions and languages""",leave,,live_tv,,T69
+N340,tablet,settings_regions,back,,"Opened by ""Edit regions and languages""",leave,,live_tv,,T71
+N341,tv,settings_regions,back,,,,,settings_sections,,T69
+N342,tablet,settings_regions,back,,Upright,,,settings_sections,,T71
+N343,tablet,settings_regions,back,,Sideways,leave,,live_tv,,T71
+N344,tv,settings_privacy,choose,public_guides,,setPublicGuides,,stays,,T69
+N345,tablet,settings_privacy,choose,public_guides,,setPublicGuides,,stays,,T71
+N346,tv,settings_privacy,choose,provider_pictures,,setProviderPictures,,stays,,T69
+N347,tablet,settings_privacy,choose,provider_pictures,,setProviderPictures,,stays,,T71
+N348,tv,settings_privacy,choose,channel_reference,,setChannelReference,,stays,,T69
+N349,tablet,settings_privacy,choose,channel_reference,,setChannelReference,,stays,,T71
+N350,tv,settings_privacy,choose,servers,,,,settings_servers,,T69
+N351,tablet,settings_privacy,choose,servers,,,,settings_servers,,T71
+N352,tv,settings_privacy,back,,,,,settings_sections,,T69
+N353,tablet,settings_privacy,back,,Upright,,,settings_sections,,T71
+N354,tablet,settings_privacy,back,,Sideways,leave,,live_tv,,T71
+N355,tv,settings_servers,back,,,,,settings_privacy,,T69
+N356,tablet,settings_servers,back,,,,,settings_privacy,,T71
+N357,tv,settings_about,choose,privacy_notice,,,,settings_notice,,T69
+N358,tablet,settings_about,choose,privacy_notice,,,,settings_notice,,T71
+N359,tv,settings_about,choose,licenses,,,,settings_licenses,,T69
+N360,tablet,settings_about,choose,licenses,,,,settings_licenses,,T71
+N361,tv,settings_about,choose,debug_log,,setDebugLog,,stays,,T69
+N362,tablet,settings_about,choose,debug_log,,setDebugLog,,stays,,T71
+N363,tv,settings_about,choose,save_log,An app can save a file,saveLog,saveDialogOpens,android,,T69
+N364,tablet,settings_about,choose,save_log,An app can save a file,saveLog,saveDialogOpens,android,,T71
+N365,tv,settings_about,choose,save_log,No app can save a file,"saveLog, saveLogToStorage",logPath,stays,,T69
+N366,tablet,settings_about,choose,save_log,No app can save a file,"saveLog, saveLogToStorage",logPath,stays,,T71
+N367,tv,settings_about,back,,,,,settings_sections,,T69
+N368,tablet,settings_about,back,,Upright,,,settings_sections,,T71
+N369,tablet,settings_about,back,,Sideways,leave,,live_tv,,T71
+N370,tv,settings_notice,back,,,,,settings_about,,T69
+N371,tablet,settings_notice,back,,,,,settings_about,,T71
+N372,tv,settings_licenses,back,,,,,settings_about,,T69
+N373,tablet,settings_licenses,back,,,,,settings_about,,T71
+N374,tv,live_empty,choose,show_progress,STILL_LOADING_CATALOG,,,loading,,T38
+N375,tablet,live_empty,choose,show_progress,STILL_LOADING_CATALOG,,,loading,,T49
+N376,tv,live_empty,back,,,,,app_closed,,T38
+N377,tablet,live_empty,back,,,,,app_closed,,T49
+N378,tv,live_empty,key_left,,,,,live_menu,,T76
+N379,tablet,schedule,choose,back,Opened from Live TV,,,live_grid,,T62
+N380,tablet,settings_sections,choose,menu_live_tv,,leave,,live_tv,,T71
+N381,tablet,settings_sections,choose,menu_settings,,,,stays,,T71
+N382,tablet,settings_account,choose,back,Upright,,,settings_sections,,T71
+N383,tablet,settings_form,choose,back,Upright,editAccount(false),form is null,settings_account,,T71
+N384,tablet,settings_regions,choose,back,Upright,,,settings_sections,,T71
+N385,tablet,settings_regions,choose,back,"Upright, opened by ""Edit regions and languages""",leave,,live_tv,,T71
+N386,tablet,settings_privacy,choose,back,Upright,,,settings_sections,,T71
+N387,tablet,settings_servers,choose,back,,,,settings_privacy,,T71
+N388,tablet,settings_about,choose,back,Upright,,,settings_sections,,T71
+N389,tablet,settings_notice,choose,back,,,,settings_about,,T71
+N390,tablet,settings_licenses,choose,back,,,,settings_about,,T71
