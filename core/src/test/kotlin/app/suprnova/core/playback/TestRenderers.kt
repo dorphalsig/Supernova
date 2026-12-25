@@ -1,0 +1,91 @@
+@file:OptIn(UnstableApi::class)
+
+package app.suprnova.core.playback
+
+import android.os.Handler
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.decoder.DecoderInputBuffer
+import androidx.media3.exoplayer.BaseRenderer
+import androidx.media3.exoplayer.FormatHolder
+import androidx.media3.exoplayer.Renderer
+import androidx.media3.exoplayer.RendererCapabilities
+import androidx.media3.exoplayer.RenderersFactory
+import androidx.media3.exoplayer.audio.AudioRendererEventListener
+import androidx.media3.exoplayer.metadata.MetadataOutput
+import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.exoplayer.video.VideoRendererEventListener
+
+/**
+ * Stands in for the decoders, which a computer does not have. Everything before them is the real player: requests,
+ * reading of MPEG-TS and HLS, track choice and buffer. The first sample counts as the first picture or sound.
+ */
+internal class TestRenderers : RenderersFactory {
+    /** Track types that this device can't decode. */
+    @Volatile var notSupported: Set<Int> = emptySet()
+
+    /** The decoder reads data, but never gives a picture. */
+    @Volatile var noPicture = false
+
+    /** The decoder fails at its first sample. */
+    @Volatile var broken = false
+
+    override fun createRenderers(
+        eventHandler: Handler, videoRendererEventListener: VideoRendererEventListener,
+        audioRendererEventListener: AudioRendererEventListener, textRendererOutput: TextOutput, metadataRendererOutput: MetadataOutput,
+    ): Array<Renderer> {
+        val video = VideoRendererEventListener.EventDispatcher(eventHandler, videoRendererEventListener)
+        val audio = AudioRendererEventListener.EventDispatcher(eventHandler, audioRendererEventListener)
+        return arrayOf(
+            TestRenderer(C.TRACK_TYPE_VIDEO) { if (!noPicture) video.renderedFirstFrame(Any()) },
+            TestRenderer(C.TRACK_TYPE_AUDIO) { if (!noPicture) audio.positionAdvancing(0) },
+        )
+    }
+
+    private inner class TestRenderer(type: Int, private val onFirst: () -> Unit) : BaseRenderer(type) {
+        private val holder = FormatHolder()
+        private val sample = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL)
+        private var format: Format? = null
+        private var first = true
+        private var readUntilUs = Long.MIN_VALUE
+
+        override fun getName() = "TestRenderer"
+        override fun isReady() = !first
+        override fun isEnded() = hasReadStreamToEnd()
+
+        override fun supportsFormat(format: Format) = RendererCapabilities.create(
+            when {
+                MimeTypes.getTrackType(format.sampleMimeType) != trackType -> C.FORMAT_UNSUPPORTED_TYPE
+                trackType in notSupported -> C.FORMAT_UNSUPPORTED_SUBTYPE
+                else -> C.FORMAT_HANDLED
+            },
+        )
+
+        override fun onEnabled(joining: Boolean, mayRenderStartOfStream: Boolean) {
+            first = true
+            readUntilUs = Long.MIN_VALUE
+        }
+
+        override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
+            while (readUntilUs <= positionUs) {
+                sample.clear()
+                when (readSource(holder, sample, 0)) {
+                    C.RESULT_FORMAT_READ -> format = holder.format
+                    C.RESULT_BUFFER_READ -> if (sample.isEndOfStream) return else take()
+                    else -> return
+                }
+            }
+        }
+
+        private fun take() {
+            if (broken) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
+            readUntilUs = sample.timeUs
+            if (first) onFirst()
+            first = false
+        }
+    }
+}

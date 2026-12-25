@@ -1,7 +1,14 @@
 package app.suprnova.core.playback
 
+import androidx.annotation.OptIn
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.profiles.Filter
@@ -50,6 +57,17 @@ data class StreamFacts(val audio: List<TrackChoice>, val subtitles: List<TrackCh
 
 data class TrackChoice(val id: String, val label: String, val selected: Boolean, val supported: Boolean)
 
-class PlayerHolder { var player: Player? = null }                            // one in CoreGraph, only on main. Tuner fills it, VideoArea and the media service read it
+/** One in CoreGraph, only on main. Tuner fills it, VideoArea and the media service read it. */
+class PlayerHolder {
+    /** Compose state, because the picture area is on the screen before the first channel creates the player. */
+    var player: Player? by mutableStateOf(null)
 
-class ChannelRetryPolicy : DefaultLoadErrorHandlingPolicy()
+    /** A channel with a picture loads, plays or reconnects. [Tuner] sets it, [VideoArea] keeps the screen on. */
+    internal var keepScreenOn: Boolean by mutableStateOf(false)
+}
+
+/** Turns off the player's own retries, so that a refused channel gets no request that [Tuner] does not know of. */
+@OptIn(UnstableApi::class)
+class ChannelRetryPolicy : DefaultLoadErrorHandlingPolicy() {
+    override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long = C.TIME_UNSET
+}
