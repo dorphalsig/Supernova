@@ -12,6 +12,8 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    // The language en-XA of the tests, which makes every text longer and marks text that stands in the code.
+    buildTypes { debug { isPseudoLocalesEnabled = true } }
     // An emulator without KVM needs minutes to install a test APK.
     installation { timeOutInMs = 600_000 }
     // The test APK holds several libraries that each bring these files.
