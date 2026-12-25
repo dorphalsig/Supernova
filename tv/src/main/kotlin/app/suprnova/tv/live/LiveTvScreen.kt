@@ -1,11 +1,70 @@
 package app.suprnova.tv.live
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.Icon
+import androidx.tv.material3.Text
+import app.suprnova.core.R
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.TitleId
+import app.suprnova.core.screens.LiveTvState
 import app.suprnova.core.screens.LiveTvViewModel
+import app.suprnova.core.screens.ScreenStatus
 import app.suprnova.core.storage.OpenList
+import app.suprnova.tv.frame.AppButton
+import app.suprnova.tv.frame.AppColors
+import app.suprnova.tv.frame.AppIcons
+import app.suprnova.tv.frame.AppText
+import app.suprnova.tv.frame.ShortMessage
 
+private val DIGITS = listOf(
+    listOf(Key.Zero, Key.NumPad0), listOf(Key.One, Key.NumPad1), listOf(Key.Two, Key.NumPad2), listOf(Key.Three, Key.NumPad3),
+    listOf(Key.Four, Key.NumPad4), listOf(Key.Five, Key.NumPad5), listOf(Key.Six, Key.NumPad6), listOf(Key.Seven, Key.NumPad7),
+    listOf(Key.Eight, Key.NumPad8), listOf(Key.Nine, Key.NumPad9),
+)
+
+/** The clock of frame 02r. */
+private val Clock: ImageVector by lazy {
+    ImageVector.Builder("clock", defaultWidth = 40.dp, defaultHeight = 40.dp, viewportWidth = 40f, viewportHeight = 40f)
+        .addPath(
+            addPathNodes(
+                "M21.375 19.5V12.375C21.375 11.65 20.85 11.125 20.125 11.125S18.875 11.65 18.875 12.375V20C18.875 20.35 18.95 20.55 19.21 20.875" +
+                    "L25.21 27.08C25.7 27.6 26.6 27.57 27.08 27.08S27.55 25.72 27.08 25.25ZM20 36.67C10.8 36.67 3.33 29.2 3.33 20" +
+                    "S10.8 3.33 20 3.33S36.67 10.8 36.67 20S29.2 36.67 20 36.67Z",
+            ),
+            fill = SolidColor(Color.White),
+        )
+        .build()
+}
+
+/**
+ * Live TV on the TV. Until the menu (T56) and the grid (T57) are there, every list is drawn as the plain list of frame 02g.
+ * Without channels it shows the layout of frame 02r.
+ */
 @Composable
 fun LiveTvScreen(
     model: LiveTvViewModel,
@@ -17,4 +76,45 @@ fun LiveTvScreen(
     onEditRegions: () -> Unit,
     onLeaveApp: () -> Unit,
 ) {
+    val state by model.state.collectAsStateWithLifecycle()
+    Box(
+        // The player opens through `playerOpens`, which the frame follows. So OK and the number keys only tell the model.
+        Modifier.fillMaxSize().onPreviewKeyEvent { event ->
+            val digit = DIGITS.indexOfFirst { event.key in it }
+            if (digit < 0) return@onPreviewKeyEvent false
+            if (event.type == KeyEventType.KeyDown) model.digit(digit)
+            true
+        },
+    ) {
+        when (state.status) {
+            ScreenStatus.READY -> PlainList(state, model)
+            ScreenStatus.STILL_LOADING_CATALOG, ScreenStatus.EMPTY -> NoChannels(state, onLoading, onLeaveApp)
+            // The first page is on its way.
+            ScreenStatus.LOADING -> Unit
+        }
+        ShortMessage(state.message)
+    }
+}
+
+/** Frame 02r. A provider without channels has no progress to show (item 214). */
+@Composable
+private fun NoChannels(state: LiveTvState, onLoading: () -> Unit, onLeaveApp: () -> Unit) {
+    val loading = state.status == ScreenStatus.STILL_LOADING_CATALOG
+    BackHandler { onLeaveApp() }
+    Box(Modifier.fillMaxSize().testTag("screen:live_empty")) {
+        Icon(Clock, contentDescription = null, Modifier.offset(48.dp, 176.dp).size(40.dp), tint = AppColors.Text)
+        Text(
+            stringResource(if (loading) R.string.live_still_loading else R.string.live_no_channels),
+            Modifier.offset(48.dp, 232.dp).testTag("title").width(700.dp),
+            color = AppColors.Text, style = AppText.Title,
+        )
+        if (loading) {
+            val focus = remember { FocusRequester() }
+            AppButton(
+                stringResource(R.string.live_show_progress), onLoading,
+                Modifier.offset(48.dp, 290.dp).testTag("show_progress").focusRequester(focus), icon = AppIcons.Download,
+            )
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        }
+    }
 }

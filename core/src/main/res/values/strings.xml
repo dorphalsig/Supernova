@@ -226,6 +226,8 @@
     <string name="live_move_done">Done</string>
     <string name="live_still_loading">Your channels are still loading</string>
     <string name="live_show_progress">Show progress</string>
+    <string name="live_no_channels">Your provider sent no channels</string>
+    <string name="live_list_heading">‹  %1$s</string>
 
     <!-- schedule -->
     <string name="schedule_on_now">On now, until %1$s</string>
