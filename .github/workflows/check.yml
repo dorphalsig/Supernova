@@ -38,6 +38,9 @@ jobs:
           - { api-level: 36, target: default, arch: x86_64, profile: medium_tablet }
     steps:
       - uses: actions/checkout@v6
+      # The emulator wants more than 7 GB of free disk for its data partition. These tools are not used here.
+      - name: Free disk space
+        run: sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /home
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -57,6 +60,4 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           profile: ${{ matrix.profile }}
-          # The default data partition of the Android TV image does not fit on the runner beside the builds.
-          disk-size: 4096M
           script: scripts/device-test.sh
