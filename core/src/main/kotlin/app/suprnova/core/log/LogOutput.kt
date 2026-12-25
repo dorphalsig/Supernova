@@ -15,12 +15,14 @@ internal object LogOutput {
     private var file: RealLogFile? = null
     private val waiting = ArrayDeque<Pair<Level, String>>()
 
+    /** Gives a finished line to the log file, or keeps it until there is one. */
     @Synchronized fun write(level: Level, line: String) {
         file?.let { return it.write(level, line) }
         if (waiting.size == WAITING_LINES) waiting.removeFirst()
         waiting.addLast(level to line)
     }
 
+    /** Makes [next] the log file and hands it the waiting lines. */
     @Synchronized fun attach(next: RealLogFile, debugOn: Boolean) {
         file?.close()
         file = next

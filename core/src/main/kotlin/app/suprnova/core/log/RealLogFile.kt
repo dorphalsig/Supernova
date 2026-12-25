@@ -70,6 +70,7 @@ internal class RealLogFile(
         size = current.length()
     }
 
+    /** Closes the current file. The next line opens it again. */
     @Synchronized fun close() {
         try {
             stream?.close()

@@ -18,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -174,6 +175,41 @@ class LogFileTest {
         log.info("A message")
         assertFalse(file.prepare())
         assertFalse(file.writeTo(ByteArrayOutputStream()))
+    }
+
+    @Test
+    fun aLineThatCannotBeWrittenDoesNotStopTheApp() {
+        // A file where the folder of the log should be.
+        val folder = temp.newFile("log")
+        logFile(testBuild = true)
+        log.info("Lost in the file")
+        assertTrue(logcat().any { "Lost in the file" in it })
+        // The next line is written as soon as writing works again.
+        folder.delete()
+        log.info("Written again")
+        assertTrue("Written again" in written())
+    }
+
+    @Test
+    fun onlyTheNewestLinesWaitForTheFile() {
+        (1..501).forEach { log.info("Line {}.", it) }
+        logFile()
+        assertFalse("Line 1." in written())
+        assertTrue("Line 2." in written() && "Line 501." in written())
+    }
+
+    @Test
+    fun aDeviceWithoutSharedStorageGetsNoPath() = runTest {
+        val file = RealLogFile(temp.root.resolve("log"), temp.root.resolve("cache"), shared = null, testBuild = false)
+        log.info("A message")
+        assertTrue(file.prepare())
+        assertNull(file.writeToSharedStorage())
+    }
+
+    @Test
+    fun aCopyToSharedStorageThatFailsGetsNoPath() = runTest {
+        // Nothing was prepared, so there is nothing to copy.
+        assertNull(logFile().writeToSharedStorage())
     }
 
     @Test
