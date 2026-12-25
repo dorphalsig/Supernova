@@ -76,6 +76,9 @@ internal class TunerRig(
     /** The channels by title. A title that is missing is gone. */
     val channels = sortedMapOf<Long, PlayableChannel>()
 
+    /** Runs while a channel is being read. */
+    var whileReading: suspend () -> Unit = {}
+
     /** Every state in order. */
     val states = mutableListOf<PlayerState>()
 
@@ -95,7 +98,10 @@ internal class TunerRig(
     val servers = TestServers(serverList, client)
 
     private val live = object : LiveStore by FakeLiveStore() {
-        override suspend fun channelToPlay(filter: Filter, title: TitleId, now: Long) = channels[title.value]
+        override suspend fun channelToPlay(filter: Filter, title: TitleId, now: Long): PlayableChannel? {
+            whileReading()
+            return channels[title.value]
+        }
         override suspend fun neighbor(filter: Filter, account: AccountId, list: OpenList, now: Long, from: TitleId, step: Int): TitleId? {
             val all = channels.keys.toList()
             if (all.size < 2) return null

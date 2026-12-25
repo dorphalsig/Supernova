@@ -134,8 +134,10 @@ internal class RealTuner(
     private fun read() {
         reading?.cancel()
         reading = scope.launch {
-            val wish = applySteps() ?: return@launch
-            val channel = live.channelToPlay(wish.filter, wish.title, parts.now())
+            val asked = applySteps() ?: return@launch
+            val channel = live.channelToPlay(asked.filter, asked.title, parts.now())
+            // useList can have changed the list since then.
+            val wish = next ?: asked
             next = null
             when {
                 channel != null -> begin(wish, channel)

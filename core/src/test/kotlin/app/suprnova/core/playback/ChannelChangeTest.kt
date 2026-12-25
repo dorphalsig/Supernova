@@ -147,6 +147,14 @@ class ChannelChangeTest {
         assertEquals(other, rig.tuner.list.value)
     }
 
+    @Test fun aListThatChangesWhileTheChannelIsReadIsUsed() {
+        val other = LIST.copy(onlyWithGuide = true)
+        rig.whileReading = { rig.tuner.useList(other) }
+        rig.tune(1)
+        rig.untilPlaying(1)
+        assertEquals(other, rig.tuner.list.value)
+    }
+
     @Test fun aLockedChannelOpensNoConnection() {
         rig.channels[2] = TunerRig.channel(2, locked = true)
         rig.tune(1)
