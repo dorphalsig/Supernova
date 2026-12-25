@@ -175,7 +175,7 @@ internal class MemoryJobStore(private val clock: FakeClock) : JobStore {
     }
 }
 
-/** Keeps each line as "LEVEL text". */
+/** Keeps each line as "LEVEL text". Refuses the values that the app's log would remove. */
 internal class RecordingLogger : LegacyAbstractLogger() {
     val lines = mutableListOf<String>()
     override fun isTraceEnabled() = false
@@ -185,6 +185,7 @@ internal class RecordingLogger : LegacyAbstractLogger() {
     override fun isErrorEnabled() = true
     override fun getFullyQualifiedCallerName(): String? = null
     override fun handleNormalizedLoggingCall(level: Level, marker: Marker?, message: String?, arguments: Array<out Any?>?, throwable: Throwable?) {
+        arguments?.forEach { check(it == null || it is Number || it is Boolean || it is Enum<*>) { "the log removes $it" } }
         lines += "$level ${MessageFormatter.basicArrayFormat(message, arguments)}"
     }
 }

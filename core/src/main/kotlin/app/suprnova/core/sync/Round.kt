@@ -146,9 +146,9 @@ internal class Round(
             log.debug("Sync round for account {}: nothing is due", account.value)
         } else {
             log.info(
-                "Sync round for account {} ended: {} steps done, {} failed, {} not finished, entries stored {}",
+                "Sync round for account {} ended: {} steps done, {} failed, {} not finished. Entries read: {} channels, {} movies, {} series",
                 account.value, outcomes.values.count { it == Outcome.DONE }, outcomes.values.count { it == Outcome.FAILED },
-                begun.count { it !in outcomes }, stored,
+                begun.count { it !in outcomes }, stored[CatalogPart.CHANNELS] ?: 0, stored[CatalogPart.MOVIES] ?: 0, stored[CatalogPart.SERIES] ?: 0,
             )
         }
     }
@@ -216,6 +216,9 @@ internal class Round(
         }
     }
 
+    /** The place of a step among those of its kind, for the log, which takes no text such as the key of a guide file. */
+    private fun number(step: DueStep): Int = wanted.map { it.step }.filter { it.step == step.step }.indexOf(step) + 1
+
     private fun runnerOf(step: DueStep): StepRunner? = runners.firstOrNull { step.step in it.steps }
 
     /** The next step that may start now. It is the login check if that one must come first. */
@@ -232,10 +235,10 @@ internal class Round(
         val runner = checkNotNull(runnerOf(step))
         if (waiting.mustPause(step, facts).firstOrNull() == true) return hold(step)
         if (begun.isEmpty()) {
-            log.info("Sync round for account {} started: reasons {}, first load {}", account.value, facts.reasons, facts.firstLoad)
+            log.info("Sync round for account {} started: reason {}, first load {}", account.value, facts.reasons.firstOrNull(), facts.firstLoad)
         }
         if (begun.add(step) && !book.tried(step)) return ended(step, SyncProblem.STORAGE_FULL)
-        log.debug("Step {} {} starts", step.step, step.part)
+        log.debug("Step {} number {} starts", step.step, number(step))
         var result: StepResult? = null
         val job = launch {
             try {
@@ -243,7 +246,7 @@ internal class Round(
                 // A step that was told to stop may still answer, for example that its connection broke off.
                 if (isActive || answer !is StepResult.Failed) result = answer
             } catch (stopped: CancellationException) {
-                log.debug("Step {} {} was cancelled: {}", step.step, step.part, stopped.message)
+                log.debug("Step {} number {} was cancelled, pause {}", step.step, number(step), stopped is StepPausedException)
             }
         }
         running[step] = job
@@ -255,7 +258,7 @@ internal class Round(
     }
 
     private fun CoroutineScope.hold(step: DueStep) {
-        log.debug("Step {} {} waits to start again", step.step, step.part)
+        log.debug("Step {} number {} waits to start again", step.step, number(step))
         held[step] = Hold.WAIT
         holdWatchers[step] = launch {
             waiting.hold(step, facts).first { hold ->
@@ -320,7 +323,8 @@ internal class Round(
         val problem = book.ended(step, answer)
         open = open - step
         outcomes[step] = if (problem == null) Outcome.DONE else Outcome.FAILED
-        if (problem == null) log.debug("Step {} {} done", step.step, step.part) else log.info("Step {} {} failed: {}", step.step, step.part, problem)
+        if (problem == null) log.debug("Step {} number {} done", step.step, number(step))
+        else log.info("Step {} number {} failed: {}", step.step, number(step), problem)
         if (step.step in PROVIDER_STEPS) judgeProvider(step, problem)
     }
 

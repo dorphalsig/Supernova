@@ -299,9 +299,9 @@ class SyncFaultsTest {
         firstLoad()
         assertEquals(
             listOf(
-                "INFO Sync round for account 1 started: reasons [FIRST_LOAD], first load true",
-                "INFO Step MOVIES  failed: BROKEN_OFF",
-                "INFO Sync round for account 1 ended: 12 steps done, 1 failed, 0 not finished, entries stored {CHANNELS=1200}",
+                "INFO Sync round for account 1 started: reason FIRST_LOAD, first load true",
+                "INFO Step MOVIES number 1 failed: BROKEN_OFF",
+                "INFO Sync round for account 1 ended: 12 steps done, 1 failed, 0 not finished. Entries read: 1200 channels, 0 movies, 0 series",
             ),
             load.log.lines.filter { it.startsWith("INFO") },
         )
