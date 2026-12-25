@@ -1,0 +1,360 @@
+package app.suprnova.core.sync
+
+import app.suprnova.core.common.AccountId
+import app.suprnova.core.common.ListType
+import app.suprnova.core.common.SettingName
+import app.suprnova.core.common.SyncProblem
+import app.suprnova.core.common.SyncStep
+import app.suprnova.core.common.Tunables
+import app.suprnova.core.storage.DueStep
+import app.suprnova.core.storage.JobState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.slf4j.Logger
+
+private const val SECONDS_PER_HOUR = 3600L
+
+/** The problems of a step that was stopped. It did not fail and starts again. */
+private val STOPPED = setOf(SyncProblem.INTERRUPTED, SyncProblem.NOT_NOW)
+
+/** After these answers the provider gets no more requests in this round. */
+private val PROVIDER_REFUSES = setOf(SyncProblem.WRONG_LOGIN, SyncProblem.EXPIRED, SyncProblem.TOO_MANY_REQUESTS)
+
+/** A manual refresh loads these again, however young they are. */
+private val REFRESHED = CATEGORY_STEPS + LIST_STEPS + GUIDE_STEPS
+
+/** One call that wants a round: with a [reason], or for the [retry] of a part. [end] gets the result of the round. */
+internal class Ask(val account: AccountId, val reason: SyncQueue.Reason?, val retry: CatalogPart? = null, val end: CompletableDeferred<Boolean>? = null)
+
+/**
+ * One run through all steps that are due. It asks the runners what they want, starts what [StepOrder] allows, and asks again
+ * after each step and each added reason. Everything here runs on the thread of the caller; the steps report through [events].
+ *
+ * @param newAsks takes the calls that came for this account since the last question
+ * @param show publishes a status
+ */
+internal class Round(
+    private val account: AccountId,
+    private val parts: SyncParts,
+    private val runners: List<StepRunner>,
+    private val book: JobBook,
+    private val daily: DailyRules,
+    private val waiting: WaitingRules,
+    private val filesInUse: suspend (AccountId) -> Set<String>?,
+    private val newAsks: () -> List<Ask>,
+    private val show: (CatalogStatus) -> Unit,
+    private val log: Logger,
+) {
+    private sealed interface Event {
+        /** [result] is null if the step was stopped. */
+        class Ended(val step: DueStep, val result: StepResult?) : Event
+        class Progress(val part: CatalogPart, val stored: Int) : Event
+        class HoldChanged(val step: DueStep, val hold: Hold) : Event
+        data object Asked : Event
+    }
+
+    private enum class Outcome { DONE, FAILED }
+
+    private val events = Channel<Event>(Channel.UNLIMITED)
+    private val login = DueStep(account, SyncStep.LOGIN_CHECK)
+
+    private lateinit var facts: RoundFacts
+    private var jobs: Map<DueStep, JobState> = emptyMap()
+    private var wanted: List<WantedStep> = emptyList()
+    private var guideFiles: Set<String>? = null
+
+    /** Steps that are due, running or stopped, in the order of a load. */
+    private var open: List<DueStep> = emptyList()
+    private val running = mutableMapOf<DueStep, Job>()
+    private val held = mutableMapOf<DueStep, Hold>()
+    private val holdWatchers = mutableMapOf<DueStep, Job>()
+
+    /** Public guides that a changed setting stopped. They start again only if the runner still wants them. */
+    private val askedAgain = mutableSetOf<DueStep>()
+    private val begun = mutableSetOf<DueStep>()
+    private val outcomes = mutableMapOf<DueStep, Outcome>()
+
+    private val stored = mutableMapOf<CatalogPart, Int>()
+
+    private var refusals = 0
+    private var providerAllowed = true
+    private var skipped = false
+
+    /** True: no further step starts. Those in work end by themselves. */
+    private var ending = false
+
+    /** Tells the round that [newAsks] has something. */
+    fun wake() {
+        events.trySend(Event.Asked)
+    }
+
+    /** Returns false if a step failed or was skipped. */
+    suspend fun run(): Boolean {
+        if (parts.settings.get(SettingName.SETUP_FINISHED) != "1") {
+            newAsks()
+            log.debug("No sync round, because the setup is not finished")
+            return true
+        }
+        facts = RoundFacts(account, ListType.entries.any { parts.lists.listState(account, it).lastComplete == null }, emptySet(), emptySet())
+        try {
+            // Whoever asked may have given up in the meantime.
+            if (!takeAsks()) return true
+            coroutineScope {
+                work()
+                coroutineContext.cancelChildren()
+            }
+        } finally {
+            withContext(NonCancellable) { finish() }
+        }
+        return isGood()
+    }
+
+    private fun isGood() = !skipped && Outcome.FAILED !in outcomes.values
+
+    private suspend fun CoroutineScope.work() {
+        while (true) {
+            // A call that comes while the round ends belongs to the next one.
+            if (!ending) takeAsks()
+            plan()
+            while (!ending) begin(nextReady() ?: break)
+            publish()
+            if (running.isEmpty() && (ending || held.isEmpty())) {
+                // An ask that came while this turn was suspended still belongs to this round.
+                if (ending || !takeAsks()) return
+            } else {
+                awaitChange()
+            }
+        }
+    }
+
+    /** The end of the round, also if it was cancelled. */
+    private suspend fun finish() {
+        readResults()
+        show(StatusRules(jobs, wanted, guideFiles, parts.now()).status(null))
+        if (begun.isEmpty()) {
+            log.debug("Sync round for account {}: nothing is due", account.value)
+        } else {
+            log.info(
+                "Sync round for account {} ended: {} steps done, {} failed, {} not finished, entries stored {}",
+                account.value, outcomes.values.count { it == Outcome.DONE }, outcomes.values.count { it == Outcome.FAILED },
+                begun.count { it !in outcomes }, stored,
+            )
+        }
+    }
+
+    // What is asked for
+
+    private fun takeAsks(): Boolean {
+        val asks = newAsks()
+        for (ask in asks) {
+            log.debug("Sync round for account {}: asked by {}, retry of {}", account.value, ask.reason, ask.retry)
+            ask.reason?.let { facts = facts.copy(reasons = facts.reasons + it) }
+            ask.retry?.let { facts = facts.copy(retried = facts.retried + it) }
+            if (ask.retry != null || ask.reason == SyncQueue.Reason.MANUAL) allowSecondTry()
+            if (ask.reason == SyncQueue.Reason.SETTINGS_CHANGED) stopPublicGuide()
+        }
+        return asks.isNotEmpty()
+    }
+
+    /** The user asked during the round, so what failed before may run once more. */
+    private fun allowSecondTry() {
+        val failed = outcomes.filterValues { it == Outcome.FAILED }.keys
+        begun -= failed
+        outcomes -= failed
+        providerAllowed = true
+        skipped = false
+        refusals = 0
+    }
+
+    private fun stopPublicGuide() {
+        for ((step, job) in running) {
+            if (step.step != SyncStep.PUBLIC_GUIDE) continue
+            askedAgain += step
+            job.cancel(StepPausedException())
+        }
+    }
+
+    // What is due
+
+    private suspend fun readResults() {
+        jobs = book.read(account)
+        guideFiles = filesInUse(account)
+    }
+
+    private suspend fun plan() {
+        readResults()
+        wanted = runners.flatMap { it.wanted(account) }.filter { runnerOf(it.step) != null }
+        val due = wanted.filter(::isDue).map { it.step }.filter { providerAllowed || it.step !in PROVIDER_STEPS }
+        for (step in held.keys.toList()) {
+            val stillDue = if (step == login) due.any { it.step in PROVIDER_STEPS } else step in due
+            if (!stillDue) release(step)
+        }
+        open = (due + running.keys + held.keys).filter { it != login }.distinct().sortedBy { it.step }
+    }
+
+    private fun isDue(wanted: WantedStep): Boolean {
+        val step = wanted.step
+        val last = jobs[step]?.lastSuccess
+        return when {
+            outcomes[step] == Outcome.FAILED -> false
+            wanted.everyHours == 0 -> true
+            outcomes[step] == Outcome.DONE -> false
+            partOf(step.step) in facts.retried || last == null -> true
+            SyncQueue.Reason.MANUAL in facts.reasons && step.step in REFRESHED -> true
+            else -> last + wanted.everyHours * SECONDS_PER_HOUR <= parts.now()
+        }
+    }
+
+    private fun runnerOf(step: DueStep): StepRunner? = runners.firstOrNull { step.step in it.steps }
+
+    /** The next step that may start now. It is the login check if that one must come first. */
+    private fun nextReady(): DueStep? {
+        val order = StepOrder(daily.listsTogether(facts))
+        val next = order.next(open, running.keys, held.keys)
+        val needsLogin = next != null && next.step in PROVIDER_STEPS && login !in outcomes && runnerOf(login) != null
+        return if (needsLogin) login else next
+    }
+
+    // Start, stop and end of a step
+
+    private suspend fun CoroutineScope.begin(step: DueStep) {
+        val runner = checkNotNull(runnerOf(step))
+        if (waiting.mustPause(step, facts).firstOrNull() == true) return hold(step)
+        if (begun.isEmpty()) {
+            log.info("Sync round for account {} started: reasons {}, first load {}", account.value, facts.reasons, facts.firstLoad)
+        }
+        if (begun.add(step) && !book.tried(step)) return ended(step, SyncProblem.STORAGE_FULL)
+        log.debug("Step {} {} starts", step.step, step.part)
+        var result: StepResult? = null
+        val job = launch {
+            try {
+                val answer = runner.run(step) { count -> partOf(step.step)?.let { events.trySend(Event.Progress(it, count)) } }
+                // A step that was told to stop may still answer, for example that its connection broke off.
+                if (isActive || answer !is StepResult.Failed) result = answer
+            } catch (stopped: CancellationException) {
+                log.debug("Step {} {} was cancelled: {}", step.step, step.part, stopped.message)
+            }
+        }
+        running[step] = job
+        val watcher = launch { if (waiting.mustPause(step, facts).firstOrNull { it } == true) job.cancel(StepPausedException()) }
+        job.invokeOnCompletion {
+            watcher.cancel()
+            events.trySend(Event.Ended(step, result))
+        }
+    }
+
+    private fun CoroutineScope.hold(step: DueStep) {
+        log.debug("Step {} {} waits to start again", step.step, step.part)
+        held[step] = Hold.WAIT
+        holdWatchers[step] = launch {
+            waiting.hold(step, facts).first { hold ->
+                events.trySend(Event.HoldChanged(step, hold))
+                hold == Hold.GO
+            }
+        }
+    }
+
+    private fun release(step: DueStep) {
+        held -= step
+        holdWatchers.remove(step)?.cancel()
+    }
+
+    /** Waits for something that can let another step start. Until then only the status changes. */
+    private suspend fun CoroutineScope.awaitChange() {
+        while (true) {
+            var event: Event? = events.receive()
+            var planAgain = false
+            // Everything that is there already counts for the next plan, so that the order of a load decides and not the order of the events.
+            while (event != null) {
+                if (handle(event)) planAgain = true
+                event = events.tryReceive().getOrNull()
+            }
+            if (planAgain) return
+            publish()
+        }
+    }
+
+    /** True: another step may be able to start. */
+    private suspend fun CoroutineScope.handle(event: Event): Boolean {
+        when (event) {
+            is Event.Asked -> return true
+            is Event.Progress -> stored[event.part] = event.stored
+            is Event.HoldChanged -> when {
+                event.step !in held -> Unit
+                event.hold == Hold.GO -> {
+                    release(event.step)
+                    return true
+                }
+                else -> held[event.step] = event.hold
+            }
+            is Event.Ended -> {
+                running -= event.step
+                val stoppedBySetting = askedAgain.remove(event.step)
+                val problem = (event.result as? StepResult.Failed)?.problem
+                when {
+                    event.result != null && problem !in STOPPED -> {
+                        ended(event.step, problem)
+                        (event.result as? StepResult.LoginRight)?.let { checkOtherDevices(it) }
+                    }
+                    // While the round ends, a stopped step stays due for the next one.
+                    !stoppedBySetting && !ending -> hold(event.step)
+                }
+                return true
+            }
+        }
+        return false
+    }
+
+    private suspend fun ended(step: DueStep, answer: SyncProblem?) {
+        val problem = book.ended(step, answer)
+        open = open - step
+        outcomes[step] = if (problem == null) Outcome.DONE else Outcome.FAILED
+        if (problem == null) log.debug("Step {} {} done", step.step, step.part) else log.info("Step {} {} failed: {}", step.step, step.part, problem)
+        if (step.step in PROVIDER_STEPS) judgeProvider(step, problem)
+    }
+
+    /** Decides after a provider step whether the round goes on. A guide that fails ends only the requests to the provider. */
+    private fun judgeProvider(step: DueStep, problem: SyncProblem?) {
+        refusals = if (problem == SyncProblem.REFUSED) refusals + 1 else 0
+        val refuses = problem in PROVIDER_REFUSES || refusals >= Tunables.REFUSALS_END_ROUND
+        when {
+            refuses && step.step == SyncStep.PROVIDER_GUIDE -> providerAllowed = false
+            refuses || (step == login && problem == SyncProblem.NO_ANSWER) -> {
+                ending = true
+                log.info("Sync round for account {} ends early: {} at {}", account.value, problem, step.step)
+            }
+        }
+    }
+
+    private suspend fun checkOtherDevices(right: StepResult.LoginRight) {
+        val stored = parts.accounts.account(account).first() ?: return
+        if (daily.providerStepsAllowed(facts, stored, right.facts)) return
+        log.info("Sync round for account {} skips the provider, because other devices use its connections", account.value)
+        providerAllowed = false
+        skipped = true
+    }
+
+    private fun publish() {
+        // A repeated sorting that still waits for its turn does not take back the finished line Channels.
+        val shown = open.filterNot { it.step == SyncStep.SORT_CHANNELS && outcomes[it] == Outcome.DONE && it !in running && it !in held }
+        val view = RoundView(
+            open = if (login in running || login in held) shown + login else shown,
+            running = running.keys,
+            begun = begun,
+            waitsForPlayback = Hold.WAIT_FOR_PLAYBACK in held.values,
+            stored = stored,
+        )
+        show(StatusRules(jobs, wanted, guideFiles, parts.now()).status(view.takeIf { begun.isNotEmpty() || held.isNotEmpty() }))
+    }
+}
