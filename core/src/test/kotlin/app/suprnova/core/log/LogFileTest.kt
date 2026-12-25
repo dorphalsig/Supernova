@@ -230,13 +230,29 @@ class LogFileTest {
         assertEquals(emptyList<String>(), logcat())
     }
 
+    private fun appWithVersion(name: String): Context = ApplicationProvider.getApplicationContext<Context>().also {
+        shadowOf(it.packageManager).getInternalMutablePackageInfo(it.packageName).versionName = name
+    }
+
     @Test
-    fun theVersionNameDecidesWhetherItIsATestBuild() {
-        val context = ApplicationProvider.getApplicationContext<Context>()
-        shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).versionName = "0.1-test"
+    fun aVersionNameThatEndsInTestMakesATestBuild() {
+        val context = appWithVersion("0.1-test")
         assertTrue(CoreGraph(context, emptySet()).logFile is RealLogFile)
         log.debug("A step")
         assertTrue(File(context.getExternalFilesDir(null), "log.txt").readText().contains("A step"))
         assertTrue(logcat().any { "A step" in it })
+    }
+
+    @Test
+    fun anotherVersionNameKeepsTheLogInTheApp() {
+        val context = appWithVersion("0.1")
+        assertTrue(CoreGraph(context, emptySet()).logFile is RealLogFile)
+        log.info("A message")
+        log.debug("A step")
+        val text = File(context.filesDir, "log/log.txt").readText()
+        assertTrue("A message" in text)
+        assertFalse("A step" in text)
+        assertFalse(File(context.getExternalFilesDir(null), "log.txt").exists())
+        assertEquals(emptyList<String>(), logcat())
     }
 }
