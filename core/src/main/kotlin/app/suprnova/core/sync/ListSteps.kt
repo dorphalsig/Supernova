@@ -243,17 +243,18 @@ internal class ListSteps(
     }
 
     private suspend fun failedWhole(account: AccountId, type: ListType, problem: SyncProblem): StepResult {
-        if (problem in COUNTED) countFailure(account, type)
-        return StepResult.Failed(problem)
+        val saved = if (problem in COUNTED) countFailure(account, type) else null
+        // A count that is not saved would let the same whole list be read again and again.
+        return StepResult.Failed(if (saved is Written.StorageFull) SyncProblem.STORAGE_FULL else problem)
     }
 
     /** After too many failures, or if the one new try of the whole list failed, the list is read by category. */
-    private suspend fun countFailure(account: AccountId, type: ListType) {
+    private suspend fun countFailure(account: AccountId, type: ListType): Written<Unit> {
         val state = catalog().listState(account, type)
         val failures = state.failuresInARow + 1
         val byCategory = state.byCategorySince != null || failures >= Tunables.LIST_FAILURES
         log.info("Reading list {} of account {} as a whole failed {} times, by category now {}", type, account.value, failures, byCategory)
-        catalog().saveListState(account, type, state.copy(failuresInARow = failures, byCategorySince = if (byCategory) now() else null))
+        return catalog().saveListState(account, type, state.copy(failuresInARow = failures, byCategorySince = if (byCategory) now() else null))
     }
 
     private fun resultOf(written: Written<*>) =

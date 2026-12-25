@@ -294,6 +294,13 @@ class ListStepsTest {
         assertNull(storage.state.lastComplete)
         assertEquals(1, closed())
     }
+
+    @Test
+    fun aFailureThatCannotBeCountedReportsTheFullStorage() = runTest {
+        storage.stateFull = true
+        provider.whole = { Fail(SyncProblem.BROKEN_OFF) }
+        assertEquals(StepResult.Failed(SyncProblem.STORAGE_FULL), run(SyncStep.CHANNELS))
+    }
 }
 
 private val EMPTY_STATE = ListState(null, 0, false, null, null)
@@ -343,6 +350,7 @@ private class Storage : CatalogStore by FakeCatalogStore() {
     var stored = 0
     var check: String? = null
     var full = false
+    var stateFull = false
     var categoryIds = listOf("10", "20")
     var savedCategories: Pair<ListType, List<String>>? = null
     val batches = mutableListOf<List<Long>>()
@@ -367,6 +375,7 @@ private class Storage : CatalogStore by FakeCatalogStore() {
     override suspend fun listState(account: AccountId, type: ListType) = state
 
     override suspend fun saveListState(account: AccountId, type: ListType, state: ListState): Written<Unit> {
+        if (stateFull) return Written.StorageFull
         this.state = state
         return Written.Ok(Unit)
     }
