@@ -215,6 +215,18 @@ class AppFrameTest {
         compose.onNodeWithTag("topics").assertIsFocused()
     }
 
+    /** Compose keeps only the first tag of an element, so each of the two needs its own. */
+    @Test
+    fun theOpenMenuHasBothItsTagsAndTheRailOnlyOne() {
+        railInLiveTv = true
+        show(FakeModels())
+        compose.onNodeWithTag("side_menu").assertExists()
+        compose.onNodeWithTag("screen:live_menu").assertDoesNotExist()
+        run { live.onMenu() }
+        compose.onNodeWithTag("side_menu").assertExists()
+        compose.onNode(hasTestTag("screen:live_menu") and hasAnyDescendant(isFocused())).assertExists()
+    }
+
     @Test
     fun theOpenMenuKeepsTheFocusUpAndDownReachBothEntries() {
         railInLiveTv = true
