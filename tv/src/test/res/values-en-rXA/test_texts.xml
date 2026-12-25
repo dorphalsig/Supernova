@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The checks compare this text with the English one, to see that en-XA is on. TvButtonChecksTest runs also without the build setting. -->
+<resources>
+    <string name="common_today">[Ţöðåý one two]</string>
+</resources>

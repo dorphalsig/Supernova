@@ -1,0 +1,627 @@
+frame,node,path,screen,part,area,x,y,width,height,horizontal,vertical,over,may_cut,other_sizes,task
+01b,7:451,tv,live_topics,side_menu,960x540,0.0000,0.0000,0.3125,1.0000,start,fill,yes,,,T76
+15,8:1010,tv,setup_form,title,960x540,0.0500,0.0556,0.2854,0.0630,begin,start,,,,T37
+15,8:1010,tv,setup_form,server_address,960x540,0.4917,0.0519,0.4583,0.1296,end,start,,,,T37
+15,8:1010,tv,setup_form,add_address,960x540,0.4917,0.1963,0.1969,0.0741,begin,start,,,,T37
+15,8:1010,tv,setup_form,username,960x540,0.4917,0.2926,0.4583,0.1296,end,start,,,,T37
+15,8:1010,tv,setup_form,password,960x540,0.4917,0.4444,0.4583,0.1296,end,start,,,,T37
+15,8:1010,tv,setup_form,account_name,960x540,0.4917,0.5963,0.4583,0.1296,end,start,,,,T37
+15,8:1010,tv,setup_form,continue,960x540,0.4917,0.7630,0.1177,0.0741,begin,start,,,,T37
+15g,50:3460,tv,setup_form,server_address,960x540,0.4917,0.0519,0.4583,0.1296,end,start,,,,T37
+15g,50:3460,tv,setup_form,username,960x540,0.4917,0.2926,0.4583,0.1296,end,start,,,,T37
+15g,50:3460,tv,setup_form,password,960x540,0.4917,0.4444,0.4583,0.1741,end,start,,,,T37
+15g,50:3460,tv,setup_form,account_name,960x540,0.4917,0.6407,0.4583,0.1296,end,start,,,,T37
+15g,50:3460,tv,setup_form,continue,960x540,0.4917,0.8074,0.1177,0.0741,begin,start,,,,T37
+15c,8:1076,tv,setup_notice,title,960x540,0.0500,0.4185,0.3833,0.0630,begin,start,,,,T37
+15c,8:1076,tv,setup_notice,text,960x540,0.0500,0.4963,0.5833,0.0889,begin,start,,,,T37
+15c,8:1076,tv,setup_notice,continue,960x540,0.0502,0.6222,0.1179,0.0741,begin,start,,,,T37
+15d,10:1381,tv,setup_pin,title,960x540,0.1125,0.4889,0.3750,0.0630,begin,start,,,,T37
+15d,10:1381,tv,setup_pin,digit_1,960x540,0.1125,0.6704,0.0583,0.1185,start,start,,,,T37
+15d,10:1381,tv,setup_pin,digit_4,960x540,0.3250,0.6704,0.0583,0.1185,start,start,,,,T37
+15d,10:1381,tv,setup_pin,key_1,960x540,0.5917,0.2222,0.0917,0.1259,end,start,,,,T37
+15d,10:1381,tv,setup_pin,key_2,960x540,0.6917,0.2222,0.0917,0.1259,end,start,,,,T37
+15d,10:1381,tv,setup_pin,key_3,960x540,0.7917,0.2222,0.0917,0.1259,end,start,,,,T37
+15e,10:1428,tv,setup_pin_repeat,title,960x540,0.1125,0.4889,0.3750,0.0630,begin,start,,,,T37
+15e,10:1428,tv,setup_pin_repeat,digit_1,960x540,0.1125,0.6704,0.0583,0.1185,start,start,,,,T37
+15e,10:1428,tv,setup_pin_repeat,digit_4,960x540,0.3250,0.6704,0.0583,0.1185,start,start,,,,T37
+15e,10:1428,tv,setup_pin_repeat,key_1,960x540,0.5917,0.2222,0.0917,0.1259,end,start,,,,T37
+15e,10:1428,tv,setup_pin_repeat,key_3,960x540,0.7917,0.2222,0.0917,0.1259,end,start,,,,T37
+16,8:1088,tv,loading,title,960x540,0.2500,0.0593,0.2740,0.0630,begin,start,,,,T37
+16,8:1088,tv,loading,line_channels,960x540,0.2500,0.1593,0.0698,0.0370,begin,start,,,,T37
+16,8:1088,tv,loading,line_movies,960x540,0.2500,0.2667,0.0542,0.0370,begin,start,,,,T37
+16,8:1088,tv,loading,line_series,960x540,0.2500,0.3741,0.0469,0.0370,begin,start,,,,T37
+16,8:1088,tv,loading,line_guide,960x540,0.2500,0.4815,0.0437,0.0370,begin,start,,,,T37
+16,8:1088,tv,loading,start_live_tv,960x540,0.2497,0.6296,0.2031,0.0741,begin,start,,,,T37
+16,8:1088,tv,loading,picture_notice,960x540,0.2500,0.7926,0.5000,0.1556,center,start,,,,T37
+16b,54:3490,tv,loading,line_channels,960x540,0.2500,0.1593,0.0698,0.0370,begin,start,,,,T37
+16b,54:3490,tv,loading,line_guide,960x540,0.2500,0.4815,0.0437,0.0370,begin,start,,,,T37
+16b,54:3490,tv,loading,start_live_tv,960x540,0.2497,0.6296,0.2031,0.0741,begin,start,,,,T37
+02,41:2516,tv,live_grid,details_title,960x540,0.0500,0.0519,0.5938,0.0630,begin,start,,yes,,T57
+02,41:2516,tv,live_grid,clock,960x540,0.6625,0.0593,0.1042,0.0481,row,start,,,,T57
+02,41:2516,tv,live_grid,details_line,960x540,0.0500,0.1185,0.7083,0.0444,begin,start,,yes,,T57
+02,41:2516,tv,live_grid,details_text,960x540,0.0500,0.1667,0.7083,0.0444,begin,start,,yes,,T57
+02,41:2516,tv,live_grid,list_name,960x540,0.0500,0.2444,0.1875,0.0481,begin,start,,,,T57
+02,41:2516,tv,live_grid,time_buttons,960x540,0.2458,0.2333,0.7542,0.0667,fill,start,,,,T57
+02,41:2516,tv,live_grid,button_now,960x540,0.2458,0.2333,0.0635,0.0667,row,start,,,,T57
+02,41:2516,tv,live_grid,button_evening,960x540,0.3281,0.2333,0.1250,0.0667,row,start,,,,T57
+02,41:2516,tv,live_grid,button_day,960x540,0.4719,0.2333,0.0740,0.0667,row,start,,,,T57
+02,41:2516,tv,live_grid,only_with_guide,960x540,0.5646,0.2333,0.1354,0.0667,row,start,,,,T76
+02,41:2516,tv,live_grid,date,960x540,0.0500,0.3185,0.1875,0.0370,begin,start,,,,T57
+02,41:2516,tv,live_grid,now_marker,960x540,0.3688,0.3185,0.0542,0.0370,begin,start,yes,,,T57
+02,41:2516,tv,live_grid,channel_1,960x540,0.0500,0.3704,0.1875,0.0889,start,start,,yes,,T57
+02,41:2516,tv,live_grid,channel_2,960x540,0.0500,0.4667,0.1875,0.0889,start,start,,yes,,T57
+02,41:2516,tv,live_grid,program_1_1,960x540,0.2458,0.3704,0.2208,0.0889,begin,start,,yes,,T57
+02,41:2516,tv,live_grid,program_1_2,960x540,0.4708,0.3704,0.2208,0.0889,begin,start,,yes,,T57
+02,41:2516,tv,live_grid,small_picture,960x540,0.7833,0.0444,0.1667,0.1667,end,start,yes,,,T86
+02l,44:3490,tv,live_grid,button_evening,960x540,0.3281,0.2333,0.1427,0.0667,row,start,,,,T57
+02l,44:3490,tv,live_grid,guide_age,960x540,0.1354,0.3185,0.1083,0.0370,row,start,,,,T57
+02l,44:3490,tv,live_grid,channel_1,960x540,0.0500,0.3704,0.1875,0.0889,start,start,,yes,,T57
+02l,44:3490,tv,live_grid,program_1_1,960x540,0.2458,0.3704,0.3333,0.0889,begin,start,,yes,,T57
+02d,41:2742,tv,live_topics,side_menu,960x540,0.0000,0.0000,0.1000,1.0000,start,fill,,,,T76
+02d,41:2742,tv,live_topics,region,960x540,0.1125,0.0519,0.1177,0.0741,begin,start,,,,T56
+02d,41:2742,tv,live_topics,topic_favorites,960x540,0.1125,0.1481,0.1917,0.0556,start,row,,,,T56
+02d,41:2742,tv,live_topics,topic_sports,960x540,0.1121,0.4588,0.1915,0.0556,start,row,,,,T56
+02d,41:2742,tv,live_topics,details_title,960x540,0.3292,0.0519,0.3646,0.0630,begin,start,,yes,,T76
+02d,41:2742,tv,live_topics,event_1,960x540,0.3292,0.3704,0.6208,0.0889,fill,start,,yes,,T57
+02d,41:2742,tv,live_topics,event_2,960x540,0.3292,0.4667,0.6208,0.0889,fill,start,,yes,,T57
+02d,41:2742,tv,live_topics,time_buttons,960x540,0.3292,0.2333,0.6708,0.0667,fill,start,,,,T76
+02c,44:2786,tv,live_regions,panel,960x540,0.5958,0.0000,0.4042,1.0000,end,fill,yes,,,T56
+02c,44:2786,tv,live_regions,title,960x540,0.6292,0.0593,0.2667,0.0630,row,start,yes,,,T56
+02c,44:2786,tv,live_regions,region_1,960x540,0.6294,0.1559,0.3209,0.0891,end,start,yes,,,T56
+02c,44:2786,tv,live_regions,region_2,960x540,0.6292,0.2556,0.3208,0.0889,end,start,yes,,,T56
+02e,44:2963,tv,live_grid,chip_all,960x540,0.7365,0.2333,0.0510,0.0667,row,start,,,,T57
+02e,44:2963,tv,live_grid,unnamed_slots,960x540,0.0615,0.8522,0.8770,0.0882,fill,row,,,,T57
+02f,44:3052,tv,live_grid,chip_all,960x540,0.7365,0.2333,0.0510,0.0667,row,start,,,,T56
+02f,44:3052,tv,live_grid,heading_1,960x540,0.0500,0.3667,0.3125,0.0370,begin,start,,,,T56
+02g,44:3151,tv,live_list,details_title,960x540,0.0500,0.0519,0.5938,0.0630,begin,start,,yes,,T38
+02g,44:3151,tv,live_list,row_1,960x540,0.0500,0.3704,0.9000,0.0889,fill,start,,yes,,T38
+02g,44:3151,tv,live_list,row_2,960x540,0.0500,0.4667,0.9000,0.0889,fill,start,,yes,,T38
+02i,41:2917,tv,live_list,chip_all,960x540,0.2458,0.2333,0.0510,0.0667,row,start,,,,T56
+02i,41:2917,tv,live_list,row_1,960x540,0.0500,0.3704,0.9000,0.0889,fill,start,,yes,,T56
+02m,59:2610,tv,live_grid,chip_all,960x540,0.7365,0.2333,0.0510,0.0667,row,start,,,,T56
+02m,59:2610,tv,live_grid,chip_1,960x540,0.8063,0.2333,0.0698,0.0667,row,start,,,,T56
+02n,59:2771,tv,live_grid,chip_all,960x540,0.7365,0.2333,0.0510,0.0667,row,start,,,,T56
+02n,59:2771,tv,live_grid,chip_1,960x540,0.8063,0.2333,0.0646,0.0667,row,start,,,,T56
+02p,59:2484,tv,live_move,details_title,960x540,0.0500,0.0519,0.5938,0.0630,begin,start,,yes,,T59
+02p,59:2484,tv,live_move,moving_row,960x540,0.0500,0.5630,0.1875,0.0889,start,row,,yes,,T59
+02p,59:2484,tv,live_move,arrow_up,960x540,0.2167,0.5852,0.0125,0.0148,start,row,yes,,,T59
+02p,59:2484,tv,live_move,arrow_down,960x540,0.2167,0.6185,0.0125,0.0148,start,row,yes,,,T59
+02j,44:3220,tv,live_days,panel,960x540,0.5958,0.0000,0.4042,1.0000,end,fill,yes,,,T57
+02j,44:3220,tv,live_days,day_1,960x540,0.6289,0.1559,0.3209,0.0891,end,start,yes,,,T57
+02j,44:3220,tv,live_days,day_2,960x540,0.6292,0.2556,0.3208,0.0889,end,start,yes,,,T57
+02h,20:2650,tv,schedule,logo,960x540,0.0500,0.0500,0.0500,0.0667,start,start,,,,T58
+02h,20:2650,tv,schedule,title,960x540,0.1125,0.0519,0.2135,0.0630,begin,start,,yes,,T58
+02h,20:2650,tv,schedule,days,960x540,0.0500,0.1444,0.7208,0.0667,fill,start,,,,T58
+02h,20:2650,tv,schedule,program_1,960x540,0.0500,0.2407,0.9000,0.1074,fill,start,,yes,,T58
+02h,20:2650,tv,schedule,program_2,960x540,0.0500,0.3593,0.9000,0.1074,fill,start,,yes,,T58
+02h,20:2650,tv,schedule,small_picture,960x540,0.7833,0.0444,0.1667,0.1667,end,start,yes,,,T86
+02o,59:2348,tv,live_row_menu,menu,960x540,0.4750,0.3704,0.2917,0.3852,start,begin,yes,,,T58
+02o,59:2348,tv,live_row_menu,menu_schedule,960x540,0.4833,0.3852,0.2750,0.0889,row,row,yes,,,T58
+02o,59:2348,tv,live_row_menu,menu_favorite,960x540,0.4833,0.4741,0.2750,0.0889,row,row,yes,,,T58
+02o,59:2348,tv,live_row_menu,menu_move,960x540,0.4833,0.5630,0.2750,0.0889,row,row,yes,,,T58
+02o,59:2348,tv,live_row_menu,menu_quality,960x540,0.4833,0.6519,0.2750,0.0889,row,row,yes,,,T58
+07,5:368,tv,player_info,logo,960x540,0.0500,0.7000,0.0750,0.1000,start,end,,,,T65
+07,5:368,tv,player_info,title,960x540,0.1375,0.6889,0.5833,0.0630,begin,end,,yes,,T65
+07,5:368,tv,player_info,clock,960x540,0.8458,0.6963,0.1042,0.0481,row,end,,,,T65
+07,5:368,tv,player_info,program,960x540,0.1958,0.7667,0.4375,0.0370,begin,end,,yes,,T65
+07,5:368,tv,player_info,progress,960x540,0.1854,0.8407,0.5833,0.0074,start,end,,,,T65
+07,5:368,tv,player_info,next,960x540,0.8250,0.8259,0.1250,0.0370,begin,end,,yes,,T65
+07,5:368,tv,player_info,hint_up,960x540,0.0500,0.9000,0.1458,0.0444,row,end,,yes,,T65
+07b,5:403,tv,player_info,logo,960x540,0.0500,0.7000,0.0750,0.1000,start,end,,,,T65
+07b,5:403,tv,player_info,title,960x540,0.1375,0.6889,0.5833,0.0630,begin,end,,yes,,T65
+07b,5:403,tv,player_info,no_guide,960x540,0.1375,0.8259,0.4375,0.0370,begin,end,,,,T65
+07c,10:1283,tv,player_channels,panel,960x540,0.0000,0.0000,0.5000,1.0000,start_half,fill,,,,T65
+07c,10:1283,tv,player_channels,title,960x540,0.0500,0.0463,0.1208,0.0630,begin,start,,,,T65
+07c,10:1283,tv,player_channels,row_1,960x540,0.0500,0.1704,0.4167,0.1519,in_panel,start,,yes,,T65
+07c,10:1283,tv,player_channels,row_2,960x540,0.0500,0.3333,0.4167,0.1519,in_panel,start,,yes,,T65
+07e,18:2366,tv,player_lists,panel,960x540,0.0000,0.0000,0.5000,1.0000,start_half,fill,,,,T65
+07e,18:2366,tv,player_lists,region,960x540,0.3490,0.0500,0.1177,0.0741,row,start,,,,T65
+07e,18:2366,tv,player_lists,list_1,960x540,0.0500,0.1338,0.4167,0.0556,in_panel,start,,,,T65
+07d,10:1334,tv,player_options,panel,960x540,0.6167,0.0000,0.3833,1.0000,end_half,fill,,,,T65
+07d,10:1334,tv,player_options,quality_1,960x540,0.6500,0.1111,0.3000,0.0889,in_panel,row,,,,T65
+07d,10:1334,tv,player_options,quality_2,960x540,0.6502,0.2004,0.3001,0.0891,in_panel,row,,,,T65
+07d,10:1334,tv,player_options,audio_1,960x540,0.6500,0.3556,0.3000,0.0889,in_panel,row,,,,T65
+07d,10:1334,tv,player_options,subtitles_1,960x540,0.6500,0.6000,0.3000,0.0889,in_panel,row,,,,T65
+07d,10:1334,tv,player_options,favorite,960x540,0.6500,0.8148,0.2094,0.0741,row,row,,,,T65
+08,5:434,tv,player_reconnecting,title,960x540,0.0500,0.4296,0.7292,0.0630,begin,start,,,,T65
+08,5:434,tv,player_reconnecting,text,960x540,0.0500,0.5074,0.5833,0.0444,begin,start,,,,T65
+08,5:434,tv,player_reconnecting,stop_trying,960x540,0.0498,0.6407,0.1312,0.0741,begin,start,,,,T65
+08b,5:452,tv,player_problem,title,960x540,0.0500,0.4296,0.7292,0.0630,begin,start,,,,T65
+08b,5:452,tv,player_problem,text,960x540,0.0500,0.5074,0.5833,0.0889,begin,start,,,,T65
+08b,5:452,tv,player_problem,retry,960x540,0.0500,0.6407,0.0933,0.0741,begin,start,,,,T65
+08b,5:452,tv,player_problem,other_listing,960x540,0.1641,0.6407,0.1812,0.0741,row,start,,,,T65
+08b,5:452,tv,player_problem,back,960x540,0.3661,0.6407,0.0917,0.0741,row,start,,,,T65
+08c,5:479,tv,player_problem,title,960x540,0.0500,0.4296,0.7292,0.0630,begin,start,,,,T65
+08c,5:479,tv,player_problem,retry,960x540,0.0500,0.6407,0.0933,0.0741,begin,start,,,,T65
+08c,5:479,tv,player_problem,back,960x540,0.1641,0.6407,0.0917,0.0741,row,start,,,,T65
+18,9:1268,tv,player_problem,title,960x540,0.0500,0.4185,0.7292,0.0630,begin,start,,,,T65
+18,9:1268,tv,player_problem,retry,960x540,0.0500,0.6333,0.0933,0.0741,begin,start,,,,T65
+18,9:1268,tv,player_problem,browse,960x540,0.1641,0.6333,0.2073,0.0741,row,start,,,,T65
+18b,9:1290,tv,player_problem,title,960x540,0.0500,0.4185,0.7292,0.0630,begin,start,,,,T65
+18b,9:1290,tv,player_problem,retry,960x540,0.0500,0.6333,0.0933,0.0741,row,start,,,,T65
+18b,9:1290,tv,player_problem,browse,960x540,0.1641,0.6333,0.2073,0.0741,row,start,,,,T65
+09b,5:533,tv,pin,title,960x540,0.1125,0.4889,0.3750,0.0630,begin,start,,,,T70
+09b,5:533,tv,pin,digit_1,960x540,0.1125,0.6704,0.0583,0.1185,start,start,,,,T70
+09b,5:533,tv,pin,digit_4,960x540,0.3250,0.6704,0.0583,0.1185,start,start,,,,T70
+09b,5:533,tv,pin,key_1,960x540,0.5917,0.2222,0.0917,0.1259,end,start,,,,T70
+09b,5:533,tv,pin,key_3,960x540,0.7917,0.2222,0.0917,0.1259,end,start,,,,T70
+09b,5:533,tv,pin,forgot_pin,960x540,0.6724,0.8074,0.1302,0.0741,row,start,,,,T70
+22,9:1607,tv,pin,title,960x540,0.1125,0.4889,0.3750,0.0630,begin,start,,,,T70
+22,9:1607,tv,pin,digit_1,960x540,0.1125,0.6704,0.0583,0.1185,start,start,,,,T70
+22,9:1607,tv,pin,key_1,960x540,0.5917,0.2222,0.0917,0.1259,end,start,,,,T70
+22,9:1607,tv,pin,forgot_pin,960x540,0.6724,0.8074,0.1302,0.0741,row,start,,,,T70
+09c,56:2256,tv,pin_login,title,960x540,0.1125,0.3630,0.1406,0.0630,begin,start,,,,T70
+09c,56:2256,tv,pin_login,username,960x540,0.4917,0.2222,0.4583,0.1296,end,start,,,,T70
+09c,56:2256,tv,pin_login,password,960x540,0.4917,0.3741,0.4583,0.1296,end,start,,,,T70
+09c,56:2256,tv,pin_login,continue,960x540,0.4917,0.5407,0.1177,0.0741,begin,start,,,,T70
+09c,56:2256,tv,pin_login,cancel,960x540,0.6302,0.5407,0.1042,0.0741,row,start,,,,T70
+09d,56:2281,tv,pin_login,username,960x540,0.4917,0.2222,0.4583,0.1296,end,start,,,,T70
+09d,56:2281,tv,pin_login,password,960x540,0.4917,0.3741,0.4583,0.1741,end,start,,,,T70
+09d,56:2281,tv,pin_login,continue,960x540,0.4917,0.5852,0.1177,0.0741,begin,start,,,,T70
+09e,56:2308,tv,pin_login,password,960x540,0.4917,0.3741,0.4583,0.1296,end,start,,,,T70
+09e,56:2308,tv,pin_login,message,960x540,0.4917,0.5333,0.4583,0.0741,begin,start,,,,T70
+09e,56:2308,tv,pin_login,continue,960x540,0.4913,0.6444,0.1179,0.0741,begin,start,,,,T70
+09f,56:2334,tv,pin_new,title,960x540,0.1125,0.4889,0.3750,0.0630,begin,start,,,,T70
+09f,56:2334,tv,pin_new,digit_1,960x540,0.1125,0.6704,0.0583,0.1185,start,start,,,,T70
+09f,56:2334,tv,pin_new,key_1,960x540,0.5917,0.2222,0.0917,0.1259,end,start,,,,T70
+T13,50:3584,tablet,setup_form,title,1280x772,0.2812,0.0104,0.2141,0.0440,center_begin,start,,,800x1252 600x932 960x572,T48
+T13,50:3584,tablet,setup_form,server_address,1280x772,0.2812,0.2668,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13,50:3584,tablet,setup_form,add_address,1280x772,0.2812,0.3834,0.1477,0.0518,center_begin,start,,,800x1252 600x932 960x572,T48
+T13,50:3584,tablet,setup_form,username,1280x772,0.2812,0.4482,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13,50:3584,tablet,setup_form,password,1280x772,0.2812,0.5674,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13,50:3584,tablet,setup_form,account_name,1280x772,0.2812,0.6865,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13,50:3584,tablet,setup_form,continue,1280x772,0.2812,0.8161,0.0883,0.0518,center_begin,start,,,800x1252 600x932 960x572,T48
+T14,50:3712,tablet,loading,title,1280x772,0.2812,0.1451,0.2055,0.0440,center_begin,start,,,800x1252 600x932 960x572,T48
+T14,50:3712,tablet,loading,line_channels,1280x772,0.2812,0.2280,0.0523,0.0259,center_begin,start,,,800x1252 600x932 960x572,T48
+T14,50:3712,tablet,loading,line_guide,1280x772,0.2812,0.4922,0.0328,0.0259,center_begin,start,,,800x1252 600x932 960x572,T48
+T14,50:3712,tablet,loading,start_live_tv,1280x772,0.2812,0.6036,0.1531,0.0518,center_begin,start,,,800x1252 600x932 960x572,T48
+T14,50:3712,tablet,loading,picture_notice,1280x772,0.2812,0.7358,0.4375,0.1088,center,start,,,800x1252 600x932 960x572,T48
+T14b,54:3516,tablet,loading,line_guide,1280x772,0.2812,0.4922,0.0328,0.0259,center_begin,start,,,800x1252 600x932 960x572,T48
+T14b,54:3516,tablet,loading,start_live_tv,1280x772,0.2812,0.6036,0.1531,0.0518,center_begin,start,,,800x1252 600x932 960x572,T48
+T15,56:2498,tablet,pin_login,title,1280x772,0.2812,0.2435,0.1055,0.0440,center_begin,start,,,800x1252 600x932 960x572,T72
+T15,56:2498,tablet,pin_login,username,1280x772,0.2812,0.3912,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T72
+T15,56:2498,tablet,pin_login,password,1280x772,0.2812,0.5104,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T72
+T15,56:2498,tablet,pin_login,continue,1280x772,0.2812,0.6425,0.0883,0.0518,center_begin,start,,,800x1252 600x932 960x572,T72
+T15,56:2498,tablet,pin_login,cancel,1280x772,0.3789,0.6425,0.0781,0.0518,row,start,,,800x1252 600x932 960x572,T72
+T1,45:2279,tablet,live_grid,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T77
+T1,45:2279,tablet,live_grid,menu_live_tv,1280x772,0.0000,0.1762,0.0750,0.0725,start,start,,,960x572,T77
+T1,45:2279,tablet,live_grid,menu_settings,1280x772,0.0000,0.8912,0.0750,0.0725,start,end,,,960x572,T77
+T1,45:2279,tablet,live_grid,region,1280x772,0.0938,0.0155,0.0883,0.0518,begin,start,,,960x572,T61
+T1,45:2279,tablet,live_grid,topic_favorites,1280x772,0.0938,0.0881,0.1875,0.0622,start,row,,,960x572,T61
+T1,45:2279,tablet,live_grid,topic_all,1280x772,0.0938,0.2124,0.1875,0.0622,start,row,,,960x572,T61
+T1,45:2279,tablet,live_grid,button_now,1280x772,0.3000,0.0207,0.0477,0.0415,row,start,,,960x572,T60
+T1,45:2279,tablet,live_grid,button_evening,1280x772,0.3570,0.0207,0.0938,0.0415,row,start,,,960x572,T60
+T1,45:2279,tablet,live_grid,button_day,1280x772,0.4602,0.0207,0.0695,0.0415,row,start,,,960x572,T60
+T1,45:2279,tablet,live_grid,only_with_guide,1280x772,0.5391,0.0207,0.1016,0.0415,row,start,,,960x572,T77
+T1,45:2279,tablet,live_grid,date,1280x772,0.3000,0.0829,0.1625,0.0259,begin,start,,,960x572,T60
+T1,45:2279,tablet,live_grid,now_marker,1280x772,0.5609,0.0829,0.0406,0.0259,begin,start,yes,,960x572,T60
+T1,45:2279,tablet,live_grid,channel_1,1280x772,0.3000,0.1192,0.1625,0.0829,start,start,,yes,960x572,T60
+T1,45:2279,tablet,live_grid,channel_2,1280x772,0.3000,0.2073,0.1625,0.0829,start,start,,yes,960x572,T60
+T1,45:2279,tablet,live_grid,program_1_1,1280x772,0.4688,0.1192,0.1656,0.0829,begin,start,,yes,960x572,T60
+T1,45:2279,tablet,live_grid,program_1_2,1280x772,0.6375,0.1192,0.1656,0.0829,begin,start,,yes,960x572,T60
+T1,45:2279,tablet,live_grid,small_picture,1280x772,0.7625,0.7642,0.2188,0.2040,end,end,yes,,960x572,T87
+P1,46:3204,tablet,live_grid,region,800x1252,0.0200,0.0096,0.1412,0.0319,begin,start,,,,T61
+P1,46:3204,tablet,live_grid,topic_favorites,800x1252,0.0075,0.0543,0.2350,0.0383,start,row,,,,T61
+P1,46:3204,tablet,live_grid,button_now,800x1252,0.2500,0.0128,0.0762,0.0256,row,start,,,,T60
+P1,46:3204,tablet,live_grid,date,800x1252,0.2500,0.0511,0.2600,0.0160,begin,start,,,,T60
+P1,46:3204,tablet,live_grid,channel_1,800x1252,0.2500,0.0735,0.2600,0.0511,start,start,,yes,,T60
+P1,46:3204,tablet,live_grid,channel_2,800x1252,0.2500,0.1278,0.2600,0.0511,start,start,,yes,,T60
+P1,46:3204,tablet,live_grid,program_1_1,800x1252,0.5200,0.0735,0.2650,0.0511,begin,start,,yes,,T60
+P1,46:3204,tablet,live_grid,bottom_bar,800x1252,0.0000,0.9297,1.0000,0.0703,fill,end,,,,T77
+P1,46:3204,tablet,live_grid,small_picture,800x1252,0.6700,0.8091,0.3000,0.1078,end,end,yes,,,T87
+P1,46:3204,tablet,live_grid,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0.0447,start_half,end,,,,T77
+P1,46:3204,tablet,live_grid,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,,T77
+T1d,45:2721,tablet,live_grid,chip_all,1280x772,0.6633,0.0207,0.0383,0.0415,row,start,,,960x572,T61
+T1d,45:2721,tablet,live_grid,event_1,1280x772,0.3000,0.1192,0.6813,0.0829,fill,start,,yes,960x572,T60
+T1d,45:2721,tablet,live_grid,event_2,1280x772,0.3000,0.2073,0.6813,0.0829,fill,start,,yes,960x572,T60
+T1d,45:2721,tablet,live_grid,program_1_1,1280x772,0.4688,0.5233,0.5031,0.0829,begin,start,,yes,960x572,T60
+T1e,59:2925,tablet,live_move,title,1280x772,0.3000,0.0246,0.1039,0.0337,begin,start,,,960x572,T63
+T1e,59:2925,tablet,live_move,cancel,1280x772,0.8242,0.0155,0.0781,0.0518,row,start,,,960x572,T63
+T1e,59:2925,tablet,live_move,done,1280x772,0.9117,0.0155,0.0695,0.0518,end,start,,,960x572,T63
+T1e,59:2925,tablet,live_move,moving_row,1280x772,0.2938,0.2280,0.7063,0.0933,fill,row,yes,yes,960x572,T63
+T1b,41:2988,tablet,live_details,sheet,1280x772,0.2500,0.6528,0.5000,0.3472,center,end,yes,,800x1252 600x932 960x572,T62
+T1b,41:2988,tablet,live_details,title,1280x772,0.3187,0.6995,0.4062,0.0440,begin,row,yes,yes,800x1252 600x932 960x572,T62
+T1b,41:2988,tablet,live_details,watch,1280x772,0.2750,0.8938,0.1484,0.0518,begin,end,yes,,800x1252 600x932 960x572,T62
+T1b,41:2988,tablet,live_details,schedule,1280x772,0.4328,0.8938,0.1320,0.0518,row,end,yes,,800x1252 600x932 960x572,T62
+T1c,45:2560,tablet,live_row_menu,menu,1280x772,0.4562,0.2694,0.2062,0.3316,start,begin,yes,,960x572,T62
+T5,45:3168,tablet,player_info,back,1280x772,0.0156,0.0052,0.0375,0.0622,start,start,,,800x1252 600x932 960x572,T66
+T5,45:3168,tablet,player_info,logo,1280x772,0.0625,0.0168,0.0312,0.0389,start,start,,,800x1252 600x932 960x572,T66
+T5,45:3168,tablet,player_info,title,1280x772,0.1062,0.0026,0.3906,0.0440,begin,start,,yes,800x1252 600x932 960x572,T66
+T5,45:3168,tablet,player_info,progress,1280x772,0.0563,0.8342,0.7844,0.0052,fill,end,,,800x1252 600x932 960x572,T66
+T5,45:3168,tablet,player_info,channel_list,1280x772,0.0187,0.8860,0.1023,0.0518,begin,end,,,800x1252 600x932 960x572,T66
+T5,45:3168,tablet,player_info,audio,1280x772,0.5563,0.8860,0.0727,0.0518,row,end,,,800x1252 600x932 960x572,T66
+T5,45:3168,tablet,player_info,subtitles,1280x772,0.6383,0.8860,0.0883,0.0518,row,end,,,800x1252 600x932 960x572,T66
+T5,45:3168,tablet,player_info,quality,1280x772,0.7359,0.8860,0.0789,0.0518,row,end,,,800x1252 600x932 960x572,T66
+T5,45:3168,tablet,player_info,favorite,1280x772,0.8242,0.8860,0.1570,0.0518,end,end,,,800x1252 600x932 960x572,T66
+T6,45:3223,tablet,player_channels,panel,1280x772,0.0000,0.0000,0.3438,1.0000,start_half,fill,,,800x1252 600x932 960x572,T66
+T6,45:3223,tablet,player_channels,lists,1280x772,0.0187,0.0207,0.0852,0.0415,begin,start,,,800x1252 600x932 960x572,T66
+T6,45:3223,tablet,player_channels,row_1,1280x772,0.0187,0.0829,0.3063,0.1088,in_panel,start,,yes,800x1252 600x932 960x572,T66
+T6,45:3223,tablet,player_channels,row_2,1280x772,0.0187,0.1969,0.3063,0.1088,in_panel,start,,yes,800x1252 600x932 960x572,T66
+T7,45:3355,tablet,player_options,panel,1280x772,0.6875,0.0000,0.3125,1.0000,end_half,fill,,,800x1252 600x932 960x572,T66
+T7,45:3355,tablet,player_options,audio_1,1280x772,0.7063,0.0674,0.2750,0.0725,in_panel,row,,,800x1252 600x932 960x572,T66
+T7,45:3355,tablet,player_options,subtitles_1,1280x772,0.7063,0.2953,0.2750,0.0725,in_panel,row,,,800x1252 600x932 960x572,T66
+T7,45:3355,tablet,player_options,quality_1,1280x772,0.7063,0.5233,0.2750,0.0725,in_panel,row,,,800x1252 600x932 960x572,T66
+15h,76:2604,tv,setup_form,server_address_1,960x540,0.4917,0.0519,0.4042,0.1296,end,start,,,,T37
+15h,76:2604,tv,setup_form,remove_address_1,960x540,0.9083,0.1037,0.0417,0.0741,end,start,,,,T37
+15h,76:2604,tv,setup_form,server_address_2,960x540,0.4917,0.1963,0.4042,0.1296,end,start,,,,T37
+15h,76:2604,tv,setup_form,remove_address_2,960x540,0.9083,0.2481,0.0417,0.0741,end,start,,,,T37
+15h,76:2604,tv,setup_form,add_address,960x540,0.4917,0.3407,0.1969,0.0741,begin,start,,,,T37
+15h,76:2604,tv,setup_form,username,960x540,0.4917,0.4370,0.4583,0.1296,end,start,,,,T37
+15h,76:2604,tv,setup_form,password,960x540,0.4917,0.5889,0.4583,0.1296,end,start,,,,T37
+15h,76:2604,tv,setup_form,account_name,960x540,0.4917,0.7407,0.4583,0.1296,end,start,,,,T37
+15h,76:2604,tv,setup_form,continue,960x540,0.4917,0.9074,0.1177,0.0741,begin,start,,,,T37
+15i,82:2532,tv,setup_form,server_address,960x540,0.4917,0.0519,0.4583,0.1296,end,start,,,,T37
+15i,82:2532,tv,setup_form,address_note,960x540,0.4917,0.1889,0.4583,0.0741,begin,start,,,,T37
+15i,82:2532,tv,setup_form,add_address,960x540,0.4917,0.2778,0.1969,0.0741,begin,start,,,,T37
+15i,82:2532,tv,setup_form,username,960x540,0.4917,0.3741,0.4583,0.1296,end,start,,,,T37
+15i,82:2532,tv,setup_form,continue,960x540,0.4917,0.8444,0.1177,0.0741,begin,start,,,,T37
+15j,82:2610,tv,setup_pin,title,960x540,0.1125,0.4889,0.3750,0.0630,begin,start,,,,T37
+15j,82:2610,tv,setup_pin,digit_1,960x540,0.1125,0.6704,0.0583,0.1185,start,start,,,,T37
+15j,82:2610,tv,setup_pin,message,960x540,0.1125,0.8111,0.3750,0.0444,begin,start,,,,T37
+15j,82:2610,tv,setup_pin,key_1,960x540,0.5917,0.2222,0.0917,0.1259,end,start,,,,T37
+09h,82:2646,tv,pin,title,960x540,0.1125,0.4889,0.3750,0.0630,begin,start,,,,T70
+09h,82:2646,tv,pin,digit_1,960x540,0.1125,0.6704,0.0583,0.1185,start,start,,,,T70
+09h,82:2646,tv,pin,message,960x540,0.1125,0.8111,0.3750,0.0444,begin,start,,,,T70
+09h,82:2646,tv,pin,forgot_pin,960x540,0.6724,0.8074,0.1302,0.0741,row,start,,,,T70
+02r,82:2778,tv,live_empty,title,960x540,0.0500,0.4296,0.7292,0.0630,begin,start,,,,T38
+02r,82:2778,tv,live_empty,show_progress,960x540,0.0496,0.5370,0.1577,0.0741,begin,start,,,,T38
+02q,69:2456,tv,live_details,panel,960x540,0.5958,0.0000,0.4042,1.0000,end,fill,yes,,,T58
+02q,69:2456,tv,live_details,title,960x540,0.6292,0.0593,0.3208,0.0630,begin,start,yes,yes,,T58
+02q,69:2456,tv,live_details,channel,960x540,0.6292,0.1407,0.3208,0.0370,begin,start,yes,yes,,T58
+02q,69:2456,tv,live_details,text,960x540,0.6292,0.2519,0.3208,0.2222,begin,start,yes,yes,,T58
+02q,69:2456,tv,live_details,watch,960x540,0.6290,0.8593,0.0999,0.0741,begin,end,yes,,,T58
+02q,69:2456,tv,live_details,schedule,960x540,0.7500,0.8593,0.1198,0.0741,row,end,yes,,,T58
+08d,82:3070,tv,player_locked,title,960x540,0.0500,0.4296,0.7292,0.0630,begin,start,,,,T39
+08d,82:3070,tv,player_locked,back,960x540,0.0499,0.5370,0.0914,0.0741,begin,start,,,,T39
+17m,69:2616,tv,settings_account,title,960x540,0.0500,0.0519,0.1083,0.0630,begin,start,,,,T69
+17m,69:2616,tv,settings_account,section_1,960x540,0.0500,0.1411,0.2500,0.0891,start,start,,,,T69
+17m,69:2616,tv,settings_account,section_2,960x540,0.0500,0.2296,0.2500,0.0889,start,start,,,,T69
+17m,69:2616,tv,settings_account,section_3,960x540,0.0500,0.3185,0.2500,0.0889,start,start,,,,T69
+17m,69:2616,tv,settings_account,section_4,960x540,0.0500,0.4074,0.2500,0.0889,start,start,,,,T69
+17m,69:2616,tv,settings_account,heading,960x540,0.3417,0.0630,0.6083,0.0481,begin,start,,,,T69
+17m,69:2616,tv,settings_account,account,960x540,0.3417,0.1407,0.6083,0.0963,fill,start,,yes,,T69
+17m,69:2616,tv,settings_account,username,960x540,0.3417,0.2370,0.6083,0.0963,fill,start,,yes,,T69
+17m,69:2616,tv,settings_account,server_1,960x540,0.3417,0.3333,0.6083,0.0963,fill,start,,yes,,T69
+17m,69:2616,tv,settings_account,refresh,960x540,0.3417,0.4667,0.1635,0.0741,begin,row,,,,T69
+17m,69:2616,tv,settings_account,edit_account,960x540,0.5260,0.4667,0.2208,0.0741,row,row,,,,T69
+17n,69:2728,tv,settings_form,title,960x540,0.0500,0.0519,0.1083,0.0630,begin,start,,,,T69
+17n,69:2728,tv,settings_form,section_1,960x540,0.0500,0.1407,0.2500,0.0889,start,start,,,,T69
+17n,69:2728,tv,settings_form,section_2,960x540,0.0500,0.2296,0.2500,0.0889,start,start,,,,T69
+17n,69:2728,tv,settings_form,section_3,960x540,0.0500,0.3185,0.2500,0.0889,start,start,,,,T69
+17n,69:2728,tv,settings_form,section_4,960x540,0.0500,0.4074,0.2500,0.0889,start,start,,,,T69
+17n,69:2728,tv,settings_form,heading,960x540,0.3417,0.0630,0.6083,0.0481,begin,start,,,,T69
+17n,69:2728,tv,settings_form,server_address,960x540,0.3417,0.1407,0.6083,0.1296,fill,start,,,,T69
+17n,69:2728,tv,settings_form,add_address,960x540,0.3417,0.2852,0.1969,0.0741,begin,start,,,,T69
+17n,69:2728,tv,settings_form,username,960x540,0.3417,0.3889,0.6083,0.1296,fill,start,,,,T69
+17n,69:2728,tv,settings_form,password,960x540,0.3417,0.5407,0.6083,0.1296,fill,start,,,,T69
+17n,69:2728,tv,settings_form,save,960x540,0.3417,0.7556,0.0906,0.0741,begin,start,,,,T69
+17n,69:2728,tv,settings_form,cancel,960x540,0.4531,0.7556,0.1042,0.0741,row,start,,,,T69
+17o,69:2841,tv,settings_regions,title,960x540,0.0500,0.0519,0.1083,0.0630,begin,start,,,,T69
+17o,69:2841,tv,settings_regions,section_1,960x540,0.0500,0.1407,0.2500,0.0889,start,start,,,,T69
+17o,69:2841,tv,settings_regions,section_2,960x540,0.0500,0.2296,0.2500,0.0889,start,start,,,,T69
+17o,69:2841,tv,settings_regions,section_3,960x540,0.0500,0.3185,0.2500,0.0889,start,start,,,,T69
+17o,69:2841,tv,settings_regions,section_4,960x540,0.0500,0.4074,0.2500,0.0889,start,start,,,,T69
+17o,69:2841,tv,settings_regions,heading,960x540,0.3417,0.0630,0.6083,0.0481,begin,start,,,,T69
+17o,69:2841,tv,settings_regions,regions,960x540,0.3417,0.1778,0.0875,0.0667,begin,start,,,,T69
+17o,69:2841,tv,settings_regions,languages,960x540,0.4479,0.1778,0.1062,0.0667,row,start,,,,T69
+17o,69:2841,tv,settings_regions,row_1,960x540,0.3418,0.2744,0.6081,0.0891,fill,start,,,,T69
+17o,69:2841,tv,settings_regions,row_2,960x540,0.3417,0.3741,0.6083,0.0889,fill,start,,,,T69
+17p,69:2967,tv,settings_privacy,title,960x540,0.0500,0.0519,0.1083,0.0630,begin,start,,,,T69
+17p,69:2967,tv,settings_privacy,section_1,960x540,0.0500,0.1407,0.2500,0.0889,start,start,,,,T69
+17p,69:2967,tv,settings_privacy,section_2,960x540,0.0500,0.2296,0.2500,0.0889,start,start,,,,T69
+17p,69:2967,tv,settings_privacy,section_3,960x540,0.0500,0.3185,0.2500,0.0889,start,start,,,,T69
+17p,69:2967,tv,settings_privacy,section_4,960x540,0.0500,0.4074,0.2500,0.0889,start,start,,,,T69
+17p,69:2967,tv,settings_privacy,heading,960x540,0.3417,0.0630,0.6083,0.0481,begin,start,,,,T69
+17p,69:2967,tv,settings_privacy,public_guides,960x540,0.3418,0.1739,0.6081,0.1411,fill,start,,,,T69
+17p,69:2967,tv,settings_privacy,provider_pictures,960x540,0.3417,0.3407,0.6083,0.1000,fill,row,,,,T69
+17p,69:2967,tv,settings_privacy,channel_reference,960x540,0.3417,0.4519,0.6083,0.1000,fill,row,,,,T69
+17p,69:2967,tv,settings_privacy,servers,960x540,0.3417,0.5630,0.6083,0.1000,fill,row,,,,T69
+17q,69:3070,tv,settings_about,title,960x540,0.0500,0.0519,0.1083,0.0630,begin,start,,,,T69
+17q,69:3070,tv,settings_about,section_1,960x540,0.0500,0.1407,0.2500,0.0889,start,start,,,,T69
+17q,69:3070,tv,settings_about,section_2,960x540,0.0500,0.2296,0.2500,0.0889,start,start,,,,T69
+17q,69:3070,tv,settings_about,section_3,960x540,0.0500,0.3185,0.2500,0.0889,start,start,,,,T69
+17q,69:3070,tv,settings_about,section_4,960x540,0.0500,0.4074,0.2500,0.0889,start,start,,,,T69
+17q,69:3070,tv,settings_about,heading,960x540,0.3417,0.0630,0.6083,0.0481,begin,start,,,,T69
+17q,69:3070,tv,settings_about,version,960x540,0.3417,0.2148,0.0844,0.0444,begin,start,,,,T69
+17q,69:3070,tv,settings_about,privacy_notice,960x540,0.3415,0.2926,0.1520,0.0741,begin,start,,,,T69
+17q,69:3070,tv,settings_about,licenses,960x540,0.5146,0.2926,0.2000,0.0741,row,start,,,,T69
+17q,69:3070,tv,settings_about,debug_log,960x540,0.3417,0.4222,0.6083,0.1000,fill,row,,,,T69
+17q,69:3070,tv,settings_about,save_log,960x540,0.3583,0.5407,0.1146,0.0741,begin,row,,,,T69
+17r,69:3174,tv,settings_servers,title,960x540,0.0500,0.0519,0.1083,0.0630,begin,start,,,,T69
+17r,69:3174,tv,settings_servers,section_1,960x540,0.0500,0.1407,0.2500,0.0889,start,start,,,,T69
+17r,69:3174,tv,settings_servers,section_2,960x540,0.0500,0.2296,0.2500,0.0889,start,start,,,,T69
+17r,69:3174,tv,settings_servers,section_3,960x540,0.0500,0.3185,0.2500,0.0889,start,start,,,,T69
+17r,69:3174,tv,settings_servers,section_4,960x540,0.0500,0.4074,0.2500,0.0889,start,start,,,,T69
+17r,69:3174,tv,settings_servers,heading,960x540,0.3417,0.0630,0.6083,0.0481,begin,start,,,,T69
+17r,69:3174,tv,settings_servers,host_1,960x540,0.3418,0.1729,0.6081,0.1005,fill,start,,yes,,T69
+17r,69:3174,tv,settings_servers,host_2,960x540,0.3417,0.2889,0.6083,0.1000,fill,start,,yes,,T69
+T13e,76:2656,tablet,setup_form,title,1280x772,0.2812,0.0104,0.2141,0.0440,center_begin,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,server_address_1,1280x772,0.2812,0.2668,0.3969,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,remove_address_1,1280x772,0.6875,0.3109,0.0312,0.0518,center,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,server_address_2,1280x772,0.2812,0.3834,0.3969,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,remove_address_2,1280x772,0.6875,0.4275,0.0312,0.0518,center,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,add_address,1280x772,0.2812,0.5000,0.1477,0.0518,center_begin,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,username,1280x772,0.2812,0.5648,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,password,1280x772,0.2812,0.6839,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,account_name,1280x772,0.2812,0.8031,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13e,76:2656,tablet,setup_form,continue,1280x772,0.2812,0.9326,0.0883,0.0518,center_begin,start,,,800x1252 600x932 960x572,T48
+T13f,82:2569,tablet,setup_form,server_address,1280x772,0.2812,0.2668,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13f,82:2569,tablet,setup_form,address_note,1280x772,0.2812,0.3782,0.4375,0.0259,center_begin,start,,,800x1252 600x932 960x572,T48
+T13f,82:2569,tablet,setup_form,add_address,1280x772,0.2812,0.4145,0.1477,0.0518,center_begin,start,,,800x1252 600x932 960x572,T48
+T13f,82:2569,tablet,setup_form,username,1280x772,0.2812,0.4793,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T48
+T13f,82:2569,tablet,setup_form,continue,1280x772,0.2812,0.8472,0.0883,0.0518,center_begin,start,,,800x1252 600x932 960x572,T48
+T13c,71:2625,tablet,setup_pin,title,1280x772,0.2109,0.4482,0.2812,0.0440,center_begin,start,,,800x1252 960x572,T48
+T13c,71:2625,tablet,setup_pin,digit_1,1280x772,0.2109,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T48
+T13c,71:2625,tablet,setup_pin,digit_4,1280x772,0.3703,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T48
+T13c,71:2625,tablet,setup_pin,key_1,1280x772,0.5703,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13c,71:2625,tablet,setup_pin,key_3,1280x772,0.7203,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13c,71:2625,tablet,setup_pin,key_0,1280x772,0.6453,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13c,71:2625,tablet,setup_pin,key_delete,1280x772,0.7203,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13d,71:2687,tablet,setup_pin_repeat,title,1280x772,0.2109,0.4482,0.2812,0.0440,center_begin,start,,,800x1252 960x572,T48
+T13d,71:2687,tablet,setup_pin_repeat,digit_1,1280x772,0.2109,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T48
+T13d,71:2687,tablet,setup_pin_repeat,digit_4,1280x772,0.3703,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T48
+T13d,71:2687,tablet,setup_pin_repeat,key_1,1280x772,0.5703,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13d,71:2687,tablet,setup_pin_repeat,key_3,1280x772,0.7203,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13d,71:2687,tablet,setup_pin_repeat,key_0,1280x772,0.6453,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13d,71:2687,tablet,setup_pin_repeat,key_delete,1280x772,0.7203,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13d,71:2687,tablet,setup_pin_repeat,key_back,1280x772,0.5703,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13g,82:2690,tablet,setup_pin,title,1280x772,0.2109,0.4482,0.2812,0.0440,center_begin,start,,,800x1252 960x572,T48
+T13g,82:2690,tablet,setup_pin,digit_1,1280x772,0.2109,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T48
+T13g,82:2690,tablet,setup_pin,digit_4,1280x772,0.3703,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T48
+T13g,82:2690,tablet,setup_pin,key_1,1280x772,0.5703,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13g,82:2690,tablet,setup_pin,key_3,1280x772,0.7203,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13g,82:2690,tablet,setup_pin,key_0,1280x772,0.6453,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13g,82:2690,tablet,setup_pin,key_delete,1280x772,0.7203,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T48
+T13g,82:2690,tablet,setup_pin,message,1280x772,0.2109,0.6736,0.2812,0.0311,center_begin,start,,,800x1252 960x572,T48
+T18,71:2751,tablet,pin,title,1280x772,0.2109,0.4482,0.2812,0.0440,center_begin,start,,,800x1252 960x572,T72
+T18,71:2751,tablet,pin,digit_1,1280x772,0.2109,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18,71:2751,tablet,pin,digit_4,1280x772,0.3703,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18,71:2751,tablet,pin,key_1,1280x772,0.5703,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18,71:2751,tablet,pin,key_3,1280x772,0.7203,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18,71:2751,tablet,pin,key_0,1280x772,0.6453,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18,71:2751,tablet,pin,key_delete,1280x772,0.7203,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18,71:2751,tablet,pin,key_cancel,1280x772,0.5703,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18,71:2751,tablet,pin,forgot_pin,1280x772,0.6309,0.6710,0.0977,0.0518,center,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,title,1280x772,0.2109,0.4482,0.2812,0.0440,center_begin,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,digit_1,1280x772,0.2109,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,digit_4,1280x772,0.3703,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,key_1,1280x772,0.5703,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,key_3,1280x772,0.7203,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,key_0,1280x772,0.6453,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,key_delete,1280x772,0.7203,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,key_cancel,1280x772,0.5703,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18b,71:2819,tablet,pin,forgot_pin,1280x772,0.6309,0.6710,0.0977,0.0518,center,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,title,1280x772,0.2109,0.4482,0.2812,0.0440,center_begin,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,digit_1,1280x772,0.2109,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,digit_4,1280x772,0.3703,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,key_1,1280x772,0.5703,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,key_3,1280x772,0.7203,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,key_0,1280x772,0.6453,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,key_delete,1280x772,0.7203,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,key_cancel,1280x772,0.5703,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,message,1280x772,0.2109,0.6736,0.2812,0.0311,center_begin,start,,,800x1252 960x572,T72
+T18e,82:2730,tablet,pin,forgot_pin,1280x772,0.6309,0.6710,0.0977,0.0518,center,start,,,800x1252 960x572,T72
+T18c,71:2895,tablet,pin_new,title,1280x772,0.2109,0.4482,0.2812,0.0440,center_begin,start,,,800x1252 960x572,T72
+T18c,71:2895,tablet,pin_new,digit_1,1280x772,0.2109,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18c,71:2895,tablet,pin_new,digit_4,1280x772,0.3703,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18c,71:2895,tablet,pin_new,key_1,1280x772,0.5703,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18c,71:2895,tablet,pin_new,key_3,1280x772,0.7203,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18c,71:2895,tablet,pin_new,key_0,1280x772,0.6453,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18c,71:2895,tablet,pin_new,key_delete,1280x772,0.7203,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18c,71:2895,tablet,pin_new,key_back,1280x772,0.5703,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18d,71:2957,tablet,pin_repeat,title,1280x772,0.2109,0.4482,0.2812,0.0440,center_begin,start,,,800x1252 960x572,T72
+T18d,71:2957,tablet,pin_repeat,digit_1,1280x772,0.2109,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18d,71:2957,tablet,pin_repeat,digit_4,1280x772,0.3703,0.5751,0.0437,0.0829,center,start,,,800x1252 960x572,T72
+T18d,71:2957,tablet,pin_repeat,key_1,1280x772,0.5703,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18d,71:2957,tablet,pin_repeat,key_3,1280x772,0.7203,0.2617,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18d,71:2957,tablet,pin_repeat,key_0,1280x772,0.6453,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18d,71:2957,tablet,pin_repeat,key_delete,1280x772,0.7203,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T18d,71:2957,tablet,pin_repeat,key_back,1280x772,0.5703,0.5570,0.0688,0.0881,center,start,,,800x1252 960x572,T72
+T15b,71:3024,tablet,pin_login,username,1280x772,0.2812,0.3912,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T72
+T15b,71:3024,tablet,pin_login,password,1280x772,0.2812,0.5104,0.4375,0.1373,center,start,,,800x1252 600x932 960x572,T72
+T15b,71:3024,tablet,pin_login,continue,1280x772,0.2812,0.6736,0.0883,0.0518,center_begin,start,,,800x1252 600x932 960x572,T72
+T15b,71:3024,tablet,pin_login,cancel,1280x772,0.3789,0.6736,0.0781,0.0518,row,start,,,800x1252 600x932 960x572,T72
+T15c,71:3065,tablet,pin_login,password,1280x772,0.2812,0.5104,0.4375,0.1062,center,start,,,800x1252 600x932 960x572,T72
+T15c,71:3065,tablet,pin_login,message,1280x772,0.2812,0.6321,0.4375,0.0518,center_begin,start,,,800x1252 600x932 960x572,T72
+T15c,71:3065,tablet,pin_login,continue,1280x772,0.2812,0.7098,0.0883,0.0518,center_begin,start,,,800x1252 600x932 960x572,T72
+T15c,71:3065,tablet,pin_login,cancel,1280x772,0.3789,0.7098,0.0781,0.0518,row,start,,,800x1252 600x932 960x572,T72
+T1f,82:2805,tablet,live_empty,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T77
+T1f,82:2805,tablet,live_empty,title,1280x772,0.0938,0.4301,0.5469,0.0440,begin,start,,,960x572,T49
+T1f,82:2805,tablet,live_empty,show_progress,1280x772,0.0938,0.5052,0.1180,0.0518,begin,start,,,960x572,T49
+T1g,82:3144,tablet,live_regions,menu,1280x772,0.0938,0.0777,0.2375,0.6425,start,begin,yes,,960x572,T61
+T1g,82:3144,tablet,live_regions,region_1,1280x772,0.1000,0.0881,0.2250,0.0622,row,row,yes,,960x572,T61
+T1g,82:3144,tablet,live_regions,region_2,1280x772,0.1000,0.1503,0.2250,0.0622,row,row,yes,,960x572,T61
+T1g,82:3144,tablet,live_regions,my_regions,1280x772,0.1000,0.2124,0.2250,0.0622,row,row,yes,,960x572,T61
+T1g,82:3144,tablet,live_regions,edit_regions,1280x772,0.1000,0.6477,0.2250,0.0622,row,row,yes,,960x572,T61
+T1h,82:3366,tablet,live_days,menu,1280x772,0.4602,0.0725,0.1875,0.4560,row,begin,yes,,960x572,T61
+T1h,82:3366,tablet,live_days,day_1,1280x772,0.4664,0.0829,0.1750,0.0622,row,row,yes,,960x572,T61
+T1h,82:3366,tablet,live_days,day_2,1280x772,0.4664,0.1451,0.1750,0.0622,row,row,yes,,960x572,T61
+T1i,82:3572,tablet,live_grid,rail,800x572,0.0000,0.0000,0.1200,1.0000,start,fill,,,,T77
+T1i,82:3572,tablet,live_grid,region,800x572,0.1500,0.0210,0.1412,0.0699,begin,start,,,,T61
+T1i,82:3572,tablet,live_grid,topics,800x572,0.3063,0.0210,0.1437,0.0699,row,start,,,,T61
+T1i,82:3572,tablet,live_grid,button_now,800x572,0.4650,0.0280,0.0762,0.0559,row,start,,,,T60
+T1i,82:3572,tablet,live_grid,button_evening,800x572,0.5563,0.0280,0.1500,0.0559,row,start,,,,T60
+T1i,82:3572,tablet,live_grid,date,800x572,0.1500,0.1119,0.2600,0.0350,begin,start,,,,T60
+T1i,82:3572,tablet,live_grid,channel_1,800x572,0.1500,0.1608,0.2600,0.1119,start,start,,yes,,T60
+T1i,82:3572,tablet,live_grid,channel_2,800x572,0.1500,0.2797,0.2600,0.1119,start,start,,yes,,T60
+T1i,82:3572,tablet,live_grid,program_1_1,800x572,0.4200,0.1608,0.2650,0.1119,begin,start,,yes,,T60
+T1i,82:3572,tablet,live_grid,small_picture,800x572,0.6700,0.7220,0.3000,0.2360,end,end,yes,,,T87
+P5,72:6372,tablet,live_grid,region,600x932,0.0267,0.0129,0.1883,0.0429,begin,start,,,,T61
+P5,72:6372,tablet,live_grid,topics,600x932,0.2350,0.0129,0.1917,0.0429,row,start,,,,T61
+P5,72:6372,tablet,live_grid,button_now,600x932,0.0267,0.0730,0.1017,0.0343,begin,start,,,,T60
+P5,72:6372,tablet,live_grid,button_evening,600x932,0.1483,0.0730,0.2000,0.0343,row,start,,,,T60
+P5,72:6372,tablet,live_grid,date,600x932,0.0267,0.1202,0.3467,0.0215,begin,start,,,,T60
+P5,72:6372,tablet,live_grid,channel_1,600x932,0.0267,0.1502,0.3467,0.0687,start,start,,yes,,T60
+P5,72:6372,tablet,live_grid,channel_2,600x932,0.0267,0.2232,0.3467,0.0687,start,start,,yes,,T60
+P5,72:6372,tablet,live_grid,program_1_1,600x932,0.3867,0.1502,0.3533,0.0687,begin,start,,yes,,T60
+P5,72:6372,tablet,live_grid,bottom_bar,600x932,0.0000,0.9056,1.0000,0.0944,fill,end,,,,T77
+P5,72:6372,tablet,live_grid,menu_live_tv,600x932,0.0000,0.9185,0.5000,0.0601,start_half,end,,,,T77
+P5,72:6372,tablet,live_grid,menu_settings,600x932,0.5000,0.9185,0.5000,0.0601,end_half,end,,,,T77
+P5,72:6372,tablet,live_grid,small_picture,600x932,0.5733,0.7436,0.4000,0.1448,end,end,yes,,,T87
+P5b,72:6734,tablet,live_topics_open,panel,600x932,0.0000,0.0000,0.4533,1.0000,start,fill,yes,,,T61
+P5b,72:6734,tablet,live_topics_open,topic_favorites,600x932,0.0267,0.0172,0.4000,0.0515,start,row,yes,,,T61
+P5b,72:6734,tablet,live_topics_open,topic_all,600x932,0.0267,0.1202,0.4000,0.0515,start,row,yes,,,T61
+P5b,72:6734,tablet,live_topics_open,topic_sports,600x932,0.0267,0.2929,0.4000,0.0515,start,row,yes,,,T61
+T19,72:5928,tablet,schedule,back,1280x772,0.0156,0.0104,0.0375,0.0622,start,start,,,800x1252 600x932 960x572,T62
+T19,72:5928,tablet,schedule,logo,1280x772,0.0656,0.0181,0.0375,0.0466,start,start,,,800x1252 600x932 960x572,T62
+T19,72:5928,tablet,schedule,title,1280x772,0.1125,0.0194,0.1602,0.0440,begin,start,,yes,800x1252 600x932 960x572,T62
+T19,72:5928,tablet,schedule,day_1,1280x772,0.0187,0.0881,0.0555,0.0415,begin,start,,,800x1252 600x932 960x572,T62
+T19,72:5928,tablet,schedule,day_2,1280x772,0.0836,0.0881,0.0867,0.0415,row,start,,,800x1252 600x932 960x572,T62
+T19,72:5928,tablet,schedule,program_1,1280x772,0.0187,0.1503,0.7312,0.0829,fill,start,,yes,960x572,T62
+T19,72:5928,tablet,schedule,program_2,1280x772,0.0187,0.2383,0.7312,0.0829,fill,start,,yes,960x572,T62
+T19,72:5928,tablet,schedule,small_picture,1280x772,0.7625,0.7642,0.2188,0.2040,end,end,yes,,960x572,T87
+T16,68:2452,tablet,player_reconnecting,title,1280x772,0.0187,0.7202,0.5469,0.0440,begin,end,,,800x1252 600x932 960x572,T66
+T16,68:2452,tablet,player_reconnecting,text,1280x772,0.0187,0.7746,0.4375,0.0622,begin,end,,,800x1252 600x932 960x572,T66
+T16,68:2452,tablet,player_reconnecting,stop_trying,1280x772,0.0187,0.8860,0.0984,0.0518,begin,end,,,800x1252 600x932 960x572,T66
+T16b,68:2497,tablet,player_problem,title,1280x772,0.0187,0.7202,0.5469,0.0440,begin,end,,,800x1252 600x932 960x572,T50
+T16b,68:2497,tablet,player_problem,text,1280x772,0.0187,0.7746,0.4375,0.0622,begin,end,,,800x1252 600x932 960x572,T50
+T16b,68:2497,tablet,player_problem,retry,1280x772,0.0187,0.8860,0.0703,0.0518,begin,end,,,800x1252 600x932 960x572,T50
+T16b,68:2497,tablet,player_problem,other_listing,1280x772,0.0984,0.8860,0.1359,0.0518,row,end,,,800x1252 600x932 960x572,T66
+T16b,68:2497,tablet,player_problem,back,1280x772,0.2437,0.8860,0.0688,0.0518,row,end,,,800x1252 600x932 960x572,T50
+T16c,68:2532,tablet,player_problem,title,1280x772,0.0187,0.7202,0.5469,0.0440,begin,end,,,800x1252 600x932 960x572,T50
+T16c,68:2532,tablet,player_problem,text,1280x772,0.0187,0.7746,0.4375,0.0622,begin,end,,,800x1252 600x932 960x572,T50
+T16c,68:2532,tablet,player_problem,retry,1280x772,0.0187,0.8860,0.0703,0.0518,begin,end,,,800x1252 600x932 960x572,T50
+T16c,68:2532,tablet,player_problem,back,1280x772,0.0984,0.8860,0.0688,0.0518,row,end,,,800x1252 600x932 960x572,T50
+T17,68:2562,tablet,player_problem,title,1280x772,0.0187,0.7202,0.5469,0.0440,begin,end,,,800x1252 600x932 960x572,T50
+T17,68:2562,tablet,player_problem,text,1280x772,0.0187,0.7746,0.4375,0.0622,begin,end,,,800x1252 600x932 960x572,T50
+T17,68:2562,tablet,player_problem,retry,1280x772,0.0187,0.8860,0.0703,0.0518,begin,end,,,800x1252 600x932 960x572,T50
+T17,68:2562,tablet,player_problem,browse,1280x772,0.0984,0.8860,0.1555,0.0518,row,end,,,800x1252 600x932 960x572,T50
+T17b,68:2583,tablet,player_problem,title,1280x772,0.0187,0.7202,0.5469,0.0440,begin,end,,,800x1252 600x932 960x572,T50
+T17b,68:2583,tablet,player_problem,text,1280x772,0.0187,0.7746,0.4375,0.0622,begin,end,,,800x1252 600x932 960x572,T50
+T17b,68:2583,tablet,player_problem,retry,1280x772,0.0187,0.8860,0.0703,0.0518,begin,end,,,800x1252 600x932 960x572,T50
+T17b,68:2583,tablet,player_problem,browse,1280x772,0.0984,0.8860,0.1555,0.0518,row,end,,,800x1252 600x932 960x572,T50
+T16d,82:3105,tablet,player_locked,title,1280x772,0.0187,0.7927,0.5469,0.0440,begin,end,,,800x1252 600x932 960x572,T50
+T16d,82:3105,tablet,player_locked,back,1280x772,0.0187,0.8860,0.0688,0.0518,begin,end,,,800x1252 600x932 960x572,T50
+T20,72:2639,tablet,settings_account,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T71
+T20,72:2639,tablet,settings_account,title,1280x772,0.0938,0.0155,0.1875,0.0440,begin,start,,,960x572,T71
+T20,72:2639,tablet,settings_account,section_1,1280x772,0.0938,0.0881,0.1875,0.0622,start,start,,,960x572,T71
+T20,72:2639,tablet,settings_account,section_2,1280x772,0.0938,0.1503,0.1875,0.0622,start,start,,,960x572,T71
+T20,72:2639,tablet,settings_account,section_3,1280x772,0.0938,0.2124,0.1875,0.0622,start,start,,,960x572,T71
+T20,72:2639,tablet,settings_account,section_4,1280x772,0.0938,0.2746,0.1875,0.0622,start,start,,,960x572,T71
+T20,72:2639,tablet,settings_account,heading,1280x772,0.3000,0.0233,0.5469,0.0337,begin,start,,,960x572,T71
+T20,72:2639,tablet,settings_account,account,1280x772,0.3000,0.0881,0.6813,0.0725,fill,start,,yes,960x572,T71
+T20,72:2639,tablet,settings_account,username,1280x772,0.3000,0.1606,0.6813,0.0725,fill,start,,yes,960x572,T71
+T20,72:2639,tablet,settings_account,server_1,1280x772,0.3000,0.2332,0.6813,0.0725,fill,start,,yes,960x572,T71
+T20,72:2639,tablet,settings_account,refresh,1280x772,0.3000,0.3368,0.1227,0.0518,begin,row,,,960x572,T71
+T20,72:2639,tablet,settings_account,edit_account,1280x772,0.4320,0.3368,0.1656,0.0518,row,row,,,960x572,T71
+T20b,72:2725,tablet,settings_form,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T71
+T20b,72:2725,tablet,settings_form,title,1280x772,0.0938,0.0155,0.1875,0.0440,begin,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,section_1,1280x772,0.0938,0.0881,0.1875,0.0622,start,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,section_2,1280x772,0.0938,0.1503,0.1875,0.0622,start,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,section_3,1280x772,0.0938,0.2124,0.1875,0.0622,start,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,section_4,1280x772,0.0938,0.2746,0.1875,0.0622,start,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,heading,1280x772,0.3000,0.0233,0.5469,0.0337,begin,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,server_address,1280x772,0.3000,0.0881,0.4375,0.1062,start,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,add_address,1280x772,0.3000,0.2073,0.1477,0.0518,begin,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,username,1280x772,0.3000,0.2798,0.4375,0.1062,start,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,password,1280x772,0.3000,0.3990,0.4375,0.1062,start,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,save,1280x772,0.3000,0.5648,0.0680,0.0518,begin,start,,,960x572,T71
+T20b,72:2725,tablet,settings_form,cancel,1280x772,0.3773,0.5648,0.0781,0.0518,row,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,title,1280x772,0.0938,0.0155,0.1875,0.0440,begin,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,section_1,1280x772,0.0938,0.0881,0.1875,0.0622,start,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,section_2,1280x772,0.0938,0.1503,0.1875,0.0622,start,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,section_3,1280x772,0.0938,0.2124,0.1875,0.0622,start,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,section_4,1280x772,0.0938,0.2746,0.1875,0.0622,start,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,heading,1280x772,0.3000,0.0233,0.5469,0.0337,begin,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,regions,1280x772,0.3000,0.1140,0.0656,0.0415,begin,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,languages,1280x772,0.3750,0.1140,0.0797,0.0415,row,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,row_1,1280x772,0.3000,0.1762,0.6813,0.0725,fill,start,,,960x572,T71
+T20c,72:2815,tablet,settings_regions,row_2,1280x772,0.3000,0.2487,0.6813,0.0725,fill,start,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,title,1280x772,0.0938,0.0155,0.1875,0.0440,begin,start,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,section_1,1280x772,0.0938,0.0881,0.1875,0.0622,start,start,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,section_2,1280x772,0.0938,0.1503,0.1875,0.0622,start,start,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,section_3,1280x772,0.0938,0.2124,0.1875,0.0622,start,start,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,section_4,1280x772,0.0938,0.2746,0.1875,0.0622,start,start,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,heading,1280x772,0.3000,0.0233,0.5469,0.0337,begin,start,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,public_guides,1280x772,0.3000,0.1140,0.6813,0.1140,fill,start,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,provider_pictures,1280x772,0.3000,0.2280,0.6813,0.0829,fill,row,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,channel_reference,1280x772,0.3000,0.3109,0.6813,0.0829,fill,row,,,960x572,T71
+T20d,72:2935,tablet,settings_privacy,servers,1280x772,0.3000,0.3938,0.6813,0.0829,fill,row,,,960x572,T71
+T20e,72:3015,tablet,settings_about,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T71
+T20e,72:3015,tablet,settings_about,title,1280x772,0.0938,0.0155,0.1875,0.0440,begin,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,section_1,1280x772,0.0938,0.0881,0.1875,0.0622,start,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,section_2,1280x772,0.0938,0.1503,0.1875,0.0622,start,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,section_3,1280x772,0.0938,0.2124,0.1875,0.0622,start,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,section_4,1280x772,0.0938,0.2746,0.1875,0.0622,start,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,heading,1280x772,0.3000,0.0233,0.5469,0.0337,begin,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,version,1280x772,0.3000,0.1347,0.2344,0.0311,begin,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,privacy_notice,1280x772,0.3000,0.1917,0.1141,0.0518,begin,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,licenses,1280x772,0.4234,0.1917,0.1500,0.0518,row,start,,,960x572,T71
+T20e,72:3015,tablet,settings_about,debug_log,1280x772,0.3000,0.2746,0.6813,0.0829,fill,row,,,960x572,T71
+T20e,72:3015,tablet,settings_about,save_log,1280x772,0.3000,0.3782,0.0859,0.0518,begin,row,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,title,1280x772,0.0938,0.0155,0.1875,0.0440,begin,start,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,section_1,1280x772,0.0938,0.0881,0.1875,0.0622,start,start,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,section_2,1280x772,0.0938,0.1503,0.1875,0.0622,start,start,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,section_3,1280x772,0.0938,0.2124,0.1875,0.0622,start,start,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,section_4,1280x772,0.0938,0.2746,0.1875,0.0622,start,start,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,back,1280x772,0.2906,0.0104,0.0375,0.0622,start,start,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,heading,1280x772,0.3406,0.0233,0.5469,0.0337,begin,start,,,960x572,T71
+T20f,72:3097,tablet,settings_servers,host_1,1280x772,0.3000,0.1140,0.6813,0.0829,fill,start,,yes,960x572,T71
+T20f,72:3097,tablet,settings_servers,host_2,1280x772,0.3000,0.1969,0.6813,0.0829,fill,start,,yes,960x572,T71
+P4,72:3168,tablet,settings_sections,title,800x1252,0.0300,0.0120,0.7500,0.0272,begin,start,,,600x932,T71
+P4,72:3168,tablet,settings_sections,bottom_bar,800x1252,0.0000,0.9297,1.0000,0.0703,fill,end,,,600x932,T71
+P4,72:3168,tablet,settings_sections,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0.0447,start_half,end,,,600x932,T71
+P4,72:3168,tablet,settings_sections,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,600x932,T71
+P4,72:3168,tablet,settings_sections,section_1,800x1252,0.0300,0.0543,0.9400,0.0447,fill,start,,,600x932,T71
+P4,72:3168,tablet,settings_sections,section_2,800x1252,0.0300,0.0990,0.9400,0.0447,fill,start,,,600x932,T71
+P4,72:3168,tablet,settings_sections,section_3,800x1252,0.0300,0.1438,0.9400,0.0447,fill,start,,,600x932,T71
+P4,72:3168,tablet,settings_sections,section_4,800x1252,0.0300,0.1885,0.9400,0.0447,fill,start,,,600x932,T71
+P4b,72:3551,tablet,settings_account,back,800x1252,0.0250,0.0064,0.0600,0.0383,start,start,,,600x932,T71
+P4b,72:3551,tablet,settings_account,title,800x1252,0.1000,0.0120,0.7500,0.0272,begin,start,,,600x932,T71
+P4b,72:3551,tablet,settings_account,bottom_bar,800x1252,0.0000,0.9297,1.0000,0.0703,fill,end,,,600x932,T71
+P4b,72:3551,tablet,settings_account,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0.0447,start_half,end,,,600x932,T71
+P4b,72:3551,tablet,settings_account,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,600x932,T71
+P4b,72:3551,tablet,settings_account,account,800x1252,0.0300,0.0575,0.9400,0.0447,fill,start,,yes,600x932,T71
+P4b,72:3551,tablet,settings_account,username,800x1252,0.0300,0.1022,0.9400,0.0447,fill,start,,yes,600x932,T71
+P4b,72:3551,tablet,settings_account,server_1,800x1252,0.0300,0.1470,0.9400,0.0447,fill,start,,yes,600x932,T71
+P4b,72:3551,tablet,settings_account,refresh,800x1252,0.0300,0.2109,0.1963,0.0319,begin,row,,,600x932,T71
+P4b,72:3551,tablet,settings_account,edit_account,800x1252,0.2412,0.2109,0.2650,0.0319,row,row,,,600x932,T71
+P4c,72:3939,tablet,settings_form,back,800x1252,0.0250,0.0064,0.0600,0.0383,start,start,,,600x932,T71
+P4c,72:3939,tablet,settings_form,title,800x1252,0.1000,0.0120,0.7500,0.0272,begin,start,,,600x932,T71
+P4c,72:3939,tablet,settings_form,bottom_bar,800x1252,0.0000,0.9297,1.0000,0.0703,fill,end,,,600x932,T71
+P4c,72:3939,tablet,settings_form,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0.0447,start_half,end,,,600x932,T71
+P4c,72:3939,tablet,settings_form,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,600x932,T71
+P4c,72:3939,tablet,settings_form,server_address,800x1252,0.1500,0.0575,0.7000,0.0655,center,start,,,600x932,T71
+P4c,72:3939,tablet,settings_form,add_address,800x1252,0.1500,0.1310,0.2362,0.0319,center_begin,start,,,600x932,T71
+P4c,72:3939,tablet,settings_form,username,800x1252,0.1500,0.1757,0.7000,0.0655,center,start,,,600x932,T71
+P4c,72:3939,tablet,settings_form,password,800x1252,0.1500,0.2492,0.7000,0.0655,center,start,,,600x932,T71
+P4c,72:3939,tablet,settings_form,save,800x1252,0.1500,0.3514,0.1087,0.0319,center_begin,start,,,600x932,T71
+P4c,72:3939,tablet,settings_form,cancel,800x1252,0.2737,0.3514,0.1250,0.0319,row,start,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,back,800x1252,0.0250,0.0064,0.0600,0.0383,start,start,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,title,800x1252,0.1000,0.0120,0.7500,0.0272,begin,start,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,bottom_bar,800x1252,0.0000,0.9297,1.0000,0.0703,fill,end,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0.0447,start_half,end,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,regions,800x1252,0.0300,0.0799,0.1050,0.0256,begin,start,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,languages,800x1252,0.1500,0.0799,0.1275,0.0256,row,start,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,row_1,800x1252,0.0300,0.1182,0.9400,0.0447,fill,start,,,600x932,T71
+P4d,72:4329,tablet,settings_regions,row_2,800x1252,0.0300,0.1629,0.9400,0.0447,fill,start,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,back,800x1252,0.0250,0.0064,0.0600,0.0383,start,start,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,title,800x1252,0.1000,0.0120,0.7500,0.0272,begin,start,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,bottom_bar,800x1252,0.0000,0.9297,1.0000,0.0703,fill,end,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0.0447,start_half,end,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,public_guides,800x1252,0.0300,0.0799,0.9400,0.0703,fill,start,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,provider_pictures,800x1252,0.0300,0.1502,0.9400,0.0511,fill,row,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,channel_reference,800x1252,0.0300,0.2013,0.9400,0.0511,fill,row,,,600x932,T71
+P4e,72:4767,tablet,settings_privacy,servers,800x1252,0.0300,0.2524,0.9400,0.0511,fill,row,,,600x932,T71
+P4f,72:5150,tablet,settings_about,back,800x1252,0.0250,0.0064,0.0600,0.0383,start,start,,,600x932,T71
+P4f,72:5150,tablet,settings_about,title,800x1252,0.1000,0.0120,0.7500,0.0272,begin,start,,,600x932,T71
+P4f,72:5150,tablet,settings_about,bottom_bar,800x1252,0.0000,0.9297,1.0000,0.0703,fill,end,,,600x932,T71
+P4f,72:5150,tablet,settings_about,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0.0447,start_half,end,,,600x932,T71
+P4f,72:5150,tablet,settings_about,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,600x932,T71
+P4f,72:5150,tablet,settings_about,version,800x1252,0.0300,0.0863,0.3750,0.0192,begin,start,,,600x932,T71
+P4f,72:5150,tablet,settings_about,privacy_notice,800x1252,0.0300,0.1214,0.1825,0.0319,begin,start,,,600x932,T71
+P4f,72:5150,tablet,settings_about,licenses,800x1252,0.2275,0.1214,0.2400,0.0319,row,start,,,600x932,T71
+P4f,72:5150,tablet,settings_about,debug_log,800x1252,0.0300,0.1725,0.9400,0.0511,fill,row,,,600x932,T71
+P4f,72:5150,tablet,settings_about,save_log,800x1252,0.0300,0.2364,0.1375,0.0319,begin,row,,,600x932,T71
+P4g,72:5535,tablet,settings_servers,back,800x1252,0.0250,0.0064,0.0600,0.0383,start,start,,,600x932,T71
+P4g,72:5535,tablet,settings_servers,title,800x1252,0.1000,0.0120,0.7500,0.0272,begin,start,,,600x932,T71
+P4g,72:5535,tablet,settings_servers,bottom_bar,800x1252,0.0000,0.9297,1.0000,0.0703,fill,end,,,600x932,T71
+P4g,72:5535,tablet,settings_servers,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0.0447,start_half,end,,,600x932,T71
+P4g,72:5535,tablet,settings_servers,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,600x932,T71
+P4g,72:5535,tablet,settings_servers,host_1,800x1252,0.0300,0.0799,0.9400,0.0511,fill,start,,yes,600x932,T71
+P4g,72:5535,tablet,settings_servers,host_2,800x1252,0.0300,0.1310,0.9400,0.0511,fill,start,,yes,600x932,T71
