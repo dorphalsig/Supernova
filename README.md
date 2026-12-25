@@ -1,0 +1,26 @@
+# Suprnova
+
+An IPTV client for Android TV and Android tablets. `testbuild/` holds an older measuring app that is not part of it.
+
+## Work on it
+
+On a fresh Ubuntu machine, as root:
+
+    scripts/setup-machine.sh            # JDK 17 and Android SDK. Add "emulator" if you need the emulator
+    export ANDROID_HOME=/opt/android-sdk JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+
+| To do | Run |
+| --- | --- |
+| Debug and release build, all tests on the computer | `./gradlew assembleDebug assembleRelease testDebugUnitTest :fakeprovider:test` |
+| Tests of one module | `./gradlew :core:testDebugUnitTest` |
+| Start the emulator (26: Android 8 TV, 36: Android 16 tablet) | `scripts/emulator.sh 26` |
+| Tests on the running emulator | `ANDROID_SERIAL=emulator-5554 scripts/device-test.sh` |
+| Tests on the emulator of one module | `./gradlew :app:connectedDebugAndroidTest` |
+| Install the app | `./gradlew :app:installDebug` |
+| Test build (version name ends in `-test`) | add `-PtestBuild` |
+
+Modules: `core` (everything without layout), `tv` and `tablet` (screens), `app` (activities and manifest),
+`fakeprovider` (invented provider for tests). Fakes of `core` for tests are in `core/src/testFixtures/`.
+
+A machine without `/dev/kvm` runs the emulator in software. Start it once, keep it running, and let the tests
+install into it. The checks of a pull request run both emulators with KVM.

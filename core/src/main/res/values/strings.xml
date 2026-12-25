@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every text of the app, for TV and tablet. One block for each screen. -->
+<resources>
+    <!-- common -->
+    <string name="app_name" translatable="false">Suprnova</string>
+    <string name="common_today">Today</string>
+    <string name="common_tomorrow">Tomorrow</string>
+</resources>
