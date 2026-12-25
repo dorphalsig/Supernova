@@ -87,6 +87,12 @@ class RealLiveTvViewModel(
     private var session: Session? = null
     private var savedRegions: List<Scope> = emptyList()
 
+    private var profile: Profile? = null
+    private var offered: List<ScopeCount> = emptyList()
+
+    /** The region that was saved or chosen last. [region] differs from it while it has no channels. */
+    private var asked: Region? = null
+
     /** Null until the region is known. */
     private val region = MutableStateFlow<Region?>(null)
 
@@ -129,6 +135,7 @@ class RealLiveTvViewModel(
         viewModelScope.launch {
             sync.status.map { it.parts[CatalogPart.CHANNELS] == PartState.Done }.distinctUntilChanged().collect {
                 channelsDone = it
+                showRegion()
                 showStatus()
             }
         }
@@ -145,17 +152,33 @@ class RealLiveTvViewModel(
 
     // Region and menu
 
-    private fun showRegions(profile: Profile, offered: List<ScopeCount>) {
-        savedRegions = profile.scopes
-        val current = region.value
-        region.value = if (current == null) startRegion(profile, offered, device.country) else regionOf(current.choice, savedRegions)
+    private fun showRegions(who: Profile, counts: List<ScopeCount>) {
+        profile = who
+        offered = counts
+        savedRegions = who.scopes
+        asked = asked?.let { regionOf(it.choice, savedRegions) } ?: startRegion(who, counts, device.country)
+        showRegion()
         // The saved regions come first in the picker.
         val (saved, others) = offered.partition { it.scope in savedRegions }
-        shown.update { it.copy(scopes = saved.sortedBy { row -> savedRegions.indexOf(row.scope) } + others, scope = region.value?.choice ?: it.scope) }
+        shown.update { it.copy(scopes = saved.sortedBy { row -> savedRegions.indexOf(row.scope) } + others) }
         // Without a region there are no channels, so the topics are known to be empty.
         if (region.value == null) topicsKnown = true
         showStatus()
     }
+
+    /** After a finished load, a region without channels gives way to the one for no saved region. The saved one stays. */
+    private fun showRegion() {
+        val who = profile ?: return
+        val wanted = asked
+        region.value = if (wanted == null || !channelsDone || wanted.scopes.any(::hasChannels)) {
+            wanted
+        } else {
+            startRegion(who.copy(lastScope = null), offered, device.country) ?: wanted
+        }
+        shown.update { it.copy(scope = region.value?.choice ?: it.scope) }
+    }
+
+    private fun hasChannels(scope: Scope) = scope == Scope.Everything || offered.any { it.scope == scope && it.channels > 0 }
 
     private fun showTopics(chosen: Region, rows: List<TopicRow>) {
         val topics = rows.filter { it.channels > 0 }
@@ -180,7 +203,8 @@ class RealLiveTvViewModel(
     override fun chooseScope(scope: ScopeChoice) {
         val session = session ?: return
         log.debug("Another region was chosen")
-        region.value = regionOf(scope, savedRegions)
+        asked = regionOf(scope, savedRegions)
+        region.value = asked
         shown.update { it.copy(scope = scope) }
         viewModelScope.launch {
             if (users.saveLastScope(session.profile, scope.stored) == Written.StorageFull) say(Message(R.string.common_storage_full))
@@ -192,7 +216,12 @@ class RealLiveTvViewModel(
         it.copy(
             status = when {
                 !topicsKnown -> ScreenStatus.LOADING
-                it.topics.isEmpty() -> if (channelsDone) ScreenStatus.EMPTY else ScreenStatus.STILL_LOADING_CATALOG
+                it.topics.isEmpty() -> when {
+                    !channelsDone -> ScreenStatus.STILL_LOADING_CATALOG
+                    // The topics of the region that has them are on the way.
+                    offered.any { row -> row.channels > 0 } -> ScreenStatus.LOADING
+                    else -> ScreenStatus.EMPTY
+                }
                 window == null -> ScreenStatus.LOADING
                 else -> ScreenStatus.READY
             },

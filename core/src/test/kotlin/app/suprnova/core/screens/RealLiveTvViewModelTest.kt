@@ -218,6 +218,16 @@ class RealLiveTvViewModelTest {
         test { model -> assertEquals(ScreenStatus.EMPTY, model.now.status) }
     }
 
+    @Test fun aSavedRegionWithoutChannelsGivesWayAndStaysSaved() {
+        profile.value = profile(lastScope = "c:IT")
+        test { model ->
+            assertEquals(ScopeChoice.One(GERMANY), model.now.scope)
+            assertEquals(ScreenStatus.READY, model.now.status)
+            assertEquals(ChannelList.All(listOf(GERMANY)), model.now.list)
+            assertEquals(emptyList<Any>(), calls.made.filter { it.first == "saveLastScope" })
+        }
+    }
+
     @Test fun theFocusStaysOnItsChannelWhenALoadChangesTheList() {
         store.lists[ALL_GERMANY] = (1L..1_000L).map { it * 10 }
         play(ALL_GERMANY, 5_000)
