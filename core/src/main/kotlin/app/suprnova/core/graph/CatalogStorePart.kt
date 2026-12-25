@@ -1,5 +1,6 @@
 package app.suprnova.core.graph
 
 import app.suprnova.core.storage.CatalogStore
+import app.suprnova.core.storage.RealCatalogStore
 
-internal fun catalogStorePart(graph: CoreGraph): CatalogStore = TODO("RealCatalogStore")
+internal fun catalogStorePart(graph: CoreGraph): CatalogStore = RealCatalogStore(graph.database, graph.cleanup, graph.store, graph.now)
