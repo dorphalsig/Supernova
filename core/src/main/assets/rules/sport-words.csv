@@ -1,0 +1,53 @@
+sport,strength,countries,words,phrases
+Football,1,,fussball* soccer futbol futbolistico calcio futebol futsal fussballmagazin koora,beach soccer|كره القدم|الدوري الانجليزي|دوري ابطال اوروبا|كاس العالم للانديه|women s football|korat al qadam|lekorat al qadam|kurat al qadam|كره قدم
+Football,1,FR BE CH,foot,
+Football,2,,uefa fifa laliga laliga2 mls epl efl spfl concacaf conmebol eredivisie libertadores sudamericana conifa caf afcon ucl uel uecl calciomercato ligapokal allsvenskan eliteserien ekstraklasa,la liga|liga mx|fa cup|carabao cup|ligue 1|ligue 2|premiere ligue|primeira liga|coppa italia|copa del rey|copa america|dfb pokal|coupe de france|copa libertadores|saudi pro league|saudi league|roshn league|stars league|women s super league|liga de campeones|liga portugal|scottish premiership|campeonato w|gold cup|leagues cup|africa cup of nations|match of the day|turkish super league|turkish super cup|fa women s league cup|women s champions league|a league men|a league women|italian super cup|italian supercup|supercoppa italiana|supercopa de espana|copa oro|liga f|dutch league|arab cup|gulf cup|كاس الخليج|دوري روشن
+Football,2,!US CA AU,wsl,
+Football,3,,bundesliga,champions league|premier league|europa league|conference league|nations league|serie a|serie b|league one|league two|super lig|admiral bl|pro league|french cup|qatar cup|world cup qualifiers|super league
+Football,3,!US CA DE AT CH AU NZ,football,
+American football,1,,nfl cfl xfl ufl gridiron redzone,american football|football americain|football americano|futbol americano|college football|ncaa football|high school football|flag football|super bowl|كره القدم الامريكيه|good morning football|pro football talk|football night in america|futbol colegial|sunday night football|thursday night football
+American football,3,US CA DE AT CH,football,
+American football,3,,bowl,
+Basketball,1,,basketball basket basketbol basquet baloncesto pallacanestro nba wnba fiba ncaab ncaam سله,كره السله|كره سله
+Basketball,2,,euroleague eurolega euroliga eurocup asvel,liga endesa|lf endesa|betclic elite|la boulangere wonderligue
+Basketball,2,DE,bbl,
+Basketball,3,,unrivaled,
+Handball,1,,handball* balonmano pallamano andebol,كره اليد|كره يد
+Handball,2,,ehf asobal hbl starligue,
+Volleyball,1,,volleyball* volley beachvolleyball pallavolo voleibol voley voleybol طائره,beach volley|كره الطائره|كره طائره
+Volleyball,2,,cev vnl superlega,
+Ice hockey,1,,eishockey nhl pwhl khl ahl whl ohl iihf,ice hockey|hockey sur glace|hockey su ghiaccio|hockey sobre hielo|college hockey|spengler cup|هوكي الجليد
+Ice hockey,2,CH,,national league|swiss league
+Ice hockey,3,US CA CH,hockey,
+Tennis,1,,tennis* tenis atp wta itf,كره المضرب|التنس|تنس
+Tennis,2,,wimbledon,roland garros|davis cup|billie jean king cup|laver cup|copa davis|coupe davis|united cup
+Padel,1,,padel pickleball,البادل|بادل
+Golf,1,,pga lpga wtgl tgl golf golfer golfers golfing,liv golf|ryder cup|presidents cup|solheim cup|الجولف|الغولف
+Motorsport,1,,motorsport* motogp moto2 moto3 motoe motocross supercross superbike* motociclismo automovilismo motociclisme automobilismo automobilisme nascar indycar wrc nhra dtm imsa supercars speedway f1 f2 f3 f4 formel formule1 rallye rally rallycross fia arenacross kart karting,motor sport*|motor sports|motor racing|formula 1|formula 2|formula 3|formula 4|formula one|formula e|formula regional|formule 1|formule 2|formule 3|auto racing|motorcycle racing|stock car|drag racing|f1 academy|فورمولا|سباق السيارات|الفورمولا|moto 2|moto 3|world endurance championship|rallye dakar|rally dakar|dakar rally
+Motorsport,2,,,porsche mobil 1 supercup|porsche supercup|indy 500|indianapolis 500|daytona 500|ferrari challenge|isle of man tt|24 hours of le mans|24h le mans|24 heures du mans|le mans 24|european le mans series
+Motorsport,3,,gp nurburgring moto,grand prix
+Motorsport,3,US,racing,
+Cycling,1,,cycling radsport cyclisme cyclocross ciclocross ciclismo ciclista cycliste mountainbike vtt bmx velo cyclo,cyclo cross|mountain bike|mountain biking|bicicleta de montana|الدراجات
+Cycling,2,,uci,tour de france|giro d italia|vuelta a espana|la vuelta|paris roubaix|tirreno adriatico
+Winter sports,1,,ski skiing skialpin skilanglauf skispringen skifliegen langlauf wintersport biathlon* esqui snowboard* rodeln luge slittino bobsleigh bobsport bobfahren skeleton curling eiskunstlauf eisschnelllauf,ski alpin|ski jumping|alpine skiing|cross country skiing|nordic combined|nordische kombination|combine nordique|combinata nordica|combinada nordica|figure skating|speed skating|short track|patinage artistique|pattinaggio di figura|patinaje artistico|winter olympics|winter sports|jeux olympiques d hiver|sports d hiver|sport invernali|deportes de invierno|التزلج
+Winter sports,1,IT CH,sci,
+Winter sports,3,,slalom,super g
+Boxing and martial arts,1,,boxing boxen boxe boxeo pugilato kickboxing kampfsport ufc mma pfl bellator ksw bkfc judo karate taekwondo jiujitsu bjj,mixed martial arts|martial arts|muay thai|jiu jitsu|one championship|one friday fights|fight night|cage warriors|artes marciales|arti marziali|arts martiaux|الملاكمه|ملاكمه|الجودو|فنون قتاليه|ultimate fighting championship
+Wrestling,1,,wwe wrestling aew njpw tna smackdown nxt,lucha libre|monday night raw|المصارعه|مصارعه
+Wrestling,1,FR BE,catch,
+Darts,1,,darts dardos freccette flechettes pdc,
+Snooker and pool,1,,snooker billard billar biliardo billiards,nine ball|9 ball|mosconi cup|world pool|pool league|السنوكر|بلياردو
+Cricket,1,,cricket kriket ipl t20 t20i odi,test cricket|الكريكيت|كريكيت
+Cricket,2,,icc ashes,big bash|the hundred|sheffield shield|county championship
+Cricket,2,UK IE AU NZ,bbl wbbl,
+Cricket,3,,,test match
+Rugby,1,,rugby* rugbi nrl rfl,الرجبي|رجبي
+Rugby,2,,urc,six nations|top 14|pro d2|state of origin|nations championship
+Baseball,1,,baseball beisbol softball mlb npb kbo,little league|البيسبول
+Horses,1,,pferdesport pferderennen reitsport springreiten dressurreiten galopprennen equestrian equitation equitazione equitacion hipica hipismo hippique hippisme ippica turf showjumping dressage fei lgct horse horses,show jumping|horse racing|global champions tour|global champions league|courses hippiques|carreras de caballos|salto ostacoli|concours hippique|الفروسيه|فروسيه|سباق الخيل|الخيل|الخيول
+Horses,2,,quinte,royal ascot|grand national|kentucky derby|breeders cup|nations cup jumping|fanduel tv|dubai racing|sky sports racing|equidia
+Horses,3,UK IE,racing,
+Athletics,1,,leichtathletik athletisme atletismo triathlon triatlon ironman,atletica leggera|track and field|track field|diamond league|world athletics|العاب القوي|الماراثون|ماراثون
+Athletics,3,!US CA,athletics,marathon|maratona|maraton
+Swimming and water sports,1,,swimming schwimmen natation nuoto natacion waterpolo wasserball pallanuoto wasserspringen plongeon surfing windsurfing kitesurf sailing segeln segelsport sailgp voile rowing rudern aviron canottaggio canoe kanu kayak watersports aquabike,water polo|artistic swimming|cliff diving|high diving|america s cup|canoe kayak|السباحه|سباحه|water ski|jet ski|wing foil
+-,1,,poker esports esport chess bowling cornhole lacrosse kabaddi netball hurling badminton squash rodeo pbr toros bullfighting tauromachie petanque هوكي,table tennis|tischtennis*|tennis de table|tenis de mesa|tennistavolo|ping pong|تنس الطاوله|كره الطاوله|boxing day|box box|australian rules football|gaelic football|field hockey|hockey pro league|hockey sala|inline hockey|roller hockey|hockey sur gazon|motor show|powerboat racing|formula kite|sport boules|paid programming|fin des programmes|afl premiership football|programa pagado|bull riding|bass fishing

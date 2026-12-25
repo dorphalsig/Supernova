@@ -1,0 +1,25 @@
+country,name,states,city,source
+DE,Franken,BY,,https://en.wikipedia.org/wiki/Bavaria
+DE,Oberfranken,BY,,https://en.wikipedia.org/wiki/Bavaria
+DE,Mittelfranken,BY,,https://en.wikipedia.org/wiki/Bavaria
+DE,Unterfranken,BY,,https://en.wikipedia.org/wiki/Bavaria
+DE,Oberbayern,BY,,https://en.wikipedia.org/wiki/Bavaria
+DE,Niederbayern,BY,,https://en.wikipedia.org/wiki/Bavaria
+DE,Oberpfalz,BY,,https://en.wikipedia.org/wiki/Bavaria
+DE,Schwaben,BY,,https://en.wikipedia.org/wiki/Bavaria
+DE,Mainfranken,BY,,https://de.wikipedia.org/wiki/Mainfranken
+DE,Ostbayern,BY,,https://de.wikipedia.org/wiki/Ostbayern
+DE,Allgäu,BY;BW,,https://de.wikipedia.org/wiki/Allg%C3%A4u
+DE,München,BY,Munich,iptv-org city DEMUC
+DE,NRW,NW,,common abbreviation
+DE,NDS,NI,,common abbreviation
+DE,S-Anhalt,ST,,abbreviation seen in the export
+DE,Mecklenburg V,MV,,abbreviation seen in the export
+DE,Thüringen,TH,,iptv-org lists a town of this name in the state by mistake
+MX,San Juan del Río,QUE,San Juan del Río,https://en.wikipedia.org/wiki/List_of_cities_in_Mexico
+MX,Pachuca,HID,Pachuca,https://en.wikipedia.org/wiki/List_of_cities_in_Mexico
+MX,Poza Rica,VER,Poza Rica,https://en.wikipedia.org/wiki/List_of_cities_in_Mexico
+MX,Chimalhuacán,MEX,Chimalhuacán,https://en.wikipedia.org/wiki/List_of_cities_in_Mexico
+MX,Parral,CHH,Hidalgo del Parral,iptv-org city MXHDP
+US,Bay Area,CA,,San Francisco Bay Area
+US,Washington,DC,Washington,a station named after Washington serves the capital; the state needs its code or another town
