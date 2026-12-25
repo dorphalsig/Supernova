@@ -27,7 +27,10 @@ sealed interface SetupState {
     data object Finished : SetupState
 }
 
-data class Field(val text: String, val error: Message?, val marked: Boolean, val note: Message? = null)
+data class Field(val text: String, val error: Message?, val marked: Boolean, val note: Message? = null) {
+    // The text can be the password, and the states of the screens contain this class.
+    override fun toString() = "Field"
+}
 
 interface LoadingViewModel {
     val state: StateFlow<LoadingState>
