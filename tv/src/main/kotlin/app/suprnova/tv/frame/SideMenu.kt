@@ -5,6 +5,7 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -90,7 +91,7 @@ internal fun SideMenu(
     val activeFocus = remember { FocusRequester() }
     LaunchedEffect(open) { if (open) activeFocus.requestFocus() }
     val container = if (open) {
-        Modifier.testTag("screen:live_menu").width(300.dp).background(AppColors.Raised)
+        Modifier.width(300.dp).background(AppColors.Raised)
             .keepsFocus()
             .focusGroup()
             .onPreviewKeyEvent {
@@ -137,9 +138,12 @@ internal fun SideMenu(
                 }
             }
         }
-        Entry(true, onLiveTv, AppIcons.Broadcast, stringResource(R.string.common_live_tv), "menu_live_tv", Modifier.offset(y = 216.dp))
-        if (withSettings) {
-            Entry(false, onSettings, AppIcons.Settings, stringResource(R.string.common_settings), "menu_settings", Modifier.offset(y = 472.dp))
+        // A box of its own for the tag of the screen: Compose keeps only the first tag of an element.
+        Box(if (open) Modifier.testTag("screen:live_menu").fillMaxSize() else Modifier) {
+            Entry(true, onLiveTv, AppIcons.Broadcast, stringResource(R.string.common_live_tv), "menu_live_tv", Modifier.offset(y = 216.dp))
+            if (withSettings) {
+                Entry(false, onSettings, AppIcons.Settings, stringResource(R.string.common_settings), "menu_settings", Modifier.offset(y = 472.dp))
+            }
         }
     }
 }
