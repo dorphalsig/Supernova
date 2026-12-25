@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.storage.AppDatabase
+import app.suprnova.core.storage.RealAccountStore
 import app.suprnova.core.storage.RealCatalogStore
 import app.suprnova.core.storage.RealTitleStore
+import app.suprnova.core.storage.RealUserStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -29,4 +31,10 @@ class StoragePartsTest {
 
     @Test
     fun theGraphGivesTheRealCatalogStore() = assertTrue(graph.catalogStore is RealCatalogStore)
+
+    @Test
+    fun theGraphGivesTheRealAccountStore() = assertTrue(graph.accountStore is RealAccountStore)
+
+    @Test
+    fun theGraphGivesTheRealUserStore() = assertTrue(graph.userStore is RealUserStore)
 }
