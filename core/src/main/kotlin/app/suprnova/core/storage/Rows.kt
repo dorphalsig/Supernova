@@ -430,6 +430,7 @@ data class SavedEntryRow(
     val type: Int,
     @ColumnInfo(name = "provider_id") val providerId: Long,
     @ColumnInfo(name = "raw_name") val rawName: String,
+    val name: String,
     val year: Int? = null,
     val country: String? = null,
     @ColumnInfo(defaultValue = "''") val feed: String = "",

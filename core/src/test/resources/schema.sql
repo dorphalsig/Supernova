@@ -272,6 +272,7 @@ CREATE TABLE saved_entry (
   type INTEGER NOT NULL,
   provider_id INTEGER NOT NULL,
   raw_name TEXT NOT NULL,
+  name TEXT NOT NULL,
   year INTEGER,
   country TEXT,
   feed TEXT NOT NULL DEFAULT '',
