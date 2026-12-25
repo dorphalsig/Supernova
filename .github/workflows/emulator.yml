@@ -2,6 +2,15 @@ name: emulator
 # Only by hand: the emulator tests run once for each milestone, not on a pull request.
 on:
   workflow_dispatch:
+    inputs:
+      test-class:
+        description: 'Only this test class, such as app.suprnova.core.playback.PlaybackDeviceTest. Empty: all tests'
+        type: string
+      android:
+        description: 'Only this Android version'
+        type: choice
+        options: [all, '26', '36']
+        default: all
 
 permissions:
   contents: read
@@ -11,12 +20,13 @@ jobs:
     name: emulator
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # scripts/device-test.sh reads it.
+      TEST_CLASS: ${{ inputs.test-class }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { api-level: 26, target: android-tv, arch: x86, profile: tv_1080p }
-          - { api-level: 36, target: default, arch: x86_64, profile: medium_tablet }
+        api-level: ${{ fromJSON(inputs.android == 'all' && '[26, 36]' || format('[{0}]', inputs.android)) }}
     steps:
       - uses: actions/checkout@v6
       # The emulator wants more than 7 GB of free disk for its data partition. These tools are not used here.
@@ -38,7 +48,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
-          target: ${{ matrix.target }}
-          arch: ${{ matrix.arch }}
-          profile: ${{ matrix.profile }}
+          target: ${{ matrix.api-level == 26 && 'android-tv' || 'default' }}
+          arch: ${{ matrix.api-level == 26 && 'x86' || 'x86_64' }}
+          profile: ${{ matrix.api-level == 26 && 'tv_1080p' || 'medium_tablet' }}
           script: scripts/device-test.sh
