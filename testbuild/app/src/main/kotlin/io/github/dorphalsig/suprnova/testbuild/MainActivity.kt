@@ -154,6 +154,7 @@ class MainActivity : ComponentActivity() {
         show(
             column(
                 text("Suprnova Test", 28f),
+                button("Live check: three channels only (under a minute)") { liveCheck() },
                 text("Do not watch on this login while the test runs. Press Back to stop a test.$note"),
                 all,
                 button("Only device and catalog") { run(listOf(Step.DEVICE, Step.CATALOG, Step.PARALLEL)) },
@@ -170,6 +171,41 @@ class MainActivity : ComponentActivity() {
             ),
         )
         all.requestFocus()
+    }
+
+    /** Plays only the three live channels of [LiveCheck], without loading or storing the catalog. */
+    private fun liveCheck() {
+        val account = store.load() ?: return setup()
+        val status = text("Signing in", 20f)
+        val buttons = LinearLayout(this)
+        val surface = SurfaceView(this)
+        val screen = column(status, buttons)
+        screen.addView(surface, LinearLayout.LayoutParams(dp(640), dp(360)))
+        show(screen)
+        listening = true
+        val streams = Streams(this, http, surface, account.base)
+        val work = File(cacheDir, "work").apply { mkdirs() }
+        val check = scope.launch {
+            try {
+                LiveCheck(Xc(account, http, work), streams) { status.text = it }.run { label, action ->
+                    buttons.addView(button(label, action))
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                status.text = "Live check failed: ${errorCode(e)}"
+                Timber.tag("SuprnovaLive").i("failed: %s", errorCode(e))
+            }
+        }
+        // Leaving the screen ends the check and closes the stream.
+        screen.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) = Unit
+            override fun onViewDetachedFromWindow(v: View) {
+                check.cancel()
+                streams.close()
+                work.deleteRecursively()
+            }
+        })
     }
 
     private fun showReport() {
