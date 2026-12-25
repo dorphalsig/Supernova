@@ -1,5 +1,6 @@
 package app.suprnova.core.common
 
+import app.suprnova.core.screens.Field
 import app.suprnova.core.xc.StreamAddress
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -15,4 +16,6 @@ class NoSecretInToStringTest {
         "stream",
         StreamAddress("http://provider.example/live/viewer/secret/1.ts".toHttpUrl(), isHls = false).toString(),
     )
+
+    @Test fun passwordField() = assertEquals("Field", Field("secret", error = null, marked = false).toString())
 }
