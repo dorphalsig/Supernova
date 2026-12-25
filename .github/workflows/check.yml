@@ -57,4 +57,6 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           profile: ${{ matrix.profile }}
+          # The default data partition of the Android TV image does not fit on the runner beside the builds.
+          disk-size: 4096M
           script: scripts/device-test.sh
