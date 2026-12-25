@@ -1,7 +1,6 @@
 package app.suprnova.core.graph
 
 import app.suprnova.core.hosts.ClientPurpose
-import app.suprnova.core.playback.Breaks
 import app.suprnova.core.playback.PlaybackParts
 import app.suprnova.core.playback.ProgramLock
 import app.suprnova.core.playback.RealTuner
@@ -28,7 +27,6 @@ internal fun tunerPart(graph: CoreGraph): Tuner {
             device = graph.deviceFacts,
             client = { graph.clients.client(ClientPurpose.STREAM) },
             streams = StreamPlayer(graph.context, graph.playerHolder),
-            breaks = Breaks(),
             now = graph.now,
         ),
         tracks = Tracks(),

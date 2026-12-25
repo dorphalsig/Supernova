@@ -28,6 +28,9 @@ internal class TestConnections(val calls: Calls = Calls()) : Connections by Fake
     var permit: Permit? = null
         private set
 
+    /** Runs when the catalog requests are paused. */
+    var whenPaused: () -> Unit = {}
+
     override fun openForPlayback(account: AccountId): Permit {
         calls.done("openForPlayback", account)
         return CountingPermit(account, real.openForPlayback(account)).also { permit = it }
@@ -35,6 +38,7 @@ internal class TestConnections(val calls: Calls = Calls()) : Connections by Fake
 
     override fun pauseCatalog(account: AccountId): Boolean {
         calls.done("pauseCatalog", account)
+        whenPaused()
         return (syncPermits > 0).also { syncPermits = 0 }
     }
 

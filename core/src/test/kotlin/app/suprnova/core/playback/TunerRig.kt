@@ -36,6 +36,7 @@ import app.suprnova.core.storage.PlayableListing
 import app.suprnova.core.xc.StreamAddress
 import app.suprnova.core.xc.XcApi
 import app.suprnova.fakeprovider.FakeProvider
+import java.net.ConnectException
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -59,7 +60,6 @@ internal val LIST = OpenList(ChannelList.All(listOf(Scope.Everything)), onlyWith
 internal class TunerRig(
     addresses: (FakeProvider) -> List<String> = { listOf(it.address) },
     private val programLock: ProgramLock = ProgramLock(),
-    breaks: Breaks = Breaks(),
 ) : AutoCloseable {
     val provider = FakeProvider()
     val context: Context = ApplicationProvider.getApplicationContext()
@@ -72,6 +72,9 @@ internal class TunerRig(
 
     /** The hosts part refuses each redirect. */
     @Volatile var refuseRedirects = false
+
+    /** No server can be reached. */
+    @Volatile var offline = false
 
     /** The channels by title. A title that is missing is gone. */
     val channels = sortedMapOf<Long, PlayableChannel>()
@@ -90,6 +93,7 @@ internal class TunerRig(
         .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
         .connectTimeout(READ_LIMIT_MILLIS, TimeUnit.MILLISECONDS).readTimeout(READ_LIMIT_MILLIS, TimeUnit.MILLISECONDS)
         .addInterceptor { chain ->
+            if (offline) throw ConnectException("offline")
             chain.proceed(chain.request()).also {
                 if (refuseRedirects && it.priorResponse != null) throw HostRefusedException(HostRefusedException.Reason.HOME_NETWORK)
             }
@@ -122,7 +126,7 @@ internal class TunerRig(
         live, FakeUserStore(users), FakeSettings(Calls().apply { set("get", "1") }), holder,
         PlaybackParts(
             FakeAccountStore(accounts), connections, servers, api, FakeDeviceFacts(device), { client },
-            StreamPlayer(context, holder, renderers), breaks, { android.os.SystemClock.elapsedRealtime() / 1000 },
+            StreamPlayer(context, holder, renderers), { android.os.SystemClock.elapsedRealtime() / 1000 },
         ),
         Tracks(), programLock, { setOf(Quality.NONE, Quality.SD, Quality.HD, Quality.FHD) }, scope,
     )

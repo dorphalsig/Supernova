@@ -53,8 +53,11 @@ internal class TestRenderers : RenderersFactory {
         private var first = true
         private var readUntilUs = Long.MIN_VALUE
 
+        /** The buffer is empty. Only then does the player report that a stream broke off. */
+        private var starved = false
+
         override fun getName() = "TestRenderer"
-        override fun isReady() = !first
+        override fun isReady() = !first && !starved
         override fun isEnded() = hasReadStreamToEnd()
 
         override fun supportsFormat(format: Format) = RendererCapabilities.create(
@@ -71,12 +74,16 @@ internal class TestRenderers : RenderersFactory {
         }
 
         override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
+            starved = false
             while (readUntilUs <= positionUs) {
                 sample.clear()
                 when (readSource(holder, sample, 0)) {
                     C.RESULT_FORMAT_READ -> format = holder.format
                     C.RESULT_BUFFER_READ -> if (sample.isEndOfStream) return else take()
-                    else -> return
+                    else -> {
+                        starved = true
+                        return
+                    }
                 }
             }
         }
