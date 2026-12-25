@@ -3,29 +3,18 @@ package app.suprnova.core.catalog
 import java.io.File
 import java.io.InputStream
 import java.text.Normalizer
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.regex.Pattern
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("catalog")
 
-/**
- * The iptv-org reference of one download. Logos, countries, cities and states are read on first use, so a sorting
- * that needs none of them keeps no memory of them.
- */
 class ChannelReference(val version: Long,                                   // UTC seconds of the download. 0 for EMPTY
-                       val channels: List<OrgChannel>, val feeds: List<OrgFeed>,
-                       private val logosLoader: Lazy<List<OrgLogo>>, val regions: Map<String, Set<String>>,
-                       private val countriesLoader: Lazy<List<OrgCountry>>, private val citiesLoader: Lazy<List<OrgCity>>,
-                       private val statesLoader: Lazy<List<OrgState>>) {
-    val logos: List<OrgLogo> get() = logosLoader.value
-    val countries: List<OrgCountry> get() = countriesLoader.value
-    val cities: List<OrgCity> get() = citiesLoader.value
-    val states: List<OrgState> get() = statesLoader.value
-
-    companion object {
-        val EMPTY = ChannelReference(0, emptyList(), emptyList(), lazyOf(emptyList()), emptyMap(), lazyOf(emptyList()),
-            lazyOf(emptyList()), lazyOf(emptyList()))
-    }
+                       val channels: List<OrgChannel>, val feeds: List<OrgFeed>, val logos: List<OrgLogo>,
+                       val regions: Map<String, Set<String>>, val countries: List<OrgCountry>,
+                       val cities: List<OrgCity>, val states: List<OrgState>) {
+    companion object { val EMPTY = ChannelReference(0, emptyList(), emptyList(), emptyList(), emptyMap(), emptyList(), emptyList(), emptyList()) }
 }
 
 data class OrgChannel(val id: String, val name: String, val altNames: List<String>, val country: String, val categories: List<String>,
@@ -79,75 +68,54 @@ object Areas {                                                              // l
 }
 
 /**
- * Reads the iptv-org tables (db_<name>.csv) of one download folder. Channels, feeds and regions are read now; logos,
- * countries, cities and states are read from the same folder when first used.
+ * Reads the iptv-org tables (db_<name>.csv) of one download folder, all seven of them, so that one download is read as
+ * one version.
  *
  * Memory: equal strings and equal lists are shared, and logos that are not in use or are SVG are dropped, because no
- * rule and no picture of the app uses them.
+ * rule and no picture of the app uses them. A channel whose `closed` date is after the download day is still on air.
  */
 class RealReferenceReader : ReferenceReader {
     override fun read(folder: File, version: Long): ChannelReference? {
         log.info("Reading the iptv-org tables of version {}", version)
-        val channels = table(folder, "channels", CHANNEL_COLUMNS) ?: return null
-        val feeds = table(folder, "feeds", FEED_COLUMNS) ?: return null
+        val channels = table(folder, "channels", "id name alt_names country categories is_nsfw closed replaced_by") ?: return null
+        val feeds = table(folder, "feeds", "channel id name alt_names is_main broadcast_area") ?: return null
+        val logos = table(folder, "logos", "channel feed in_use format url") ?: return null
         val regions = table(folder, "regions", "code countries") ?: return null
-        for ((name, columns) in PLACE_COLUMNS) {
-            if (!hasColumns(folder, name, columns)) return null
-        }
+        val countries = table(folder, "countries", "name code") ?: return null
+        val cities = table(folder, "cities", "country subdivision code name") ?: return null
+        val states = table(folder, "subdivisions", "country code name parent") ?: return null
         val sharing = Sharing()
+        val downloadDay = if (version == 0L) "" else Instant.ofEpochSecond(version).atZone(ZoneOffset.UTC).toLocalDate().toString()
         val reference = ChannelReference(
             version = version,
             channels = channels.map {
                 OrgChannel(sharing.text(it.getValue("id")), sharing.text(it.getValue("name")), sharing.items(it.getValue("alt_names")),
                     sharing.text(it.getValue("country")), sharing.items(it.getValue("categories")), it.getValue("is_nsfw") == "TRUE",
-                    it.getValue("closed").isNotEmpty(), it.getValue("replaced_by").ifEmpty { null }?.let(sharing::text))
+                    it.getValue("closed").let { closed -> closed.isNotEmpty() && closed <= downloadDay },
+                    it.getValue("replaced_by").ifEmpty { null }?.let(sharing::text))
             },
             feeds = feeds.map {
                 OrgFeed(sharing.text(it.getValue("channel")), sharing.text(it.getValue("id")), sharing.text(it.getValue("name")),
                     sharing.items(it.getValue("alt_names")), it.getValue("is_main") == "TRUE", sharing.items(it.getValue("broadcast_area")))
             },
-            logosLoader = lazy { readLogos(folder) },
+            logos = logos.filter { it.getValue("in_use") == "TRUE" && it.getValue("format") != "SVG" }.map {
+                OrgLogo(sharing.text(it.getValue("channel")), it.getValue("feed").ifEmpty { null }?.let(sharing::text), true,
+                    sharing.text(it.getValue("format")), it.getValue("url"))
+            },
             regions = regions.associate { sharing.text(it.getValue("code")) to sharing.items(it.getValue("countries")).toSet() },
-            countriesLoader = lazy { readCountries(folder) },
-            citiesLoader = lazy { readCities(folder) },
-            statesLoader = lazy { readStates(folder) },
+            countries = countries.map { OrgCountry(sharing.text(it.getValue("code")), it.getValue("name")) },
+            cities = cities.map {
+                OrgCity(sharing.text(it.getValue("country")), it.getValue("subdivision").ifEmpty { null }?.let(sharing::text),
+                    sharing.text(it.getValue("code")), it.getValue("name"))
+            },
+            states = states.map {
+                OrgState(sharing.text(it.getValue("country")), sharing.text(it.getValue("code")), it.getValue("name"),
+                    it.getValue("parent").ifEmpty { null }?.let(sharing::text))
+            },
         )
-        log.info("Read {} channels and {} feeds; places and logos load on first use", reference.channels.size, reference.feeds.size)
+        log.info("Read {} channels, {} feeds, {} logos in use, {} cities", reference.channels.size, reference.feeds.size,
+            reference.logos.size, reference.cities.size)
         return reference
-    }
-
-    private fun readLogos(folder: File): List<OrgLogo> {
-        val sharing = Sharing()
-        val rows = checkNotNull(table(folder, "logos", "channel feed in_use format url"))
-        val logos = rows.filter { it.getValue("in_use") == "TRUE" && it.getValue("format") != "SVG" }.map {
-            OrgLogo(sharing.text(it.getValue("channel")), it.getValue("feed").ifEmpty { null }?.let(sharing::text), true,
-                sharing.text(it.getValue("format")), it.getValue("url"))
-        }
-        log.info("Read {} logos in use", logos.size)
-        return logos
-    }
-
-    private fun readCountries(folder: File): List<OrgCountry> {
-        val sharing = Sharing()
-        return checkNotNull(table(folder, "countries", "name code")).map {
-            OrgCountry(sharing.text(it.getValue("code")), it.getValue("name"))
-        }
-    }
-
-    private fun readCities(folder: File): List<OrgCity> {
-        val sharing = Sharing()
-        return checkNotNull(table(folder, "cities", "country subdivision code name")).map {
-            OrgCity(sharing.text(it.getValue("country")), it.getValue("subdivision").ifEmpty { null }?.let(sharing::text),
-                sharing.text(it.getValue("code")), it.getValue("name"))
-        }
-    }
-
-    private fun readStates(folder: File): List<OrgState> {
-        val sharing = Sharing()
-        return checkNotNull(table(folder, "subdivisions", "country code name parent")).map {
-            OrgState(sharing.text(it.getValue("country")), sharing.text(it.getValue("code")), it.getValue("name"),
-                it.getValue("parent").ifEmpty { null }?.let(sharing::text))
-        }
     }
 
     private fun table(folder: File, name: String, columns: String): List<Map<String, String>>? {
@@ -165,30 +133,9 @@ class RealReferenceReader : ReferenceReader {
         }
         return table.rows
     }
-
-    /** Checks only the first line, so that a table read later is known to be complete. */
-    private fun hasColumns(folder: File, name: String, columns: String): Boolean {
-        val file = File(folder, "db_$name.csv")
-        if (!file.isFile) return false.also { log.info("Table {} is missing in the download", name) }
-        val header = file.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty() } + "\n"
-        val missing = columns.split(' ').filter { it !in parseCsv(header).header }
-        if (missing.isNotEmpty()) log.info("Table {} lacks the columns {}", name, missing)
-        return missing.isEmpty()
-    }
-
-    private companion object {
-        const val CHANNEL_COLUMNS = "id name alt_names country categories is_nsfw closed replaced_by"
-        const val FEED_COLUMNS = "channel id name alt_names is_main broadcast_area"
-        val PLACE_COLUMNS = listOf(
-            "logos" to "channel feed in_use format url",
-            "countries" to "name code",
-            "cities" to "country subdivision code name",
-            "subdivisions" to "country code name parent",
-        )
-    }
 }
 
-/** Keeps one String and one List for each equal value, while one table is read. */
+/** Keeps one String and one List for each equal value, while one download is read. */
 private class Sharing {
     private val texts = HashMap<String, String>()
     private val lists = HashMap<List<String>, List<String>>()

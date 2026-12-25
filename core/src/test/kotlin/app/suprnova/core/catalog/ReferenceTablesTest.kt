@@ -22,8 +22,9 @@ class ReferenceTablesTest {
     @get:Rule val temp = TemporaryFolder()
 
     private companion object {
-        const val LIMIT_BYTES = 30_000_000L
-        val TABLES = listOf("channels", "feeds", "regions", "logos", "countries", "cities", "subdivisions")
+        const val LIMIT_BYTES = 45_000_000L
+        /** UTC seconds of 2026-12-25, the day the golden file was made. */
+        val DOWNLOAD_DAY: Long = java.time.LocalDate.of(2026, 12, 25).atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond()
     }
 
     private fun resource(name: String): String =
@@ -46,7 +47,7 @@ class ReferenceTablesTest {
     }
 
     @Test fun goldenChannelsFindTheSameChannelAsPython() {
-        val reference = RealReferenceReader().read(tables(), 1L)
+        val reference = RealReferenceReader().read(tables(), DOWNLOAD_DAY)
         assertTrue("the tables must be read", reference != null)
         val index = RealNameIndexMaker().make(reference!!)
         val golden = parseCsv(resource("golden-channels.csv")).rows.filter { it.getValue("kind") == "channel" }
@@ -68,57 +69,45 @@ class ReferenceTablesTest {
         assertEquals("golden rows that differ from Python: ${differing.size} of ${golden.size}", emptyList<String>(), differing.take(20))
     }
 
-    /**
-     * Heap kept after garbage collection by reading the folder, with the table [keep] complete and all others reduced
-     * to their header. A place table counts only after it is first used, as the app does.
-     */
-    private fun retainedBytes(folder: File, keep: String): Long {
-        val dir = temp.newFolder()
-        for (name in TABLES) {
-            val source = File(folder, "db_$name.csv")
-            val header = source.useLines { it.first() }
-            File(dir, "db_$name.csv").writeText(if (name == keep) source.readText() else header + "\n")
-        }
-        val before = usedMemory()
-        val reference = checkNotNull(RealReferenceReader().read(dir, 1L))
-        touch(reference, keep)
-        return usedMemory() - before
-    }
-
-    /** Uses a place table, which the reader reads only on first use. */
-    private fun touch(reference: ChannelReference, table: String) {
-        val size = when (table) {
-            "logos" -> reference.logos.size
-            "countries" -> reference.countries.size
-            "cities" -> reference.cities.size
-            "subdivisions" -> reference.states.size
-            else -> 0
-        }
-        check(size >= 0)
-    }
-
+    /** Heap kept after garbage collection by reading one download: all seven tables and the index. */
     @Test fun memoryOfTheTablesStaysUnderTheLimit() {
         val folder = tables()
-        val tablesBytes = TABLES.associateWith { retainedBytes(folder, it) }
         val before = usedMemory()
-        val reference = checkNotNull(RealReferenceReader().read(folder, 1L))
+        val reference = checkNotNull(RealReferenceReader().read(folder, DOWNLOAD_DAY))
+        val tablesOnly = usedMemory() - before
         val index = RealNameIndexMaker().make(reference)
-        val startup = usedMemory() - before
-        assertTrue("the index must be built", index.isActive(reference.channels.first().id))
-        val sorting = usedMemory() - before
-        TABLES.forEach { touch(reference, it) }
         val all = usedMemory() - before
+        assertTrue("the index must be built", index.isActive(reference.channels.first().id))
         val report = File("build/reports").apply { mkdirs() }.resolve("reference-tables.txt")
         report.writeText(
             "iptv-org tables read in Kotlin (unit test on the JVM, not the device; heap in use after garbage collection)\n" +
                 "rows kept: channels ${reference.channels.size}, feeds ${reference.feeds.size}, logos in use ${reference.logos.size}, " +
-                "cities ${reference.cities.size}, states ${reference.states.size}, countries ${reference.countries.size}\n" +
-                tablesBytes.entries.joinToString("") { (name, bytes) -> "retained by $name: ${bytes / 1_000_000.0} MB\n" } +
-                "at start (channels, feeds, regions and the index): ${startup / 1_000_000.0} MB\n" +
-                "after the places are first used (all tables and the index): ${all / 1_000_000.0} MB, sorting alone ${sorting / 1_000_000.0} MB\n",
+                "cities ${reference.cities.size}, states ${reference.states.size}, countries ${reference.countries.size}, " +
+                "regions ${reference.regions.size}\n" +
+                "all seven tables: ${tablesOnly / 1_000_000.0} MB\n" +
+                "all tables and the index: ${all / 1_000_000.0} MB, limit ${LIMIT_BYTES / 1_000_000} MB\n",
         )
-        assertTrue("the place tables load on first use", startup < all)
-        assertTrue("the tables and the index keep ${startup / 1_000_000} MB at start, the limit is 30 MB", startup < LIMIT_BYTES)
+        assertTrue("the tables and the index keep ${all / 1_000_000.0} MB, the limit is ${LIMIT_BYTES / 1_000_000} MB", all < LIMIT_BYTES)
+    }
+
+    @Test fun aChannelClosedAfterTheDownloadDayIsStillOnAir() {
+        val folder = temp.newFolder("closing")
+        val headers = mapOf(
+            "channels" to "id,name,alt_names,network,owners,country,categories,is_nsfw,launched,closed,replaced_by,website",
+            "feeds" to "channel,id,name,alt_names,is_main,broadcast_area,timezones,languages,format",
+            "logos" to "channel,feed,in_use,tags,width,height,format,url",
+            "regions" to "code,name,countries",
+            "countries" to "name,code,languages,flag",
+            "cities" to "country,subdivision,code,name,wikidata_id",
+            "subdivisions" to "country,code,name,parent",
+        )
+        for ((name, header) in headers) File(folder, "db_$name.csv").writeText(header + "\n")
+        File(folder, "db_channels.csv").writeText(headers.getValue("channels") + "\n" +
+            "Later.us,Later,,,,US,general,FALSE,,2026-12-31,,\nDone.us,Done,,,,US,general,FALSE,,2026-12-01,,\n")
+        val day = java.time.LocalDate.of(2026, 12, 25).atStartOfDay(java.time.ZoneOffset.UTC).toEpochSecond()
+        val reference = checkNotNull(RealReferenceReader().read(folder, day))
+        assertEquals(false, reference.channels.single { it.id == "Later.us" }.isClosed)
+        assertEquals(true, reference.channels.single { it.id == "Done.us" }.isClosed)
     }
 
     @Test fun shippedRuleTablesAreReadable() {
