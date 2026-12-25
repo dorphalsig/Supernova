@@ -2,6 +2,8 @@
 
 An IPTV client for Android TV and Android tablets. `testbuild/` holds an older measuring app that is not part of it.
 
+Claude, Anthropic's AI model, is the main author of this code.
+
 ## Work on it
 
 On a fresh Ubuntu machine, as root:
