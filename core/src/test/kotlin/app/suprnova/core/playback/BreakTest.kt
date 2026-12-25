@@ -80,6 +80,20 @@ class BreakTest {
         assertEquals("the permit stays", 0, connectionCalls().count { it == "playbackEnded" })
     }
 
+    @Test fun aRefusedAttemptToReconnectPausesTheCatalogRequest() {
+        rig = TunerRig()
+        rig.provider.fail(Fault.Stall, Endpoint.STREAM, times = 1)
+        rig.tune(1)
+        rig.untilPlaying(1)
+        // A list takes the free connection until it is paused.
+        rig.connections.syncPermits = 1
+        rig.connections.whenPaused = { rig.provider.reset() }
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM)
+        rig.until("it plays again") { rig.states.count { it is PlayerState.Playing } == 2 }
+        assertEquals(1, attempts().last())
+        assertTrue("saveCatalogCounts" in rig.accounts.names())
+    }
+
     // A stream that ends while the user watches
 
     private fun attempts() = rig.states.filterIsInstance<PlayerState.Reconnecting>().map { it.attempt }

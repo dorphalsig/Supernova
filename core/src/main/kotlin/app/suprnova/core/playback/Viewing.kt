@@ -95,9 +95,9 @@ internal class Viewing(
     }
 
     /** One try, with the rule about a running catalog request. null: the picture or the sound is there. */
-    private suspend fun start(listing: PlayableListing): Failure? {
-        val failure = open(listing) ?: return null
-        return if (catalogMayBeTheCause(failure)) openWithoutCatalog(listing, failure) else failure
+    private suspend fun start(listing: PlayableListing, reconnect: Int? = null): Failure? {
+        val failure = open(listing, reconnect) ?: return null
+        return if (catalogMayBeTheCause(failure)) openWithoutCatalog(listing, failure, reconnect) else failure
     }
 
     /** Waits until the running stream ends, and brings it back. It returns when that did not work. */
@@ -122,14 +122,14 @@ internal class Viewing(
             // The picture stands still already, so the user sees the attempt before its wait.
             events.opening(listing, breaks.attempt)
             delay(wait)
-            failure = open(listing, breaks.attempt) ?: return true
+            failure = start(listing, breaks.attempt) ?: return true
             take(failure)
         }
         return false
     }
 
     /** Opens the stream once. null: the picture or the sound is there. */
-    private suspend fun open(listing: PlayableListing, reconnect: Int? = null): Failure? {
+    private suspend fun open(listing: PlayableListing, reconnect: Int?): Failure? {
         events.opening(listing, reconnect)
         val server = when (val ready = parts.servers.ready(permit, account.id, address)) {
             is Ready.Go -> ready.address
@@ -178,7 +178,7 @@ internal class Viewing(
      * Opens the listing again while no catalog request runs. If it plays then, the provider counts these requests as
      * connections, and from now on they wait. Returns [failure] if no request was running.
      */
-    private suspend fun openWithoutCatalog(listing: PlayableListing, failure: Failure, reconnect: Int? = null): Failure? {
+    private suspend fun openWithoutCatalog(listing: PlayableListing, failure: Failure, reconnect: Int?): Failure? {
         try {
             if (!parts.connections.pauseCatalog(account.id)) return failure
             catalogRuleOpen = false
