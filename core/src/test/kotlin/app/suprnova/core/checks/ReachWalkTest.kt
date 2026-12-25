@@ -1,12 +1,16 @@
 package app.suprnova.core.checks
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.BasicSecureTextField
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,6 +73,32 @@ class ReachWalkTest : ScreenChecks() {
             faults("settings_form") { Settings(first = false) },
         )
     }
+
+    @Test
+    fun aTextFieldThatTheRemoteDoesNotReachIsNamed() = assertEquals(
+        listOf("the direction keys never reach `password`", "the direction keys never reach `server_address`"),
+        faults("settings_form") {
+            Screen("settings_form") {
+                Column {
+                    Button("save", first = true)
+                    val out = Modifier.focusProperties { canFocus = false }
+                    BasicSecureTextField(rememberTextFieldState(), out.testTag("password").size(200.dp, 40.dp))
+                    BasicTextField(rememberTextFieldState(), out.testTag("server_address").size(200.dp, 40.dp))
+                }
+            }
+        },
+    )
+
+    @Test
+    fun theWalkGoesOnThroughAnElementWithoutAName() = assertEquals(emptyList<String>(), faults("settings_form") {
+        Screen("settings_form") {
+            Column {
+                Button("username", first = true)
+                Box(Modifier.size(60.dp, 40.dp).focusable())
+                Button("save")
+            }
+        }
+    })
 
     /** The parts below an open panel have their own state. In the state of the panel nobody has to reach them. */
     @Test
