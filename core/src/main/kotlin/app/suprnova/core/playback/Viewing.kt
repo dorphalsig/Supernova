@@ -30,7 +30,6 @@ internal class PlaybackParts(
     /** The client for streams. A function, because `playback` may not use `hosts`. */
     val client: () -> OkHttpClient,
     val streams: StreamPlayer,
-    val breaks: Breaks,
     val now: () -> Long,
 )
 
@@ -96,32 +95,48 @@ internal class Viewing(
     }
 
     /** One try, with the rule about a running catalog request. null: the picture or the sound is there. */
-    private suspend fun start(listing: PlayableListing): Failure? {
-        val failure = open(listing) ?: return null
-        return if (catalogMayBeTheCause(failure)) openWithoutCatalog(listing, failure) else failure
+    private suspend fun start(listing: PlayableListing, reconnect: Int? = null): Failure? {
+        val failure = open(listing, reconnect) ?: return null
+        return if (catalogMayBeTheCause(failure)) openWithoutCatalog(listing, failure, reconnect) else failure
     }
 
-    /** Waits until the running stream ends, and lets [Breaks] bring it back. It returns when that did not work. */
+    /** Waits until the running stream ends, and brings it back. It returns when that did not work. */
     private suspend fun watch(listing: PlayableListing) {
-        while (true) {
+        val breaks = Breaks()
+        do {
             val since = parts.now()
-            var failure = checkNotNull(running).end()
+            val failure = checkNotNull(running).end()
             val playedFor = (parts.now() - since).seconds
             log.info("Listing {} stopped after {} s: {}", listing.listing.value, playedFor.inWholeSeconds, failure)
-            if (catalogMayBeTheCause(failure)) failure = openWithoutCatalog(listing, failure, reconnect = 1) ?: continue
+            breaks.played(playedFor)
+        } while (reconnect(listing, failure, breaks))
+    }
+
+    /** Tries a listing that stopped with [stopped] until it plays again. Returns false when no attempt is left. */
+    private suspend fun reconnect(listing: PlayableListing, stopped: Failure, breaks: Breaks): Boolean {
+        var failure = stopped
+        if (catalogMayBeTheCause(failure)) failure = openWithoutCatalog(listing, failure, reconnect = 1) ?: return true
+        take(failure)
+        while (!failure.isFinal && failure != Failure.NOT_SUPPORTED) {
+            val wait = breaks.next() ?: return false
+            // The picture stands still already, so the user sees the attempt before its wait.
+            events.opening(listing, breaks.attempt)
+            delay(wait)
+            failure = start(listing, breaks.attempt) ?: return true
             take(failure)
-            if (failure.isFinal) return
-            if (!parts.breaks.recover(failure, playedFor) { attempt -> open(listing, attempt)?.also(::take) }) return
         }
+        return false
     }
 
     /** Opens the stream once. null: the picture or the sound is there. */
-    private suspend fun open(listing: PlayableListing, reconnect: Int? = null): Failure? {
+    private suspend fun open(listing: PlayableListing, reconnect: Int?): Failure? {
         events.opening(listing, reconnect)
         val server = when (val ready = parts.servers.ready(permit, account.id, address)) {
             is Ready.Go -> ready.address
             is Ready.Other -> ready.address
             is Ready.Stop -> {
+                // Without a network, no server answers the check either. A short interruption has to heal itself.
+                if (reconnect != null && ready.cause == LoginCheck.NoAnswer) return Failure.NO_SERVER
                 stopCause = causeOf(ready.cause)
                 return Failure.LOGIN_CHECK_FAILED
             }
@@ -163,7 +178,7 @@ internal class Viewing(
      * Opens the listing again while no catalog request runs. If it plays then, the provider counts these requests as
      * connections, and from now on they wait. Returns [failure] if no request was running.
      */
-    private suspend fun openWithoutCatalog(listing: PlayableListing, failure: Failure, reconnect: Int? = null): Failure? {
+    private suspend fun openWithoutCatalog(listing: PlayableListing, failure: Failure, reconnect: Int?): Failure? {
         try {
             if (!parts.connections.pauseCatalog(account.id)) return failure
             catalogRuleOpen = false
@@ -171,8 +186,9 @@ internal class Viewing(
             val second = open(listing, reconnect)
             if (second == null) {
                 log.info("Catalog requests count towards the connections of this account")
-                parts.accounts.saveCatalogCounts(account.id, true)
+                // First the limit: a channel change can cancel the save, and the permit in use stays.
                 parts.connections.setLimit(account.id, account.maxConnections, catalogCounts = true)
+                parts.accounts.saveCatalogCounts(account.id, true)
             }
             return second
         } finally {

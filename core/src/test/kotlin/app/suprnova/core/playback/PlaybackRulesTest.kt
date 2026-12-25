@@ -13,7 +13,9 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import javax.net.ssl.SSLHandshakeException
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -59,5 +61,18 @@ class PlaybackRulesTest {
     @Test fun aServerThatNamesADeadOneIsNotDeadItself() {
         assertEquals(Failure.NO_CONNECTION_AFTER_REDIRECT, failure(ConnectException(), connected = true))
         assertEquals(Failure.NO_CONNECTION, failure(SSLHandshakeException("")))
+    }
+
+    @Test fun theCountStartsAgainOnlyAfterASteadyTime() {
+        val breaks = Breaks()
+        assertEquals(0.seconds, breaks.next())
+        breaks.played(14.seconds)
+        assertEquals(1.seconds, breaks.next())
+        assertEquals(2, breaks.attempt)
+        breaks.played(15.seconds)
+        assertEquals(0.seconds, breaks.next())
+        assertEquals(1, breaks.attempt)
+        repeat(5) { breaks.next() }
+        assertNull(breaks.next())
     }
 }
