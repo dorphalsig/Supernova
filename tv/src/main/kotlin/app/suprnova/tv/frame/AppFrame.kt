@@ -22,25 +22,21 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavHostController
-import androidx.navigation.compose.ComposeNavigator
-import androidx.navigation.compose.DialogNavigator
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.TitleId
-import app.suprnova.core.playback.PlayerState
-import app.suprnova.core.profiles.Purpose
+import app.suprnova.core.screens.FrameRules
+import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LoadingViewModel
+import app.suprnova.core.screens.NavPages
+import app.suprnova.core.screens.Page
 import app.suprnova.core.screens.PinViewModel
 import app.suprnova.core.screens.PlayerViewModel
 import app.suprnova.core.screens.ScheduleViewModel
 import app.suprnova.core.screens.SettingsViewModel
 import app.suprnova.core.screens.SetupViewModel
-import app.suprnova.core.screens.LiveTvViewModel
-import app.suprnova.core.screens.StartScreen
-import app.suprnova.core.screens.VideoPlace
 import app.suprnova.core.screens.ViewModels
 import app.suprnova.core.storage.OpenList
 import app.suprnova.tv.live.LiveTvScreen
@@ -50,34 +46,7 @@ import app.suprnova.tv.schedule.ScheduleScreen
 import app.suprnova.tv.settings.SettingsScreen
 import app.suprnova.tv.setup.LoadingScreen
 import app.suprnova.tv.setup.SetupScreen
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import org.slf4j.LoggerFactory
-
-private val log = LoggerFactory.getLogger("tv.frame")
-
-/** The pages of the navigation. The tag of each is `page:` and its name. */
-private object Page {
-    const val NOTHING = "nothing"
-    const val SETUP = "setup"
-    const val LOADING = "loading"
-    const val LIVE_TV = "live_tv"
-    const val SCHEDULE = "schedule"
-    const val PLAYER = "player"
-    const val PIN = "pin"
-    const val SETTINGS = "settings"
-}
-
-/** What the frame keeps between its pages. */
-private class FrameState {
-    var startOpened by mutableStateOf(false)
-
-    /** True from the first loading screen or Live TV on. Before, there is no account, and nobody may ask for Live TV. */
-    var hasAccount by mutableStateOf(false)
-    var menuOpen by mutableStateOf(false)
-    var startAtRegions = false
-    var schedule: Pair<TitleId, OpenList>? = null
-}
 
 /** The screens that the frame connects. A test replaces them to call their callbacks. */
 internal class Screens(
@@ -120,68 +89,32 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
     AppTheme {
         val context = LocalContext.current
         // Not saved on purpose: in a new process the app begins at `start` again.
-        val nav = remember {
-            NavHostController(context).apply {
-                navigatorProvider.addNavigator(ComposeNavigator())
-                navigatorProvider.addNavigator(DialogNavigator())
-            }
-        }
-        val frame = remember { FrameState() }
+        val pages = remember { NavPages(context) }
+        val nav = pages.controller
+        val rules = remember { FrameRules(pages, models.features) }
+        var menuOpen by remember { mutableStateOf(false) }
         val rail = remember { MenuRail() }
         val app = models.app()
         val current = nav.currentBackStackEntryAsState().value?.destination?.route
 
-        LaunchedEffect(app) {
-            if (frame.startOpened) return@LaunchedEffect
-            val start = app.start.first { it != StartScreen.NOTHING }
-            frame.startOpened = true
-            log.info("Start: {}", start)
-            nav.only(
-                when (start) {
-                    StartScreen.SETUP -> Page.SETUP
-                    StartScreen.LOADING -> Page.LOADING
-                    else -> Page.LIVE_TV
-                },
-            )
-        }
-        if (current == Page.LOADING || current == Page.LIVE_TV) {
-            LaunchedEffect(Unit) {
-                if (!frame.hasAccount) {
-                    frame.hasAccount = true
-                    app.firstContentShown()
-                }
-            }
-        }
+        LaunchedEffect(app) { rules.openStart(app.start) }
         LaunchedEffect(current) {
-            if (current != null) log.debug("Page {}", current)
-            frame.menuOpen = false
+            rules.shown(current, app)
+            menuOpen = false
         }
 
-        val liveTv: LiveTvViewModel? = if (frame.hasAccount) models.liveTv() else null
+        val liveTv: LiveTvViewModel? = if (rules.hasAccount) models.liveTv() else null
         if (liveTv != null) {
-            LaunchedEffect(liveTv) {
-                liveTv.playerOpens.collect { if (nav.page == Page.LIVE_TV) nav.open(Page.PLAYER) }
-            }
+            LaunchedEffect(liveTv) { liveTv.playerOpens.collect { rules.playerOpens() } }
         }
         val playing = liveTv?.state?.collectAsStateWithLifecycle()?.value?.playing
-        val video = when {
-            current == Page.PLAYER -> VideoPlace.FULL
-            (current == Page.LIVE_TV || current == Page.SCHEDULE) && playing != null && Feature.PLAYER_PANELS in models.features ->
-                VideoPlace.SMALL
-            else -> VideoPlace.HIDDEN
-        }
-
+        val video = rules.videoPlace(current, playing != null)
         val pageFocus = remember { FocusRequester() }
-        fun openSchedule(title: TitleId, list: OpenList) {
-            frame.schedule = title to list
-            nav.open(Page.SCHEDULE)
-        }
 
-        // The channel stops, and the PIN prompt follows.
-        fun prepareSettings(atRegions: Boolean) {
-            frame.startAtRegions = atRegions
-            frame.menuOpen = false
-            liveTv?.leave()
+        // The menu closes, then the rules take over.
+        fun openSettings(atRegions: Boolean) {
+            menuOpen = false
+            rules.openSettings(liveTv, atRegions)
         }
 
         CompositionLocalProvider(LocalMenuRail provides rail) {
@@ -197,10 +130,10 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                     ) {
                         composable(Page.NOTHING) { Box(Modifier.fillMaxSize()) }
                         composable(Page.SETUP) {
-                            PageBox(Page.SETUP) { screens.setup(models.setup()) { nav.only(Page.LOADING) } }
+                            PageBox(Page.SETUP) { screens.setup(models.setup()) { rules.setupFinished() } }
                         }
                         composable(Page.LOADING) {
-                            PageBox(Page.LOADING) { screens.loading(models.loading()) { nav.only(Page.LIVE_TV) } }
+                            PageBox(Page.LOADING) { screens.loading(models.loading()) { rules.loadingFinished() } }
                         }
                         composable(Page.LIVE_TV) {
                             val model = models.liveTv()
@@ -210,14 +143,11 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                                     model,
                                     models.features,
                                     LiveTvEvents(
-                                        onFullScreen = { nav.open(Page.PLAYER) },
-                                        onSchedule = ::openSchedule,
-                                        onLoading = { nav.only(Page.LOADING) },
-                                        onMenu = { frame.menuOpen = true },
-                                        onEditRegions = {
-                                            prepareSettings(atRegions = true)
-                                            nav.open(Page.PIN)
-                                        },
+                                        onFullScreen = { rules.openPlayer() },
+                                        onSchedule = rules::openSchedule,
+                                        onLoading = { rules.reload() },
+                                        onMenu = { menuOpen = true },
+                                        onEditRegions = { openSettings(atRegions = true) },
                                         onLeaveApp = { activity?.finish() },
                                     ),
                                 )
@@ -225,10 +155,9 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         }
                         composable(Page.SCHEDULE) {
                             val model = models.schedule()
-                            LaunchedEffect(model) { frame.schedule?.let { (title, list) -> model.open(title, list) } }
+                            LaunchedEffect(model) { rules.loadSchedule(model) }
                             PageBox(Page.SCHEDULE) {
-                                // Back on the player then leads to Live TV.
-                                screens.schedule(model, { nav.overLiveTv(Page.PLAYER) }, { nav.popBackStack() })
+                                screens.schedule(model, { rules.watchFromSchedule() }, { rules.leaveSchedule() })
                             }
                         }
                         // The player is drawn above the video, see below.
@@ -239,56 +168,35 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                             // Before the prompt shows, so that it does not see the state of an earlier visit.
                             var opened by remember { mutableStateOf(false) }
                             LaunchedEffect(Unit) {
-                                pin.open(Purpose.SETTINGS)
+                                rules.askForPin(pin)
                                 opened = true
                             }
                             PageBox(Page.PIN) {
                                 if (opened) {
-                                    screens.pin(
-                                        pin,
-                                        {
-                                            settings.open()
-                                            nav.overLiveTv(Page.SETTINGS)
-                                        },
-                                        { nav.backToLiveTv() },
-                                    )
+                                    screens.pin(pin, { rules.pinAccepted(settings) }, { rules.pinCanceled() })
                                 }
                             }
                         }
-                        composable(Page.SETTINGS) {
-                            SettingsPage(
-                                models = models,
-                                screens = screens,
-                                startAtRegions = frame.startAtRegions,
-                                onLoading = { nav.overLiveTv(Page.LOADING) },
-                                onBack = { nav.backToLiveTv() },
-                            )
-                        }
+                        composable(Page.SETTINGS) { SettingsPage(models, screens, rules) }
                     }
                 }
                 VideoLayer(video)
                 if (current == Page.PLAYER) {
-                    PlayerPage(models, screens, onSchedule = ::openSchedule, onBack = {
-                        if (Feature.PLAYER_PANELS !in models.features) liveTv?.leave()
-                        nav.backToLiveTv()
-                    })
+                    PlayerPage(models, screens, rules, onBack = { rules.closePlayer(liveTv) })
                 }
                 // Only Live TV has the side menu on the TV.
                 if (current == Page.LIVE_TV) {
                     fun close() {
-                        frame.menuOpen = false
+                        menuOpen = false
                         pageFocus.requestFocus()
                     }
-                    if (frame.menuOpen) BackHandler { close() }
+                    if (menuOpen) BackHandler { close() }
                     MainMenu(
                         rail = rail,
-                        open = frame.menuOpen,
+                        open = menuOpen,
                         withSettings = Feature.SETTINGS in models.features,
                         onLiveTv = ::close,
-                        onSettings = {
-                            prepareSettings(atRegions = false)
-                            nav.open(Page.PIN)
-                        },
+                        onSettings = { openSettings(atRegions = false) },
                         onClose = ::close,
                     )
                 }
@@ -303,43 +211,32 @@ private fun PageBox(name: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PlayerPage(models: ViewModels, screens: Screens, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
+private fun PlayerPage(models: ViewModels, screens: Screens, rules: FrameRules, onBack: () -> Unit) {
     val model = models.player()
     // Back without a handler of the screen.
     BackHandler { onBack() }
     LaunchedEffect(model) {
-        // `Idle` closes the player only after another state: tune returns while the channel is still being read.
-        var seenOther = false
-        model.state.map { it.player == PlayerState.Idle }.first { idle ->
-            if (!idle) seenOther = true
-            idle && seenOther
-        }
+        rules.awaitPlayerEnd(model.state.map { it.player })
         onBack()
     }
-    PageBox(Page.PLAYER) { screens.player(model, models.features, onSchedule, onBack) }
+    PageBox(Page.PLAYER) { screens.player(model, models.features, rules::openSchedule, onBack) }
 }
 
 @Composable
-private fun SettingsPage(models: ViewModels, screens: Screens, startAtRegions: Boolean, onLoading: () -> Unit, onBack: () -> Unit) {
+private fun SettingsPage(models: ViewModels, screens: Screens, rules: FrameRules) {
     val settings = models.settings()
     val needsPin = settings.state.collectAsStateWithLifecycle().value.needsPin
     var prompt by remember { mutableStateOf(false) }
     val pin = if (needsPin) models.pin() else null
     LaunchedEffect(needsPin) {
-        pin?.open(Purpose.SETTINGS)
+        pin?.let(rules::askForPin)
         prompt = needsPin
     }
-    val leaveThenBack = {
-        settings.leave()
-        onBack()
-    }
+    val leave = { rules.leaveSettings(settings) }
     // Before the screen, so that its own handlers for Back come first.
-    BackHandler { leaveThenBack() }
+    BackHandler { leave() }
     Box(Modifier.testTag("page:${Page.SETTINGS}").fillMaxSize()) {
-        screens.settings(settings, startAtRegions, {
-            settings.leave()
-            onLoading()
-        }, leaveThenBack)
+        screens.settings(settings, rules.startAtRegions, { rules.reloadFromSettings(settings) }, leave)
     }
     if (prompt && pin != null) {
         // The focus cannot leave the prompt for the settings below it.
@@ -347,24 +244,7 @@ private fun SettingsPage(models: ViewModels, screens: Screens, startAtRegions: B
             Modifier.testTag("page:${Page.PIN}").fillMaxSize().background(AppColors.Background)
                 .keepsFocus().focusGroup(),
         ) {
-            screens.pin(pin, { settings.open() }, leaveThenBack)
+            screens.pin(pin, { rules.pinAcceptedAgain(settings) }, leave)
         }
     }
-}
-
-private val NavHostController.page: String? get() = currentDestination?.route
-
-/** Opens [page] on top. A second call for the same page changes nothing. */
-private fun NavHostController.open(page: String) = navigate(page) { launchSingleTop = true }
-
-/** [page] as the only screen: Back leaves the app. */
-private fun NavHostController.only(page: String) = navigate(page) {
-    popUpTo(graph.id) { inclusive = true }
-}
-
-/** [page] directly on top of Live TV. */
-private fun NavHostController.overLiveTv(page: String) = navigate(page) { popUpTo(Page.LIVE_TV) }
-
-private fun NavHostController.backToLiveTv() {
-    if (!popBackStack(Page.LIVE_TV, inclusive = false)) only(Page.LIVE_TV)
 }
