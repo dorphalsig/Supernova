@@ -1,6 +1,14 @@
 name: build
 on:
+  # A change of documents only starts nothing.
   pull_request:
+    paths-ignore: ['**.md', 'LICENSE']
+  # Only a run on main can fill the caches that every pull request reads. It is needed when the build setup
+  # changes, not after each merge. "Run workflow" fills them again by hand.
+  push:
+    branches: [main]
+    paths: ['gradle/**', '**.gradle.kts', 'gradle.properties', '.github/workflows/build.yml']
+  workflow_dispatch:
 
 # A new push stops the run of the old one.
 concurrency:
@@ -22,6 +30,12 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
+      # The Android jars that Robolectric downloads for the unit tests. Gradle's cache does not hold them.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '*/src/test/resources/robolectric.properties') }}
       # assembleDebugAndroidTest compiles the emulator tests without running them.
-      - run: ./gradlew assembleDebug assembleRelease testDebugUnitTest :fakeprovider:test assembleDebugAndroidTest
-      - run: scripts/check-test-build.sh
+      # -PtestBuild lets the next step check the version name without building a second time.
+      - run: ./gradlew assembleDebug assembleRelease testDebugUnitTest :fakeprovider:test assembleDebugAndroidTest -PtestBuild
+      - run: scripts/check-test-build.sh --built
