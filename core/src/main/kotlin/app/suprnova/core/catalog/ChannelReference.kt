@@ -155,7 +155,7 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
         for (f in reference.feeds) {
             if (f.channel !in channels) continue
             val m = FEED_STATION.matcher(f.name)
-            if (m.lookingAt() && f.channel.endsWith(".us")) add(station, m.group(1).toString(), f.channel)
+            if (m.lookingAt() && f.channel.endsWith(".us")) add(station, checkNotNull(m.group(1)), f.channel)
             for (a in f.broadcastArea) add(area, f.channel, a)
             val base = channels.getValue(f.channel).name
             val names = listOf("$base ${f.name}") + f.altNames
@@ -173,7 +173,7 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
                 if (k < w.size) add(region, NameRules.keys(w.take(k).joinToString(" "), true).second, c.id)
             }
             val m = CHANNEL_CALL.matcher(c.name)
-            if (m.lookingAt() && c.id.endsWith(".us")) add(call, m.group(1).toString(), c.id)
+            if (m.lookingAt() && c.id.endsWith(".us")) add(call, checkNotNull(m.group(1)), c.id)
         }
         log.debug("Name index: {} exact, {} loose, {} feed keys, {} active channels, {} ms", exact.size, loose.size, feed.size,
             active.size, (System.nanoTime() - started) / 1_000_000)
