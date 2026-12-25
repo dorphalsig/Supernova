@@ -39,3 +39,5 @@ jobs:
       # -PtestBuild lets the next step check the version name without building a second time.
       - run: ./gradlew assembleDebug assembleRelease testDebugUnitTest :fakeprovider:test assembleDebugAndroidTest -PtestBuild
       - run: scripts/check-test-build.sh --built
+      # A call that needs a newer Android than minSdk compiles and passes the unit tests. Only lint sees it.
+      - run: ./gradlew :app:lintDebug -PnewApiOnly

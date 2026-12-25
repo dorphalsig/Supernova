@@ -42,6 +42,12 @@ android {
     testOptions { unitTests.isIncludeAndroidResources = true }
     // An emulator without KVM needs minutes to install a test APK.
     installation { timeOutInMs = 600_000 }
+    // -PnewApiOnly is the check of the build workflow: calls that Android 8 does not have, in app and its
+    // modules. Without it lint is unchanged, also for the fatal checks of a release build.
+    if (providers.gradleProperty("newApiOnly").isPresent) lint {
+        checkOnly += "NewApi"
+        checkDependencies = true
+    }
 }
 
 aboutLibraries { offlineMode = true }
