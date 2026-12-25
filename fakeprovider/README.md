@@ -31,7 +31,9 @@ Open these addresses on the computer, or call them with `curl`. Quote them in a 
 - **`on`:** `login`, `categories`, `live`, `movies`, `series`, `short_guide`, `guide`, `stream`, `picture`.
   Without `on`, everything but pictures.
 - **Limit:** a running MPEG-TS stream uses one connection, an HLS stream none. A stream above the limit is
-  refused with code 403. With `catalogCounts`, running list and guide requests use connections too.
+  refused with code 403. With `catalogCounts`, category, list and
+  guide requests use connections too: they count in `active_cons` and are refused above the limit. The login
+  check is always answered.
 - **Other names:** `maxConnections`, `refusalCode`, `catalogCounts`, `brokenEntries`, `gzipGuide`.
 
 A redirect goes to a second port under another host name. For the emulator this is the computer's address
