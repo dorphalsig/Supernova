@@ -58,12 +58,20 @@ start and 5 to install):
 To attach to an app that already runs, leave out `set-debug-app` and `am start`. `adb shell pidof` answers
 nothing while the app is not up yet; repeat the `forward` line then.
 
-**Logs.** Parts log through SLF4J. Until the log (task T07) is merged, those messages go nowhere: the run shows
-"No SLF4J providers were found". `android.util.Log` can be seen:
+**Logs.** Parts log through SLF4J into the app's log. `CoreGraph.logFile` opens it. Until something does, up to
+500 lines wait in memory and show nowhere. No code of the app does that yet.
 
-- In a Robolectric test, set `org.robolectric.shadows.ShadowLog.stream = System.out`. The lines are then in
+- In a Robolectric test, put `CoreGraph(context, emptySet()).logFile.setDebug(true)` at its start and
+  `println(File(context.filesDir, "log/log.txt").readText())` at its end. The lines are then in
   `<module>/build/test-results/testDebugUnitTest/*.xml`, under `system-out`.
-- On a device: `$adb logcat --pid=$($adb shell pidof app.suprnova)`, and `$adb logcat -b crash` for crashes.
+- A test build (`-PtestBuild`) includes debug messages. `$adb logcat -s Suprnova` shows them, and
+  `$adb shell cat /sdcard/Android/data/app.suprnova/files/log.txt` prints the file.
+- A debug build writes nothing to logcat: `$adb shell run-as app.suprnova cat files/log/log.txt`. Debug messages
+  are there only with the setting for them on.
+- A text value is written as `[String removed]`, and a line with `://` is left out.
+- Crashes: `$adb logcat -b crash`.
+
+Do not log with `android.util.Log` in the app's code. A test refuses it.
 
 A pull request runs the check `build`: both builds and all tests without an emulator. A change of documents only
 starts nothing. The check also runs on main when the build setup changes, to fill its caches.
