@@ -43,7 +43,7 @@ class SortTest {
 
     private val sports = FakeSportRules().also { it.calls.set("find", null) }
 
-    private fun rules() = RealChannelRules(reference, RealNameIndexMaker(), RuleTables { File("src/main/assets/rules/$it").inputStream() }, sports)
+    private fun rules(tables: ChannelReference = reference) = RealChannelRules(tables, RealNameIndexMaker(), RuleTables { File("src/main/assets/rules/$it").inputStream() }, sports)
 
     private fun rows(file: String) = parseCsv(checkNotNull(javaClass.getResource("/iptv-org/$file")).readText(Charsets.UTF_8)).rows
 
@@ -172,6 +172,38 @@ class SortTest {
         assertEquals(channel.id, known.iptvOrgChannel)
         assertEquals(reference.logos.first { it.channel == channel.id && it.feed == null }.url, known.logo)
         assertNull(sort(clean(1, "Qqzx Vvkj", "")).single().logo)
+    }
+
+    @Test fun theLogoOfTheFeedComesBeforeTheLogoWithoutAFeed() {
+        val channel = logoChannel()
+        val other = reference.feeds.first { it.channel == channel.id && !it.isMain }
+        val main = reference.feeds.first { it.channel == channel.id && it.isMain }
+        val logos = listOf(null, other.id, main.id).map { OrgLogo(channel.id, it, true, "PNG", "http://logo/$it") }
+        val known = rules(withLogos(logos)).sort(listOf(clean(1, channel.name, "", country = channel.country)), SERIES).single()
+        assertEquals("http://logo/${main.id}", known.logo)
+    }
+
+    @Test fun aLogoOfAnotherFeedIsNotTaken() {
+        val channel = logoChannel()
+        val other = reference.feeds.first { it.channel == channel.id && !it.isMain }
+        val logos = listOf(OrgLogo(channel.id, other.id, true, "PNG", "http://logo/other"))
+        val known = rules(withLogos(logos)).sort(listOf(clean(1, channel.name, "", country = channel.country)), SERIES).single()
+        assertEquals(channel.id, known.iptvOrgChannel)
+        assertNull(known.logo)
+    }
+
+    private fun withLogos(logos: List<OrgLogo>) = with(reference) {
+        ChannelReference(version, channels, feeds, logos, regions, countries, cities, states)
+    }
+
+    /** A channel with a main feed and another one, which the sorting finds by its name. */
+    private fun logoChannel(): OrgChannel {
+        val byChannel = reference.feeds.groupBy { it.channel }
+        return reference.channels.first { channel ->
+            val feeds = byChannel[channel.id].orEmpty()
+            feeds.any { it.isMain } && feeds.any { !it.isMain } &&
+                sort(clean(1, channel.name, "", country = channel.country)).single().iptvOrgChannel == channel.id
+        }
     }
 
     /** 34,000 listings, the size of a large provider list: the report names the time and the memory. */

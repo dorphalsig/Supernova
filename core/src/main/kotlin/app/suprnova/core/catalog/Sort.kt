@@ -41,6 +41,7 @@ private val CleanChannel.isNormal: Boolean get() = kind == CleanChannel.Kind.CHA
 private class SortContext(private val rules: RealChannelRules, private val titles: Map<String, String>) {
     private val stateNames = rules.reference.states.associate { it.code to it.name }
     private val logos = rules.reference.logos.groupBy { it.channel }
+    private val feeds = rules.reference.feeds.associateBy { it.channel to it.id }
 
     fun channel(clean: CleanChannel, found: Sorted): SortedChannel {
         val topic = TOPICS.getValue(found.group)
@@ -57,7 +58,7 @@ private class SortContext(private val rules: RealChannelRules, private val title
             iptvOrgChannel = found.channel,
             matchIsSuggestion = found.guess,
             kids = found.kids,
-            logo = found.own?.let { logo(it) },
+            logo = found.own?.let { logo(it, clean.feed) },
             sport = if (topic == Topic.SPORTS) sport(clean, "", emptyList()) else null,
         )
         return if (topic == Topic.ALWAYS_ON) alwaysOn(base) else base
@@ -91,6 +92,14 @@ private class SortContext(private val rules: RealChannelRules, private val title
     private fun sport(clean: CleanChannel, title: String, genres: List<String>) =
         rules.sports.find(title, genres, clean.cleanName, clean.country, "")
 
-    /** The logo of the channel as a whole, otherwise one of a feed. */
-    private fun logo(channel: String): String? = logos[channel]?.let { own -> own.firstOrNull { it.feed == null } ?: own.first() }?.url
+    /** The logo of the iptv-org feed that fits [wanted], otherwise one without a feed. An empty [wanted] is the main feed. */
+    private fun logo(channel: String, wanted: Feed): String? {
+        val own = logos[channel] ?: return null
+        val org = rules.index.channel(channel)
+        val fitting = own.firstOrNull { logo ->
+            val feed = logo.feed?.let { feeds[channel to it] } ?: return@firstOrNull false
+            if (wanted == Feed(null, null)) feed.isMain else feedOf("${org?.name.orEmpty()} ${feed.name}", org?.country) == wanted
+        }
+        return (fitting ?: own.firstOrNull { it.feed == null })?.url
+    }
 }
