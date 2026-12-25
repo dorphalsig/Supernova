@@ -41,8 +41,8 @@ class ChannelChangeTest {
         }
         // The first step came before any channel and did nothing: 99 steps from channel 1 in a list of 5.
         rig.untilPlaying(5)
-        assertEquals(1, rig.connections.openSockets.get())
-        assertEquals(1, rig.connections.mostOpenSockets.get())
+        assertEquals(1, rig.connections.openSockets)
+        assertEquals(1, rig.connections.mostOpenSockets)
         assertEquals(0, ended())
         assertEquals(1, opened())
     }
@@ -64,7 +64,7 @@ class ChannelChangeTest {
         rig.tune(2)
         rig.untilPlaying(2)
         assertEquals(listOf(PlayerState.Loading::class, PlayerState.Playing::class), rig.states.map { it::class })
-        assertEquals(1, rig.connections.mostOpenSockets.get())
+        assertEquals(1, rig.connections.mostOpenSockets)
     }
 
     @Test fun aChannelThatIsGoneLeavesTheCurrentOneAlone() {
@@ -102,7 +102,7 @@ class ChannelChangeTest {
         assertNull(rig.tuner.list.value)
         assertNull(rig.tuner.stream.value)
         assertFalse(rig.holder.keepScreenOn)
-        assertEquals(0, rig.connections.openSockets.get())
+        assertEquals(0, rig.connections.openSockets)
         assertEquals(1, ended())
         rig.tuner.step(up = true)
         rig.tuner.retry()
@@ -162,7 +162,7 @@ class ChannelChangeTest {
         rig.tune(2)
         rig.until("it is locked") { rig.tuner.state.value is PlayerState.Locked }
         assertEquals(1, ended())
-        assertEquals(0, rig.connections.openSockets.get())
+        assertEquals(0, rig.connections.openSockets)
         assertFalse(rig.holder.keepScreenOn)
     }
 

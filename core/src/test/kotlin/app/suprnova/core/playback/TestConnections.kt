@@ -3,32 +3,34 @@ package app.suprnova.core.playback
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.connections.Connections
 import app.suprnova.core.connections.Permit
-import app.suprnova.core.connections.PermitGoneException
+import app.suprnova.core.connections.RealConnections
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeConnections
-import java.net.InetAddress
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
-import javax.net.SocketFactory
 import okhttp3.Call
 import okhttp3.OkHttpClient
 
 /**
- * [Connections] by the rules of the build spec, as far as playback needs them: one open socket for each permit, and
- * playbackEnded only after close(). [calls] holds the calls, `playbackEnded` among them.
+ * The real permits and sockets for playback, with a count of the sockets. Sync is only the number [syncPermits].
+ * [calls] holds the calls, `playbackEnded` among them.
  */
 internal class TestConnections(val calls: Calls = Calls()) : Connections by FakeConnections(calls) {
+    private val real = RealConnections()
+    private val sockets = CopyOnWriteArrayList<Socket>()
+    private val most = AtomicInteger()
+
     /** Sync permits that are open. pauseCatalog closes them. */
     var syncPermits = 0
-    val openSockets = AtomicInteger()
-    val mostOpenSockets = AtomicInteger()
-    var permit: TestPermit? = null
+    val openSockets: Int get() = sockets.count { !it.isClosed }
+    val mostOpenSockets: Int get() = most.get()
+    var permit: Permit? = null
         private set
 
     override fun openForPlayback(account: AccountId): Permit {
         calls.done("openForPlayback", account)
-        permit?.end()
-        return TestPermit(account).also { permit = it }
+        return CountingPermit(account, real.openForPlayback(account)).also { permit = it }
     }
 
     override fun pauseCatalog(account: AccountId): Boolean {
@@ -36,66 +38,19 @@ internal class TestConnections(val calls: Calls = Calls()) : Connections by Fake
         return (syncPermits > 0).also { syncPermits = 0 }
     }
 
-    internal inner class TestPermit(private val account: AccountId) : Permit {
-        private var sender: Any? = null
-        private var socket: Socket? = null
-
-        @Volatile override var isOpen = true
-            private set
-
-        @Synchronized
-        override fun requests(client: OkHttpClient): Call.Factory {
-            val mine = Any()
-            sender = mine
-            socket?.close()
-            return client.newBuilder().socketFactory(OneSocket(mine))
-                .addInterceptor { if (isMine(mine)) it.proceed(it.request()) else throw PermitGoneException() }.build()
-        }
-
-        @Synchronized
-        private fun isMine(asking: Any) = isOpen && sender === asking
-
-        @Synchronized
-        private fun next(asking: Any): Socket {
-            if (!isMine(asking)) throw PermitGoneException()
-            socket?.close()
-            return CountedSocket().also { socket = it }
-        }
-
-        @Synchronized
-        fun end() {
-            isOpen = false
-            socket?.close()
-        }
+    private inner class CountingPermit(private val account: AccountId, private val permit: Permit) : Permit by permit {
+        override fun requests(client: OkHttpClient): Call.Factory = permit.requests(
+            client.newBuilder().addNetworkInterceptor { chain ->
+                sockets += chain.connection()!!.socket()
+                most.accumulateAndGet(openSockets, ::maxOf)
+                chain.proceed(chain.request())
+            }.build(),
+        )
 
         override fun close() {
-            if (!isOpen) return
-            end()
-            calls.done("playbackEnded", account)
-        }
-
-        private inner class OneSocket(private val mine: Any) : SocketFactory() {
-            override fun createSocket() = next(mine)
-            override fun createSocket(host: String, port: Int) = throw UnsupportedOperationException()
-            override fun createSocket(host: String, port: Int, local: InetAddress, localPort: Int) = throw UnsupportedOperationException()
-            override fun createSocket(host: InetAddress, port: Int) = throw UnsupportedOperationException()
-            override fun createSocket(host: InetAddress, port: Int, local: InetAddress, localPort: Int) = throw UnsupportedOperationException()
-        }
-    }
-
-    private inner class CountedSocket : Socket() {
-        private var counted = true
-
-        init {
-            val open = openSockets.incrementAndGet()
-            mostOpenSockets.accumulateAndGet(open, ::maxOf)
-        }
-
-        @Synchronized
-        override fun close() {
-            super.close()
-            if (counted) openSockets.decrementAndGet()
-            counted = false
+            val wasOpen = isOpen
+            permit.close()
+            if (wasOpen) calls.done("playbackEnded", account)
         }
     }
 }
