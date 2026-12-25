@@ -8,7 +8,8 @@ An invented XC provider for tests. All names, logins and pictures are made up.
     ./gradlew :fakeprovider:run --args="port=9000 fault=511&on=stream"
 
 In the Android emulator type the server `http://10.0.2.2:8899`, username `testuser`, password `testpass`.
-Gradle needs `ANDROID_HOME` for this, as for every task of this repository.
+An emulator without KVM needs `-qemu -cpu max`: without it, Android's video decoder crashes (SIGILL)
+on every stream. Gradle needs `ANDROID_HOME` for this, as for every task of this repository.
 
 ## Switch faults on while it runs
 

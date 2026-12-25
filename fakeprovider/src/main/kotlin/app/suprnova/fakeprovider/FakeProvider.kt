@@ -38,6 +38,9 @@ class FakeProvider(
     private val active = CopyOnWriteArrayList<Active>()
     private val login = LinkedHashMap<String, Any?>()
     private val streaming = AtomicInteger()
+
+    /** Connections given to streams whose body has not started yet: when each one lapses. Guarded by itself. */
+    private val reserved = ArrayList<Long>()
     private val catalogRequests = AtomicInteger()
 
     @Volatile
@@ -73,6 +76,7 @@ class FakeProvider(
         log.info("fake provider listens on port ${server.port}, redirects go to port ${other.port}")
     }
 
+    /** The port of the first server. */
     val port: Int get() = server.port
 
     /** The server address to type into the app when it runs on this machine. */
@@ -125,6 +129,7 @@ class FakeProvider(
         log.info("reset")
     }
 
+    /** What is switched on, as `/fake` shows it. */
     fun state(): String = "faults: ${active.filter { it.times != 0 }}, login: ${synchronized(login) { login.toString() }}, " +
         "maxConnections: $maxConnections, otherDevices: $otherDevices, streaming: ${streaming.get()}, " +
         "catalogCounts: $catalogCounts, brokenEntries: $brokenEntries, gzipGuide: $gzipGuide"
@@ -300,30 +305,45 @@ class FakeProvider(
         }).build()
     }
 
-    private fun inUse() = streaming.get() + otherDevices + if (catalogCounts) catalogRequests.get() else 0
+    private fun inUse(): Int = synchronized(reserved) {
+        reserved.removeAll { it < System.nanoTime() }
+        streaming.get() + reserved.size + otherDevices + if (catalogCounts) catalogRequests.get() else 0
+    }
 
-    /** A player that changes the channel closes one stream just before it opens the next one. */
-    private fun roomForStream(): Boolean {
+    /**
+     * Waits for a free connection and takes it, checked and counted in one step. null if none gets free.
+     * The wait is for a player that changes the channel: it closes one stream just before the next one.
+     * A connection that is taken for a body that never starts lapses after a while.
+     */
+    private fun takeConnection(): Long? {
         val end = System.nanoTime() + 600_000_000
-        while (inUse() >= maxConnections) {
-            if (otherDevices >= maxConnections || System.nanoTime() > end) return false
+        while (true) {
+            synchronized(reserved) {
+                if (inUse() < maxConnections) return (System.nanoTime() + RESERVATION).also { reserved.add(it) }
+            }
+            if (otherDevices >= maxConnections || System.nanoTime() > end) return null
             Thread.sleep(20)
         }
-        return true
+    }
+
+    private fun giveBack(connection: Long) {
+        synchronized(reserved) { reserved.remove(connection) }
     }
 
     private fun stream(path: List<String>, fault: Fault?): MockResponse {
         val file = path.getOrNull(3) ?: return status(404)
         val id = file.substringBefore('.').toIntOrNull()?.takeIf { it in 1..Catalog.CHANNELS } ?: return status(404)
-        if (!roomForStream()) {
+        val connection = takeConnection()
+        if (connection == null) {
             log.info("refuses channel $id: ${inUse()} of $maxConnections connections in use")
             return status(refusalCode)
         }
         val radio = id == Catalog.RADIO_CHANNEL
         return when (file.substringAfter('.')) {
-            "ts" -> live(radio, fault)
-            "m3u8" -> bytes(playlist(id).toByteArray(), "application/vnd.apple.mpegurl", fault)
-            else -> status(404)
+            "ts" -> live(radio, fault, connection)
+            // An HLS viewer holds no connection here: it only needs a free one.
+            "m3u8" -> bytes(playlist(id).toByteArray(), "application/vnd.apple.mpegurl", fault).also { giveBack(connection) }
+            else -> status(404).also { giveBack(connection) }
         }
     }
 
@@ -346,12 +366,15 @@ class FakeProvider(
      * MPEG-TS without a length: two segments at once, then at the speed of playback. A Stall or BreakOff
      * comes after those two segments, a Truncated stream ends after one clip.
      */
-    private fun live(radio: Boolean, fault: Fault?): MockResponse {
+    private fun live(radio: Boolean, fault: Fault?, connection: Long): MockResponse {
         val body = object : MockResponseBody {
             override val contentLength = -1L
 
             override fun writeTo(sink: BufferedSink) {
-                streaming.incrementAndGet()
+                synchronized(reserved) {
+                    reserved.remove(connection)
+                    streaming.incrementAndGet()
+                }
                 var counted = true
                 try {
                     var index = 0L
@@ -454,10 +477,12 @@ class FakeProvider(
     }
 
     companion object {
+        /** The only login that the fake accepts. */
         const val USER = "testuser"
         const val PASSWORD = "testpass"
         private const val JSON = "application/json"
         private const val HEAD_START = 2L
+        private const val RESERVATION = 2_000_000_000L
         private val log = Logger.getLogger("fakeprovider")
 
         /** This computer's address in the home network, which an emulator reaches as a second host. */

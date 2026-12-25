@@ -5,9 +5,12 @@ import java.io.IOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.TimeUnit
 import java.util.zip.GZIPInputStream
 import javax.net.ssl.SSLException
+import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -326,6 +329,30 @@ class FakeProviderTest {
         }
         // The closed stream frees its connection.
         read(live(2), 188)
+    }
+
+    @Test
+    fun anHlsViewerHoldsNoConnection() {
+        assertEquals(200, code(live(type = "m3u8")))
+        assertEquals(404, code(live(type = "avi")))
+        read(live(), 188)
+    }
+
+    @Test
+    fun streamsAskedForAtTheSameInstantCannotPassTheLimit() {
+        repeat(3) {
+            val together = CyclicBarrier(8)
+            val responses = CopyOnWriteArrayList<Response>()
+            val threads = (1..8).map { id ->
+                thread {
+                    together.await()
+                    responses.add(call(live(id)))
+                }
+            }
+            threads.forEach { it.join() }
+            assertEquals(listOf(200) + List(7) { 403 }, responses.map { it.code }.sorted())
+            responses.forEach { it.close() }
+        }
     }
 
     @Test
