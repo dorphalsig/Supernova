@@ -1,0 +1,27 @@
+name: build
+on:
+  pull_request:
+
+# A new push stops the run of the old one.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      # assembleDebugAndroidTest compiles the emulator tests without running them.
+      - run: ./gradlew assembleDebug assembleRelease testDebugUnitTest :fakeprovider:test assembleDebugAndroidTest
+      - run: scripts/check-test-build.sh
