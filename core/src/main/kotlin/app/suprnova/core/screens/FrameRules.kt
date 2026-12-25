@@ -1,0 +1,149 @@
+package app.suprnova.core.screens
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.suprnova.core.common.Feature
+import app.suprnova.core.common.TitleId
+import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.profiles.Purpose
+import app.suprnova.core.storage.OpenList
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import org.slf4j.LoggerFactory
+
+private val log = LoggerFactory.getLogger("core.frame")
+
+/**
+ * The navigation rules of the table "Screen functions and navigation", the same on the TV and on the tablet.
+ * The `AppFrame` of each app draws the pages and passes the events of the screens to this class.
+ */
+class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
+    private var startOpened = false
+
+    /** True from the first loading screen or Live TV on. Before, there is no account, and nobody may ask for Live TV. */
+    var hasAccount by mutableStateOf(false)
+        private set
+
+    /** True if Settings was asked for from the last row of the regions. It then opens at Regions and languages. */
+    var startAtRegions = false
+        private set
+
+    private var scheduleRequest: Pair<TitleId, OpenList>? = null
+
+    /** Waits until the start screen is known and opens it, once. */
+    suspend fun openStart(start: Flow<StartScreen>) {
+        if (startOpened) return
+        val screen = start.first { it != StartScreen.NOTHING }
+        startOpened = true
+        log.info("Start: {}", screen)
+        pages.only(
+            when (screen) {
+                StartScreen.SETUP -> Page.SETUP
+                StartScreen.LOADING -> Page.LOADING
+                else -> Page.LIVE_TV
+            },
+        )
+    }
+
+    /** Notes the page that stands now. The first content is reported to [app] once. */
+    fun shown(page: String?, app: AppViewModel) {
+        if (page == null) return
+        log.debug("Page {}", page)
+        if (!hasAccount && (page == Page.LOADING || page == Page.LIVE_TV)) {
+            hasAccount = true
+            app.firstContentShown()
+        }
+    }
+
+    /** Where the video of the channel stands while [page] shows. [playing] says whether a channel plays. */
+    fun videoPlace(page: String?, playing: Boolean): VideoPlace = when {
+        page == Page.PLAYER -> VideoPlace.FULL
+        (page == Page.LIVE_TV || page == Page.SCHEDULE) && playing && Feature.PLAYER_PANELS in features -> VideoPlace.SMALL
+        else -> VideoPlace.HIDDEN
+    }
+
+    /** The setup is done. Back does not lead to it. */
+    fun setupFinished() = pages.only(Page.LOADING)
+
+    /** The catalog is loaded far enough: Live TV, as the only screen. */
+    fun loadingFinished() = pages.only(Page.LIVE_TV)
+
+    /** `LiveTvViewModel.playerOpens`: the player, unless the user has left Live TV in the meantime. */
+    fun playerOpens() {
+        if (pages.current == Page.LIVE_TV) openPlayer()
+    }
+
+    /** The player over the page that stands. */
+    fun openPlayer() = pages.open(Page.PLAYER)
+
+    /** The schedule of a channel, from Live TV or from the player. */
+    fun openSchedule(title: TitleId, list: OpenList) {
+        scheduleRequest = title to list
+        pages.open(Page.SCHEDULE)
+    }
+
+    /** Hands the channel of the last [openSchedule] to the model of the schedule. */
+    fun loadSchedule(model: ScheduleViewModel) {
+        scheduleRequest?.let { (title, list) -> model.open(title, list) }
+    }
+
+    /** Watching from the schedule. Back on the player then leads to Live TV. */
+    fun watchFromSchedule() = pages.overLiveTv(Page.PLAYER)
+
+    /** Back from the schedule. */
+    fun leaveSchedule() = pages.back()
+
+    /** Closes the player. Without the panels there is no small picture, so the channel stops. */
+    fun closePlayer(liveTv: LiveTvViewModel?) {
+        if (Feature.PLAYER_PANELS !in features) liveTv?.leave()
+        pages.backToLiveTv()
+    }
+
+    /** Returns when the player is to close by itself. `Idle` counts only after another state: tune returns early. */
+    suspend fun awaitPlayerEnd(player: Flow<PlayerState>) {
+        var seenOther = false
+        player.map { it == PlayerState.Idle }.first { idle ->
+            if (!idle) seenOther = true
+            idle && seenOther
+        }
+    }
+
+    /** Live TV needs the loading screen. */
+    fun reload() = pages.only(Page.LOADING)
+
+    /** The way to Settings: the channel stops and the PIN prompt follows. */
+    fun openSettings(liveTv: LiveTvViewModel?, atRegions: Boolean) {
+        startAtRegions = atRegions
+        liveTv?.leave()
+        pages.open(Page.PIN)
+    }
+
+    /** Begins an empty PIN prompt for Settings. */
+    fun askForPin(pin: PinViewModel) = pin.open(Purpose.SETTINGS)
+
+    /** The right PIN before Settings. */
+    fun pinAccepted(settings: SettingsViewModel) {
+        settings.open()
+        pages.overLiveTv(Page.SETTINGS)
+    }
+
+    /** Cancel on the PIN prompt before Settings. */
+    fun pinCanceled() = pages.backToLiveTv()
+
+    /** The right PIN on the prompt over Settings, which asks again after a while. Settings stays. */
+    fun pinAcceptedAgain(settings: SettingsViewModel) = settings.open()
+
+    /** Back from Settings, also from the prompt over it. */
+    fun leaveSettings(settings: SettingsViewModel) {
+        settings.leave()
+        pages.backToLiveTv()
+    }
+
+    /** Settings needs the loading screen, from where Back leads to Live TV. */
+    fun reloadFromSettings(settings: SettingsViewModel) {
+        settings.leave()
+        pages.overLiveTv(Page.LOADING)
+    }
+}
