@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.catalog.NameRules.callSign
 import java.io.File
+import java.io.Reader
 import java.util.zip.ZipInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -53,7 +54,7 @@ class ReferenceTablesTest {
         assertTrue("the tables must be read", reference != null)
         val index = RealNameIndexMaker().make(reference!!)
         // The golden file comes from Python, which keeps UK. The app says GB.
-        val golden = parseCsv(resource("golden-channels.csv")).rows.filter { it.getValue("kind") == "channel" }
+        val golden = parseCsv(resource("golden-channels.csv").reader().buffered()).rows.toList().filter { it.getValue("kind") == "channel" }
             .map { if (it.getValue("country") == "UK") it + ("country" to "GB") else it }
         assertTrue("the golden file must hold the channel rows, found ${golden.size}", golden.size > 2000)
         val differing = golden.mapNotNull { row ->
@@ -192,6 +193,29 @@ class ReferenceTablesTest {
         )
         assertEquals(setOf("Coast.us"), index.stations("KSBW"))
         assertEquals(emptySet<String>(), index.stations("WXYZ"))
+    }
+
+    /** All tables at once as text or maps do not fit into the memory of a small TV (#143). */
+    @Test fun aRowIsHandedOverBeforeTheRestOfTheFileIsRead() {
+        var linesRead = 0
+        val endless = object : Reader() {
+            override fun read(buffer: CharArray, offset: Int, length: Int): Int {
+                val line = if (linesRead++ == 0) "id,name\n" else "$linesRead,Kite\n"
+                line.toCharArray(buffer, offset)
+                return line.length
+            }
+            override fun close() = Unit
+        }
+        val rows = parseCsv(endless.buffered()).rows.take(3).toList()
+        assertEquals(List(3) { mapOf("id" to "${it + 2}", "name" to "Kite") }, rows)
+        assertTrue("3 rows took $linesRead lines", linesRead < 10)
+    }
+
+    @Test fun quotesLineEndsAndShortRowsAreReadAsPythonDoes() {
+        fun rows(text: String) = parseCsv(text.reader().buffered()).rows.map { it.values.toList() }.toList()
+        assertEquals(listOf(listOf("a,b", "say \"hi\""), listOf("two\nlines", ""), listOf("\"", "end")),
+            rows("x,y\r\n\"a,b\",\"say \"\"hi\"\"\"\r\n\n\"two\nlines\"\n\"\"\"\"," + "\"end\""))
+        assertEquals(emptyList<List<String>>(), rows(""))
     }
 
     @Test fun shippedRuleTablesAreReadable() {

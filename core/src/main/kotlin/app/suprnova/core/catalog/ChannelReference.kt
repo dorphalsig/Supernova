@@ -1,6 +1,7 @@
 package app.suprnova.core.catalog
 
 import android.icu.lang.UCharacter
+import java.io.BufferedReader
 import java.io.File
 import java.io.InputStream
 import java.text.Normalizer
@@ -35,7 +36,7 @@ interface ReferenceReader { fun read(folder: File, version: Long): ChannelRefere
 
 class RuleTables(private val open: (String) -> InputStream) {               // the shipped CSV files in core/src/main/assets/rules/
     fun rows(file: String): List<Map<String, String>> =
-        open(file).use { parseCsv(it.readBytes().toString(Charsets.UTF_8)).rows }
+        open(file).bufferedReader().use { parseCsv(it).rows.toList() }
 }
 
 interface NameIndex {                                                       // rules.Reference. One is made for each sorting and each guide round
@@ -83,7 +84,8 @@ private val MISLEADING_COUNTRY_NAMES = setOf("jersey", "chad", "uk")
  * Reads the iptv-org tables (db_<name>.csv) of one download folder, all seven of them, so that one download is read as
  * one version.
  *
- * Memory: equal strings and equal lists are shared, and logos that are not in use or are SVG are dropped, because no
+ * Memory: each table is read row by row and only its objects are kept, because all tables as text or maps at once need
+ * more than a small TV has. Equal strings and equal lists are shared, and logos that are not in use or are SVG are dropped, because no
  * rule and no picture of the app uses them. A channel whose `closed` date is after the download day is still on air.
  *
  * Every country code `UK` becomes `GB`. IDs such as `E4.uk` stay as they are. `countries` also holds the extra names that
@@ -92,62 +94,71 @@ private val MISLEADING_COUNTRY_NAMES = setOf("jersey", "chad", "uk")
 class RealReferenceReader : ReferenceReader {
     override fun read(folder: File, version: Long): ChannelReference? {
         log.info("Reading the iptv-org tables of version {}", version)
-        val channels = table(folder, "channels", "id name alt_names country categories is_nsfw closed replaced_by") ?: return null
-        val feeds = table(folder, "feeds", "channel id name alt_names is_main broadcast_area") ?: return null
-        val logos = table(folder, "logos", "channel feed in_use format url") ?: return null
-        val regions = table(folder, "regions", "code countries") ?: return null
-        val countries = table(folder, "countries", "name code") ?: return null
-        val cities = table(folder, "cities", "country subdivision code name") ?: return null
-        val states = table(folder, "subdivisions", "country code name parent") ?: return null
         val sharing = Sharing()
         val downloadDay = if (version == 0L) "" else Instant.ofEpochSecond(version).atZone(ZoneOffset.UTC).toLocalDate().toString()
-        val reference = ChannelReference(
-            version = version,
-            channels = channels.map {
+        val channels = table(folder, "channels", "id name alt_names country categories is_nsfw closed replaced_by") { rows ->
+            rows.map {
                 OrgChannel(sharing.text(it.getValue("id")), sharing.text(it.getValue("name")), sharing.items(it.getValue("alt_names")),
                     sharing.text(iso(it.getValue("country"))), sharing.items(it.getValue("categories")), it.getValue("is_nsfw") == "TRUE",
                     it.getValue("closed").let { closed -> closed.isNotEmpty() && closed <= downloadDay },
                     it.getValue("replaced_by").ifEmpty { null }?.let(sharing::text))
-            },
-            feeds = feeds.map {
+            }.toList()
+        } ?: return null
+        val feeds = table(folder, "feeds", "channel id name alt_names is_main broadcast_area") { rows ->
+            rows.map {
                 OrgFeed(sharing.text(it.getValue("channel")), sharing.text(it.getValue("id")), sharing.text(it.getValue("name")),
-                    sharing.items(it.getValue("alt_names")), it.getValue("is_main") == "TRUE", sharing.items(it.getValue("broadcast_area")) { area -> if (area == "c/UK") "c/GB" else area })
-            },
-            logos = logos.filter { it.getValue("in_use") == "TRUE" && it.getValue("format") != "SVG" }.map {
+                    sharing.items(it.getValue("alt_names")), it.getValue("is_main") == "TRUE",
+                    sharing.items(it.getValue("broadcast_area")) { area -> if (area == "c/UK") "c/GB" else area })
+            }.toList()
+        } ?: return null
+        val logos = table(folder, "logos", "channel feed in_use format url") { rows ->
+            rows.filter { it.getValue("in_use") == "TRUE" && it.getValue("format") != "SVG" }.map {
                 OrgLogo(sharing.text(it.getValue("channel")), it.getValue("feed").ifEmpty { null }?.let(sharing::text), true,
                     sharing.text(it.getValue("format")), it.getValue("url"))
-            },
-            regions = regions.associate { sharing.text(it.getValue("code")) to sharing.items(it.getValue("countries"), ::iso).toSet() },
-            countries = countries.map { OrgCountry(sharing.text(iso(it.getValue("code"))), it.getValue("name")) }
-                .filter { NameRules.fold(it.name) !in MISLEADING_COUNTRY_NAMES } + EXTRA_COUNTRY_NAMES,
-            cities = cities.map {
+            }.toList()
+        } ?: return null
+        val regions = table(folder, "regions", "code countries") { rows ->
+            rows.associate { sharing.text(it.getValue("code")) to sharing.items(it.getValue("countries"), ::iso).toSet() }
+        } ?: return null
+        val countries = table(folder, "countries", "name code") { rows ->
+            rows.map { OrgCountry(sharing.text(iso(it.getValue("code"))), it.getValue("name")) }
+                .filter { NameRules.fold(it.name) !in MISLEADING_COUNTRY_NAMES }.toList() + EXTRA_COUNTRY_NAMES
+        } ?: return null
+        val cities = table(folder, "cities", "country subdivision code name") { rows ->
+            rows.map {
                 OrgCity(sharing.text(iso(it.getValue("country"))), it.getValue("subdivision").ifEmpty { null }?.let(sharing::text),
                     sharing.text(it.getValue("code")), it.getValue("name"))
-            },
-            states = states.map {
+            }.toList()
+        } ?: return null
+        val states = table(folder, "subdivisions", "country code name parent") { rows ->
+            rows.map {
                 OrgState(sharing.text(iso(it.getValue("country"))), sharing.text(it.getValue("code")), it.getValue("name"),
                     it.getValue("parent").ifEmpty { null }?.let(sharing::text))
-            },
-        )
+            }.toList()
+        } ?: return null
+        val reference = ChannelReference(version, channels, feeds, logos, regions, countries, cities, states)
         log.info("Read {} channels, {} feeds, {} logos in use, {} cities", reference.channels.size, reference.feeds.size,
             reference.logos.size, reference.cities.size)
         return reference
     }
 
-    private fun table(folder: File, name: String, columns: String): List<Map<String, String>>? {
+    /** What [build] makes of the rows of one table, or null if the table or one of its [columns] is missing. */
+    private fun <T> table(folder: File, name: String, columns: String, build: (Sequence<Map<String, String>>) -> T): T? {
         val file = File(folder, "db_$name.csv")
         if (!file.isFile) {
             log.info("Table {} is missing in the download", name)
             return null
         }
         log.debug("Reading {}", file.name)
-        val table = parseCsv(file.readText(Charsets.UTF_8))
-        val missing = columns.split(' ').filter { it !in table.header }
-        if (missing.isNotEmpty()) {
-            log.info("Table {} lacks the columns {}", name, missing)
-            return null
+        return file.bufferedReader().use { reader ->
+            val table = parseCsv(reader)
+            val missing = columns.split(' ').filter { it !in table.header }
+            if (missing.isNotEmpty()) {
+                log.info("Table {} lacks the columns {}", name, missing)
+                return null
+            }
+            build(table.rows)
         }
-        return table.rows
     }
 }
 
@@ -375,24 +386,36 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
     }
 }
 
-/** Parses the rule tables of Suprnova's shipped CSV files. Python's csv module, for the files we ship. */
-internal class CsvTable(val header: List<String>, val rows: List<Map<String, String>>)
+/** One CSV file. [rows] reads the file while it is walked through, so it works once and only while the file is open. */
+internal class CsvTable(val header: List<String>, val rows: Sequence<Map<String, String>>)
 
-internal fun parseCsv(text: String): CsvTable {
-    val records = ArrayList<List<String>>()
+/** Parses the shipped rule tables and the iptv-org tables as Python's csv module does. Empty lines are skipped. */
+internal fun parseCsv(reader: BufferedReader): CsvTable {
+    val records = records(reader).iterator()
+    if (!records.hasNext()) return CsvTable(emptyList(), emptySequence())
+    val header = records.next()
+    val rows = records.asSequence().filterNot { it.size == 1 && it[0].isEmpty() }
+        .map { record -> header.withIndex().associate { (k, name) -> name to record.getOrElse(k) { "" } } }
+    return CsvTable(header, rows)
+}
+
+/** The fields of each record, one record at a time. */
+private fun records(reader: BufferedReader): Sequence<List<String>> = sequence {
     var row = ArrayList<String>()
     val field = StringBuilder()
     var quoted = false
-    var i = 0
-    while (i < text.length) {
-        val c = text[i]
+    while (true) {
+        val code = reader.read()
+        if (code < 0) break
+        val c = code.toChar()
         when {
             quoted -> if (c == '"') {
-                if (i + 1 < text.length && text[i + 1] == '"') {
+                reader.mark(1)
+                if (reader.read() == '"'.code) {
                     field.append('"')
-                    i++
                 } else {
                     quoted = false
+                    reader.reset()
                 }
             } else {
                 field.append(c)
@@ -405,26 +428,17 @@ internal fun parseCsv(text: String): CsvTable {
             c == '\n' -> {
                 row.add(field.toString())
                 field.setLength(0)
-                records.add(row)
+                yield(row)
                 row = ArrayList()
             }
             c == '\r' -> Unit
             else -> field.append(c)
         }
-        i++
     }
     if (field.isNotEmpty() || row.isNotEmpty()) {
         row.add(field.toString())
-        records.add(row)
+        yield(row)
     }
-    if (records.isEmpty()) return CsvTable(emptyList(), emptyList())
-    val header = records[0]
-    val rows = ArrayList<Map<String, String>>(records.size)
-    for (r in records.subList(1, records.size)) {
-        if (r.size == 1 && r[0].isEmpty()) continue
-        rows.add(header.withIndex().associate { (k, name) -> name to r.getOrElse(k) { "" } })
-    }
-    return CsvTable(header, rows)
 }
 
 private fun list(s: String): List<String> = s.split(';').filter { it.isNotEmpty() }
