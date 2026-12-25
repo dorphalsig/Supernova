@@ -21,6 +21,11 @@ import org.junit.runner.RunWith
 class ReferenceTablesTest {
     @get:Rule val temp = TemporaryFolder()
 
+    private companion object {
+        const val LIMIT_BYTES = 30_000_000L
+        val TABLES = listOf("channels", "feeds", "regions", "logos", "countries", "cities", "subdivisions")
+    }
+
     private fun resource(name: String): String =
         checkNotNull(javaClass.getResource("/iptv-org/$name")) { "missing test resource $name" }.readText(Charsets.UTF_8)
 
@@ -63,21 +68,57 @@ class ReferenceTablesTest {
         assertEquals("golden rows that differ from Python: ${differing.size} of ${golden.size}", emptyList<String>(), differing.take(20))
     }
 
-    @Test fun memoryOfTheTablesIsReported() {
+    /**
+     * Heap kept after garbage collection by reading the folder, with the table [keep] complete and all others reduced
+     * to their header. A place table counts only after it is first used, as the app does.
+     */
+    private fun retainedBytes(folder: File, keep: String): Long {
+        val dir = temp.newFolder()
+        for (name in TABLES) {
+            val source = File(folder, "db_$name.csv")
+            val header = source.useLines { it.first() }
+            File(dir, "db_$name.csv").writeText(if (name == keep) source.readText() else header + "\n")
+        }
         val before = usedMemory()
-        val reference = checkNotNull(RealReferenceReader().read(tables(), 1L))
+        val reference = checkNotNull(RealReferenceReader().read(dir, 1L))
+        touch(reference, keep)
+        return usedMemory() - before
+    }
+
+    /** Uses a place table, which the reader reads only on first use. */
+    private fun touch(reference: ChannelReference, table: String) {
+        val size = when (table) {
+            "logos" -> reference.logos.size
+            "countries" -> reference.countries.size
+            "cities" -> reference.cities.size
+            "subdivisions" -> reference.states.size
+            else -> 0
+        }
+        check(size >= 0)
+    }
+
+    @Test fun memoryOfTheTablesStaysUnderTheLimit() {
+        val folder = tables()
+        val tablesBytes = TABLES.associateWith { retainedBytes(folder, it) }
+        val before = usedMemory()
+        val reference = checkNotNull(RealReferenceReader().read(folder, 1L))
         val index = RealNameIndexMaker().make(reference)
-        val used = usedMemory() - before
-        assertTrue("the tables must hold channels", reference.channels.isNotEmpty())
+        val startup = usedMemory() - before
+        assertTrue("the index must be built", index.isActive(reference.channels.first().id))
+        val sorting = usedMemory() - before
+        TABLES.forEach { touch(reference, it) }
+        val all = usedMemory() - before
         val report = File("build/reports").apply { mkdirs() }.resolve("reference-tables.txt")
         report.writeText(
-            "iptv-org tables read in Kotlin (unit test on the JVM, not the device)\n" +
-                "channels ${reference.channels.size}, feeds ${reference.feeds.size}, logos ${reference.logos.size}, " +
+            "iptv-org tables read in Kotlin (unit test on the JVM, not the device; heap in use after garbage collection)\n" +
+                "rows kept: channels ${reference.channels.size}, feeds ${reference.feeds.size}, logos in use ${reference.logos.size}, " +
                 "cities ${reference.cities.size}, states ${reference.states.size}, countries ${reference.countries.size}\n" +
-                "memory held by the tables, the index and their strings: ${used / 1_000_000} MB " +
-                "(heap in use after garbage collection, measured before and after reading)\n",
+                tablesBytes.entries.joinToString("") { (name, bytes) -> "retained by $name: ${bytes / 1_000_000.0} MB\n" } +
+                "at start (channels, feeds, regions and the index): ${startup / 1_000_000.0} MB\n" +
+                "after the places are first used (all tables and the index): ${all / 1_000_000.0} MB, sorting alone ${sorting / 1_000_000.0} MB\n",
         )
-        assertTrue("the report must name a positive memory", used > 0)
+        assertTrue("the place tables load on first use", startup < all)
+        assertTrue("the tables and the index keep ${startup / 1_000_000} MB at start, the limit is 30 MB", startup < LIMIT_BYTES)
     }
 
     @Test fun shippedRuleTablesAreReadable() {

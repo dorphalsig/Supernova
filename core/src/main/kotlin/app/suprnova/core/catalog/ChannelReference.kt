@@ -8,11 +8,24 @@ import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("catalog")
 
+/**
+ * The iptv-org reference of one download. Logos, countries, cities and states are read on first use, so a sorting
+ * that needs none of them keeps no memory of them.
+ */
 class ChannelReference(val version: Long,                                   // UTC seconds of the download. 0 for EMPTY
-                       val channels: List<OrgChannel>, val feeds: List<OrgFeed>, val logos: List<OrgLogo>,
-                       val regions: Map<String, Set<String>>, val countries: List<OrgCountry>,
-                       val cities: List<OrgCity>, val states: List<OrgState>) {
-    companion object { val EMPTY = ChannelReference(0, emptyList(), emptyList(), emptyList(), emptyMap(), emptyList(), emptyList(), emptyList()) }
+                       val channels: List<OrgChannel>, val feeds: List<OrgFeed>,
+                       private val logosLoader: Lazy<List<OrgLogo>>, val regions: Map<String, Set<String>>,
+                       private val countriesLoader: Lazy<List<OrgCountry>>, private val citiesLoader: Lazy<List<OrgCity>>,
+                       private val statesLoader: Lazy<List<OrgState>>) {
+    val logos: List<OrgLogo> get() = logosLoader.value
+    val countries: List<OrgCountry> get() = countriesLoader.value
+    val cities: List<OrgCity> get() = citiesLoader.value
+    val states: List<OrgState> get() = statesLoader.value
+
+    companion object {
+        val EMPTY = ChannelReference(0, emptyList(), emptyList(), lazyOf(emptyList()), emptyMap(), lazyOf(emptyList()),
+            lazyOf(emptyList()), lazyOf(emptyList()))
+    }
 }
 
 data class OrgChannel(val id: String, val name: String, val altNames: List<String>, val country: String, val categories: List<String>,
@@ -65,43 +78,76 @@ object Areas {                                                              // l
     )
 }
 
-/** Reads the iptv-org tables (db_<name>.csv) of one download folder. */
+/**
+ * Reads the iptv-org tables (db_<name>.csv) of one download folder. Channels, feeds and regions are read now; logos,
+ * countries, cities and states are read from the same folder when first used.
+ *
+ * Memory: equal strings and equal lists are shared, and logos that are not in use or are SVG are dropped, because no
+ * rule and no picture of the app uses them.
+ */
 class RealReferenceReader : ReferenceReader {
     override fun read(folder: File, version: Long): ChannelReference? {
         log.info("Reading the iptv-org tables of version {}", version)
-        val channels = table(folder, "channels", "id name alt_names country categories is_nsfw closed replaced_by") ?: return null
-        val feeds = table(folder, "feeds", "channel id name alt_names is_main broadcast_area") ?: return null
-        val logos = table(folder, "logos", "channel feed in_use format url") ?: return null
+        val channels = table(folder, "channels", CHANNEL_COLUMNS) ?: return null
+        val feeds = table(folder, "feeds", FEED_COLUMNS) ?: return null
         val regions = table(folder, "regions", "code countries") ?: return null
-        val countries = table(folder, "countries", "name code") ?: return null
-        val cities = table(folder, "cities", "country subdivision code name") ?: return null
-        val states = table(folder, "subdivisions", "country code name parent") ?: return null
+        for ((name, columns) in PLACE_COLUMNS) {
+            if (!hasColumns(folder, name, columns)) return null
+        }
+        val sharing = Sharing()
         val reference = ChannelReference(
             version = version,
             channels = channels.map {
-                OrgChannel(it.getValue("id"), it.getValue("name"), list(it.getValue("alt_names")), it.getValue("country"),
-                    list(it.getValue("categories")), it.getValue("is_nsfw") == "TRUE", it.getValue("closed").isNotEmpty(),
-                    it.getValue("replaced_by").ifEmpty { null })
+                OrgChannel(sharing.text(it.getValue("id")), sharing.text(it.getValue("name")), sharing.items(it.getValue("alt_names")),
+                    sharing.text(it.getValue("country")), sharing.items(it.getValue("categories")), it.getValue("is_nsfw") == "TRUE",
+                    it.getValue("closed").isNotEmpty(), it.getValue("replaced_by").ifEmpty { null }?.let(sharing::text))
             },
             feeds = feeds.map {
-                OrgFeed(it.getValue("channel"), it.getValue("id"), it.getValue("name"), list(it.getValue("alt_names")),
-                    it.getValue("is_main") == "TRUE", list(it.getValue("broadcast_area")))
+                OrgFeed(sharing.text(it.getValue("channel")), sharing.text(it.getValue("id")), sharing.text(it.getValue("name")),
+                    sharing.items(it.getValue("alt_names")), it.getValue("is_main") == "TRUE", sharing.items(it.getValue("broadcast_area")))
             },
-            logos = logos.map {
-                OrgLogo(it.getValue("channel"), it.getValue("feed").ifEmpty { null }, it.getValue("in_use") == "TRUE",
-                    it.getValue("format"), it.getValue("url"))
-            },
-            regions = regions.associate { it.getValue("code") to list(it.getValue("countries")).toSet() },
-            countries = countries.map { OrgCountry(it.getValue("code"), it.getValue("name")) },
-            cities = cities.map {
-                OrgCity(it.getValue("country"), it.getValue("subdivision").ifEmpty { null }, it.getValue("code"), it.getValue("name"))
-            },
-            states = states.map {
-                OrgState(it.getValue("country"), it.getValue("code"), it.getValue("name"), it.getValue("parent").ifEmpty { null })
-            },
+            logosLoader = lazy { readLogos(folder) },
+            regions = regions.associate { sharing.text(it.getValue("code")) to sharing.items(it.getValue("countries")).toSet() },
+            countriesLoader = lazy { readCountries(folder) },
+            citiesLoader = lazy { readCities(folder) },
+            statesLoader = lazy { readStates(folder) },
         )
-        log.info("Read {} channels, {} feeds, {} logos", reference.channels.size, reference.feeds.size, reference.logos.size)
+        log.info("Read {} channels and {} feeds; places and logos load on first use", reference.channels.size, reference.feeds.size)
         return reference
+    }
+
+    private fun readLogos(folder: File): List<OrgLogo> {
+        val sharing = Sharing()
+        val rows = checkNotNull(table(folder, "logos", "channel feed in_use format url"))
+        val logos = rows.filter { it.getValue("in_use") == "TRUE" && it.getValue("format") != "SVG" }.map {
+            OrgLogo(sharing.text(it.getValue("channel")), it.getValue("feed").ifEmpty { null }?.let(sharing::text), true,
+                sharing.text(it.getValue("format")), it.getValue("url"))
+        }
+        log.info("Read {} logos in use", logos.size)
+        return logos
+    }
+
+    private fun readCountries(folder: File): List<OrgCountry> {
+        val sharing = Sharing()
+        return checkNotNull(table(folder, "countries", "name code")).map {
+            OrgCountry(sharing.text(it.getValue("code")), it.getValue("name"))
+        }
+    }
+
+    private fun readCities(folder: File): List<OrgCity> {
+        val sharing = Sharing()
+        return checkNotNull(table(folder, "cities", "country subdivision code name")).map {
+            OrgCity(sharing.text(it.getValue("country")), it.getValue("subdivision").ifEmpty { null }?.let(sharing::text),
+                sharing.text(it.getValue("code")), it.getValue("name"))
+        }
+    }
+
+    private fun readStates(folder: File): List<OrgState> {
+        val sharing = Sharing()
+        return checkNotNull(table(folder, "subdivisions", "country code name parent")).map {
+            OrgState(sharing.text(it.getValue("country")), sharing.text(it.getValue("code")), it.getValue("name"),
+                it.getValue("parent").ifEmpty { null }?.let(sharing::text))
+        }
     }
 
     private fun table(folder: File, name: String, columns: String): List<Map<String, String>>? {
@@ -119,32 +165,88 @@ class RealReferenceReader : ReferenceReader {
         }
         return table.rows
     }
+
+    /** Checks only the first line, so that a table read later is known to be complete. */
+    private fun hasColumns(folder: File, name: String, columns: String): Boolean {
+        val file = File(folder, "db_$name.csv")
+        if (!file.isFile) return false.also { log.info("Table {} is missing in the download", name) }
+        val header = file.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty() } + "\n"
+        val missing = columns.split(' ').filter { it !in parseCsv(header).header }
+        if (missing.isNotEmpty()) log.info("Table {} lacks the columns {}", name, missing)
+        return missing.isEmpty()
+    }
+
+    private companion object {
+        const val CHANNEL_COLUMNS = "id name alt_names country categories is_nsfw closed replaced_by"
+        const val FEED_COLUMNS = "channel id name alt_names is_main broadcast_area"
+        val PLACE_COLUMNS = listOf(
+            "logos" to "channel feed in_use format url",
+            "countries" to "name code",
+            "cities" to "country subdivision code name",
+            "subdivisions" to "country code name parent",
+        )
+    }
 }
 
+/** Keeps one String and one List for each equal value, while one table is read. */
+private class Sharing {
+    private val texts = HashMap<String, String>()
+    private val lists = HashMap<List<String>, List<String>>()
+
+    fun text(value: String): String = texts.getOrPut(value) { value }
+
+    fun items(value: String): List<String> {
+        val items = list(value).map { text(it) }
+        return if (items.isEmpty()) emptyList() else lists.getOrPut(items) { items }
+    }
+}
+
+/** Builds the [NameIndex] of one reference. One index is made for each sorting and each guide round. */
 class RealNameIndexMaker : NameIndexMaker {
     override fun make(reference: ChannelReference): NameIndex = ReferenceNames(reference)
 }
 
-/** The index of rules.Reference: channel names, feeds, areas and call signs, each mapped to channel ids. */
+/**
+ * The lookup of rules.Reference: channel names, feeds, areas and call signs, each mapped to the ids of the channels
+ * that carry it. Postings are arrays, so each key costs one array, not a set of its own.
+ */
+internal class Postings(private val map: Map<String, Array<String>>) {
+    /** The ids for [key], or an empty list. */
+    operator fun get(key: String): List<String> = map[key]?.asList() ?: emptyList()
+}
+
+/** Collects ids per key while the index is built; [freeze] turns it into [Postings]. */
+internal class PostingsBuilder(private val keys: MutableMap<String, String>) {
+    private val map = HashMap<String, MutableSet<String>>()
+
+    /** Adds [id] under [key]. Equal keys of all builders share one String, which saves memory. */
+    fun add(key: String, id: String) {
+        map.getOrPut(keys.getOrPut(key) { key }) { HashSet() }.add(id)
+    }
+
+    fun freeze(): Postings = Postings(map.mapValues { (_, ids) -> ids.toTypedArray() })
+}
+
+/** The index of rules.Reference. Only the columns that the rules read are used. */
 private class ReferenceNames(reference: ChannelReference) : NameIndex {
     private val channels: Map<String, OrgChannel> = reference.channels.associateBy { it.id }
-    private val regions = reference.regions
-    private val area = HashMap<String, MutableSet<String>>()
-    private val exact = HashMap<String, MutableSet<String>>()
-    private val loose = HashMap<String, MutableSet<String>>()
-    private val soft = HashMap<String, MutableSet<String>>()
-    private val feed = HashMap<String, MutableSet<String>>()
-    private val region = HashMap<String, MutableSet<String>>()
-    private val call = HashMap<String, MutableSet<String>>()
-    private val station = HashMap<String, MutableSet<String>>()
+    private val regions: Map<String, Set<String>> = reference.regions
     private val active: Set<String> = channels.values.filter { !it.isClosed && it.replacedBy == null }.map { it.id }.toSet()
+    private val area: Postings
+    private val exact: Postings
+    private val loose: Postings
+    private val soft: Postings
+    private val feed: Postings
+    private val region: Postings
+    private val call: Postings
+    private val station: Postings
     private val firstWords: Map<Pair<String, String>, Set<String>> by lazy {
         val map = HashMap<Pair<String, String>, MutableSet<String>>()
         for (id in active) {
             val c = channels.getValue(id)
             for (n in listOf(c.name) + c.altNames) {
                 val t = NameRules.tokens(n)
-                for (k in 1 until t.size) add(map, countryOf(id) to t.take(k).joinToString(""), id)
+                for (k in 1 until t.size) map.getOrPut(countryOf(id) to t.take(k).joinToString("")) { HashSet() }.add(id)
             }
         }
         map
@@ -152,31 +254,47 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
 
     init {
         val started = System.nanoTime()
+        val keys = HashMap<String, String>()
+        val areaB = PostingsBuilder(keys)
+        val exactB = PostingsBuilder(keys)
+        val looseB = PostingsBuilder(keys)
+        val softB = PostingsBuilder(keys)
+        val feedB = PostingsBuilder(keys)
+        val regionB = PostingsBuilder(keys)
+        val callB = PostingsBuilder(keys)
+        val stationB = PostingsBuilder(keys)
         for (f in reference.feeds) {
             if (f.channel !in channels) continue
             val m = FEED_STATION.matcher(f.name)
-            if (m.lookingAt() && f.channel.endsWith(".us")) add(station, checkNotNull(m.group(1)), f.channel)
-            for (a in f.broadcastArea) add(area, f.channel, a)
+            if (m.lookingAt() && f.channel.endsWith(".us")) stationB.add(checkNotNull(m.group(1)), f.channel)
+            for (a in f.broadcastArea) areaB.add(f.channel, a)
             val base = channels.getValue(f.channel).name
             val names = listOf("$base ${f.name}") + f.altNames
-            if (!f.isMain) for (n in names) for (k in NameRules.keys(n, true).toList()) add(feed, k, f.channel)
+            if (!f.isMain) for (n in names) for (k in NameRules.keys(n, true).toList()) feedB.add(k, f.channel)
         }
         for (c in channels.values) {
             for (n in listOf(c.name) + c.altNames) {
                 val (e, l) = NameRules.keys(n, true)
-                add(exact, e, c.id)
-                add(loose, l, c.id)
-                add(soft, NameRules.softKey(n, true), c.id)
+                exactB.add(e, c.id)
+                looseB.add(l, c.id)
+                softB.add(NameRules.softKey(n, true), c.id)
                 val w = words(n)
                 var k = w.size
                 while (k > 1 && NameRules.fold(w[k - 1]) in NameRules.REGION_WORDS) k--
-                if (k < w.size) add(region, NameRules.keys(w.take(k).joinToString(" "), true).second, c.id)
+                if (k < w.size) regionB.add(NameRules.keys(w.take(k).joinToString(" "), true).second, c.id)
             }
             val m = CHANNEL_CALL.matcher(c.name)
-            if (m.lookingAt() && c.id.endsWith(".us")) add(call, checkNotNull(m.group(1)), c.id)
+            if (m.lookingAt() && c.id.endsWith(".us")) callB.add(checkNotNull(m.group(1)), c.id)
         }
-        log.debug("Name index: {} exact, {} loose, {} feed keys, {} active channels, {} ms", exact.size, loose.size, feed.size,
-            active.size, (System.nanoTime() - started) / 1_000_000)
+        area = areaB.freeze()
+        exact = exactB.freeze()
+        loose = looseB.freeze()
+        soft = softB.freeze()
+        feed = feedB.freeze()
+        region = regionB.freeze()
+        call = callB.freeze()
+        station = stationB.freeze()
+        log.debug("Name index built for {} active channels in {} ms", active.size, (System.nanoTime() - started) / 1_000_000)
     }
 
     override fun find(name: ParsedName, area: Set<String>): IndexMatch {
@@ -198,7 +316,7 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
                 Triple("soft name", soft, NameRules.softKey(q.name)))
             for ((rule, table, key) in steps) {
                 if (key.length < 3 || rule == "area" && !country.isNullOrEmpty()) continue
-                val c = table[key].orEmpty().filter { it in active && countryOf(it) in home }
+                val c = table[key].filter { it in active && countryOf(it) in home }
                 if (c.size == 1) return IndexMatch(c[0], rule)
                 if (c.isNotEmpty()) {
                     val own = ownName(q, home)
@@ -214,7 +332,7 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
         val country = name.country
         if (country.isNullOrEmpty()) return IndexMatch(null, "no country")
         name.callSign?.let { sign ->
-            val c = call[sign].orEmpty()
+            val c = call[sign]
             return if (c.size == 1) IndexMatch(c.first(), "call sign") else IndexMatch(null, "call sign unknown")
         }
         val forms = mutableListOf(name.key to name.looseKey)
@@ -222,16 +340,12 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
         if (short != forms[0]) forms.add(short)
         for (scope in listOf("home", "broadcast")) {
             for ((key, looseKey) in forms) {
-                val tables = listOf(
-                    "exact" to exact[key].orEmpty(),
-                    "loose" to loose[looseKey].orEmpty(),
-                    "feed" to feed[key].orEmpty() + feed[looseKey].orEmpty(),
-                )
+                val tables = listOf("exact" to exact[key], "loose" to loose[looseKey], "feed" to feed[key] + feed[looseKey])
                 for ((rule, ids) in tables) {
                     var c: List<String> = if (scope == "home") ids.filter { countryOf(it) == country }
                         else ids.filter { seenIn(it, country) }
                     c = c.filter { it in active }.ifEmpty { c }
-                    if (scope == "broadcast" && region[looseKey].orEmpty().any { it in active && seenIn(it, country) }) {
+                    if (scope == "broadcast" && region[looseKey].any { it in active && seenIn(it, country) }) {
                         return IndexMatch(null, "regional version exists")   // Colors (India) or Colors MENA: ask the user
                     }
                     if (c.size == 1) {
@@ -247,14 +361,14 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
 
     override fun seenIn(channel: String, country: String): Boolean {
         val iso = if (country == "UK") "GB" else country
-        val a = area[channel].orEmpty()
+        val a = area[channel]
         if (a.any { it.startsWith("s/$iso-") }) return true
         return a.any { it in setOf("c/$country", "c/$iso", "r/WW") } ||
             a.any { it.startsWith("r/") && iso in regions[it.substring(2)].orEmpty() }
     }
 
     override fun sameName(name: ParsedName): Set<String> =
-        (exact[name.key].orEmpty() + loose[name.looseKey].orEmpty()).filter { it in active }.toSet()
+        (exact[name.key] + loose[name.looseKey]).filter { it in active }.toSet()
 
     override fun sharedTypes(name: ParsedName, groups: Map<String, String>): Set<String> {
         for (q in listOf(name) + NameRules.variants(name.name).mapNotNull { NameRules.plain(it) }) {
@@ -271,29 +385,25 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
         return if (types.isEmpty()) emptySet() else types.reduce { a, b -> a intersect b }
     }
 
-    override fun stations(callSign: String): Set<String> = station[callSign].orEmpty()
+    override fun stations(callSign: String): Set<String> = station[callSign].toSet()
 
     override fun channel(id: String): OrgChannel? = channels[id]
 
     override fun isActive(id: String): Boolean = id in active
 
+    /** The browse groups of a channel's iptv-org categories. Categories without a group are skipped. */
     private fun typesOf(id: String, groups: Map<String, String>): Set<String> =
         channels.getValue(id).categories.mapNotNull { groups[it] }.toSet()
 
-    private fun ownName(name: ParsedName, home: Set<String>): String? {
-        val c = exact[name.key].orEmpty().filter {
+    /** The one active channel of this country whose main name, not an alternative one, is [name]. */
+    private fun ownName(name: ParsedName, home: Set<String>): String? =
+        exact[name.key].filter {
             it in active && countryOf(it) in home && NameRules.keys(channels.getValue(it).name, true).first == name.key
-        }
-        return c.singleOrNull()
-    }
+        }.singleOrNull()
 
     private fun countryOf(id: String): String = id.substringAfterLast('.').uppercase()
 
     private fun words(s: String): MutableList<String> = WHITESPACE.split(s.trim()).filter { it.isNotEmpty() }.toMutableList()
-
-    private fun <K> add(table: MutableMap<K, MutableSet<String>>, key: K, id: String) {
-        table.getOrPut(key) { HashSet() }.add(id)
-    }
 
     companion object {
         private val FEED_STATION: Pattern = Pattern.compile("([KW][A-Z]{2,3})(?:-(?:TV|DT|CD|LD))?$", Pattern.UNICODE_CHARACTER_CLASS)
