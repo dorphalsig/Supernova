@@ -4,9 +4,11 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.images.LetterLogo
+import app.suprnova.core.sync.ListSteps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -20,7 +22,8 @@ class CoreGraphTest {
         assertNotNull(graph.viewModels)
         graph.dailyWork.schedule()
         assertEquals(LetterLogo, graph.channelLogo)
-        assertEquals(emptyList<Any>(), graph.listSteps + graph.sortSteps + graph.guideSteps + graph.cleanupStep)
+        assertEquals(emptyList<Any>(), graph.sortSteps + graph.guideSteps + graph.cleanupStep)
+        assertTrue(graph.listSteps.single() is ListSteps)
     }
 
     @Test

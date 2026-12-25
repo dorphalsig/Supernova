@@ -1,6 +1,15 @@
 package app.suprnova.core.graph
 
+import app.suprnova.core.sync.ListSteps
 import app.suprnova.core.sync.StepRunner
 
-/** Empty until the task of these sync steps is done. */
-internal fun listStepsPart(graph: CoreGraph): List<StepRunner> = emptyList()
+internal fun listStepsPart(graph: CoreGraph): List<StepRunner> = listOf(
+    ListSteps(
+        connections = graph.connections,
+        servers = graph.servers,
+        api = { graph.xcApi },
+        catalog = { graph.catalogStore },
+        accounts = { graph.accountStore },
+        now = graph.now,
+    ),
+)
