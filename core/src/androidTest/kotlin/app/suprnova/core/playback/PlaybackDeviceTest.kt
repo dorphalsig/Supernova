@@ -1,12 +1,15 @@
 package app.suprnova.core.playback
 
 import android.content.Context
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AccountStatus
 import app.suprnova.core.common.ListingId
@@ -39,28 +42,35 @@ import app.suprnova.core.storage.PlayableListing
 import app.suprnova.core.xc.Ready
 import app.suprnova.core.xc.StreamAddress
 import app.suprnova.fakeprovider.FakeProvider
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /** Do the decoders of a device show the picture of a channel, for both formats? */
 @RunWith(AndroidJUnit4::class)
 class PlaybackDeviceTest {
-    @get:Rule val compose = createComposeRule()
+    // Not createComposeRule: at its end it uses the player on the thread of the test. The player refuses that, and the
+    // error hides the result of the test.
+    private val screen = ActivityScenario.launch(ComponentActivity::class.java)
     private val provider = FakeProvider()
     private val holder = PlayerHolder()
     private val main = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     @After fun close() {
-        compose.runOnUiThread { holder.player?.release() }
+        val player = holder.player
+        screen.close()
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { player?.release() }
         provider.close()
     }
 
@@ -69,15 +79,17 @@ class PlaybackDeviceTest {
     @Test fun anHlsChannelPlays() = play(StreamFormat.HLS)
 
     private fun play(format: StreamFormat) {
-        compose.setContent { RealVideoArea(holder).Show(Modifier.size(320.dp, 180.dp)) }
         val tuner = tuner(format)
         val list = OpenList(ChannelList.All(listOf(Scope.Everything)), onlyWithGuide = false)
-        compose.runOnUiThread { tuner.tune(Filter(ProfileId(1), showsAdult = false, kidsOnly = false, ageLimit = null), TitleId(1), list) }
+        screen.onActivity { activity ->
+            activity.setContent { RealVideoArea(holder).Show(Modifier.size(320.dp, 180.dp)) }
+            tuner.tune(Filter(ProfileId(1), showsAdult = false, kidsOnly = false, ageLimit = null), TitleId(1), list)
+        }
         // An emulator without hardware support decodes slowly. A channel that fails says so earlier.
-        compose.waitUntil(timeoutMillis = 60_000) { tuner.state.value is PlayerState.Playing || tuner.state.value is PlayerState.Stopped }
-        assertTrue("${tuner.state.value}", tuner.state.value is PlayerState.Playing)
+        val end = runBlocking { withTimeout(60.seconds) { tuner.state.first { it is PlayerState.Playing || it is PlayerState.Stopped } } }
+        assertTrue("$end", end is PlayerState.Playing)
         assertTrue(tuner.stream.value!!.hasVideo)
-        compose.runOnUiThread { tuner.stop() }
+        screen.onActivity { tuner.stop() }
     }
 
     private fun tuner(format: StreamFormat): RealTuner {
