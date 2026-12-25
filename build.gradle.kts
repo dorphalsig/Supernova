@@ -17,3 +17,8 @@ subprojects {
         repo?.let { systemProperty("robolectric.dependency.repo.url", it) }
     }
 }
+
+// The shared test helpers bring Robolectric. On a device, Espresso would take its stand-in for the main thread and fail.
+subprojects {
+    configurations.matching { it.name.endsWith("AndroidTestRuntimeClasspath") }.configureEach { exclude(group = "org.robolectric") }
+}
