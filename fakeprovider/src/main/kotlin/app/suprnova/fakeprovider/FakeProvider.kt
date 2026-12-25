@@ -38,6 +38,9 @@ class FakeProvider(
     private val active = CopyOnWriteArrayList<Active>()
     private val login = LinkedHashMap<String, Any?>()
     private val streaming = AtomicInteger()
+
+    /** Connections given to streams whose body has not started yet: when each one lapses. Guarded by itself. */
+    private val reserved = ArrayList<Long>()
     private val catalogRequests = AtomicInteger()
 
     @Volatile
@@ -53,7 +56,10 @@ class FakeProvider(
     @Volatile var maxConnections = 1
     @Volatile var refusalCode = 403
 
-    /** Whether list and guide requests count towards the limit, as with some providers. */
+    /**
+     * Whether category, list and guide requests use connections too, as with some providers: they count in
+     * `active_cons` and are refused above the limit. Off, as with the provider that was measured.
+     */
     @Volatile var catalogCounts = false
 
     /** Adds wrong and odd entries to categories, lists and both guides. */
@@ -73,6 +79,7 @@ class FakeProvider(
         log.info("fake provider listens on port ${server.port}, redirects go to port ${other.port}")
     }
 
+    /** The port of the first server. */
     val port: Int get() = server.port
 
     /** The server address to type into the app when it runs on this machine. */
@@ -125,6 +132,7 @@ class FakeProvider(
         log.info("reset")
     }
 
+    /** What is switched on, as `/fake` shows it. */
     fun state(): String = "faults: ${active.filter { it.times != 0 }}, login: ${synchronized(login) { login.toString() }}, " +
         "maxConnections: $maxConnections, otherDevices: $otherDevices, streaming: ${streaming.get()}, " +
         "catalogCounts: $catalogCounts, brokenEntries: $brokenEntries, gzipGuide: $gzipGuide"
@@ -210,6 +218,8 @@ class FakeProvider(
         if (endpoint == Endpoint.STREAM) return stream(path, fault)
         if (endpoint == Endpoint.LOGIN) return bytes(userInfo().toByteArray(), JSON, fault)
 
+        val connection = if (!catalogCounts) null else takeConnection() ?: return refuse("$endpoint")
+
         val base = url.newBuilder().encodedPath("/").query(null).build().toString().removeSuffix("/")
         val category = url.queryParameter("category_id")
         val action = url.queryParameter("action")
@@ -236,14 +246,14 @@ class FakeProvider(
             endpoint == Endpoint.GUIDE -> "text/xml"
             else -> JSON
         }
-        return counted(bytes(sent, type, fault), catalogRequests)
+        return counted(bytes(sent, type, fault), connection)
     }
 
     private fun userInfo(): String {
         val info = linkedMapOf<String, Any?>(
             "username" to USER, "auth" to 1, "status" to "Active",
             "exp_date" to "${Instant.now().epochSecond + 365 * 86_400}", "max_connections" to "$maxConnections",
-            "active_cons" to "${streaming.get() + otherDevices}", "allowed_output_formats" to listOf("m3u8", "ts"),
+            "active_cons" to "${inUse()}", "allowed_output_formats" to listOf("m3u8", "ts"),
         )
         val changed = synchronized(login) { LinkedHashMap(login) }
         info.putAll(changed)
@@ -251,6 +261,11 @@ class FakeProvider(
         val server = mapOf("url" to "other.invalid", "port" to "80", "timezone" to "UTC")
         return json(if (changed["user_info"] === Missing) mapOf("server_info" to server) else mapOf("user_info" to info, "server_info" to server))
             .toString()
+    }
+
+    private fun refuse(what: String): MockResponse {
+        log.info("refuses $what: ${inUse()} of $maxConnections connections in use")
+        return status(refusalCode)
     }
 
     private fun status(code: Int) = MockResponse.Builder().code(code).build()
@@ -284,46 +299,63 @@ class FakeProvider(
     }
 
     /** Counts the request as running until its body is sent. */
-    private fun counted(response: MockResponse, counter: AtomicInteger): MockResponse {
-        val body = response.body ?: return response
+    private fun counted(response: MockResponse, connection: Long?): MockResponse {
+        val body = response.body
         // A stalled answer never ends, so it would hold its connection for good.
-        if (response.onResponseBody == SocketEffect.Stall) return response
-        counter.incrementAndGet()
+        if (body == null || response.onResponseBody == SocketEffect.Stall) {
+            connection?.let(::giveBack)
+            return response
+        }
+        synchronized(reserved) {
+            reserved.remove(connection)
+            catalogRequests.incrementAndGet()
+        }
         return response.newBuilder().body(object : MockResponseBody {
             override val contentLength = body.contentLength
             override fun writeTo(sink: BufferedSink) = try {
                 body.writeTo(sink)
             } finally {
-                counter.decrementAndGet()
+                catalogRequests.decrementAndGet()
                 Unit
             }
         }).build()
     }
 
-    private fun inUse() = streaming.get() + otherDevices + if (catalogCounts) catalogRequests.get() else 0
+    private fun inUse(): Int = synchronized(reserved) {
+        reserved.removeAll { it < System.nanoTime() }
+        streaming.get() + reserved.size + otherDevices + if (catalogCounts) catalogRequests.get() else 0
+    }
 
-    /** A player that changes the channel closes one stream just before it opens the next one. */
-    private fun roomForStream(): Boolean {
+    /**
+     * Waits for a free connection and takes it, checked and counted in one step. null if none gets free.
+     * The wait is for a player that changes the channel: it closes one stream just before the next one.
+     * A connection that is taken for a body that never starts lapses after a while.
+     */
+    private fun takeConnection(): Long? {
         val end = System.nanoTime() + 600_000_000
-        while (inUse() >= maxConnections) {
-            if (otherDevices >= maxConnections || System.nanoTime() > end) return false
+        while (true) {
+            synchronized(reserved) {
+                if (inUse() < maxConnections) return (System.nanoTime() + RESERVATION).also { reserved.add(it) }
+            }
+            if (otherDevices >= maxConnections || System.nanoTime() > end) return null
             Thread.sleep(20)
         }
-        return true
+    }
+
+    private fun giveBack(connection: Long) {
+        synchronized(reserved) { reserved.remove(connection) }
     }
 
     private fun stream(path: List<String>, fault: Fault?): MockResponse {
         val file = path.getOrNull(3) ?: return status(404)
         val id = file.substringBefore('.').toIntOrNull()?.takeIf { it in 1..Catalog.CHANNELS } ?: return status(404)
-        if (!roomForStream()) {
-            log.info("refuses channel $id: ${inUse()} of $maxConnections connections in use")
-            return status(refusalCode)
-        }
+        val connection = takeConnection() ?: return refuse("channel $id")
         val radio = id == Catalog.RADIO_CHANNEL
         return when (file.substringAfter('.')) {
-            "ts" -> live(radio, fault)
-            "m3u8" -> bytes(playlist(id).toByteArray(), "application/vnd.apple.mpegurl", fault)
-            else -> status(404)
+            "ts" -> live(radio, fault, connection)
+            // An HLS viewer holds no connection here: it only needs a free one.
+            "m3u8" -> bytes(playlist(id).toByteArray(), "application/vnd.apple.mpegurl", fault).also { giveBack(connection) }
+            else -> status(404).also { giveBack(connection) }
         }
     }
 
@@ -346,12 +378,15 @@ class FakeProvider(
      * MPEG-TS without a length: two segments at once, then at the speed of playback. A Stall or BreakOff
      * comes after those two segments, a Truncated stream ends after one clip.
      */
-    private fun live(radio: Boolean, fault: Fault?): MockResponse {
+    private fun live(radio: Boolean, fault: Fault?, connection: Long): MockResponse {
         val body = object : MockResponseBody {
             override val contentLength = -1L
 
             override fun writeTo(sink: BufferedSink) {
-                streaming.incrementAndGet()
+                synchronized(reserved) {
+                    reserved.remove(connection)
+                    streaming.incrementAndGet()
+                }
                 var counted = true
                 try {
                     var index = 0L
@@ -454,10 +489,12 @@ class FakeProvider(
     }
 
     companion object {
+        /** The only login that the fake accepts. */
         const val USER = "testuser"
         const val PASSWORD = "testpass"
         private const val JSON = "application/json"
         private const val HEAD_START = 2L
+        private const val RESERVATION = 2_000_000_000L
         private val log = Logger.getLogger("fakeprovider")
 
         /** This computer's address in the home network, which an emulator reaches as a second host. */
