@@ -25,8 +25,10 @@ if [ "${1:-}" = emulator ]; then
 fi
 "$M" --sdk_root="$SDK" "${packages[@]}" >/dev/null
 
-# Where Maven Central does not answer, as in Claude's cloud sessions, use Google's copy of it.
-if ! curl -fsS -o /dev/null https://repo.maven.apache.org/maven2/junit/junit/4.13.2/junit-4.13.2.pom; then
+# Use Google's copy of Maven Central in Claude's cloud sessions, and wherever a real jar does not download. In the
+# cloud Central fails only at times and for some jars, so a check there can pass and the build still fail.
+if [ -n "${CCR_AGENT_PROXY_ENABLED:-}" ] ||
+    ! curl -fsS -o /dev/null https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-stdlib/2.4.21/kotlin-stdlib-2.4.21.jar; then
     mirror=https://maven-central.storage-download.googleapis.com/maven2/
     mkdir -p ~/.gradle/init.d
     cat > ~/.gradle/init.d/mirror.gradle <<GRADLE
