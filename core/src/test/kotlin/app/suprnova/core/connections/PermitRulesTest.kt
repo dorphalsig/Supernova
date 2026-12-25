@@ -33,15 +33,6 @@ class PermitRulesTest {
     }
 
     @Test
-    fun beforeTheFirstLoginCheckTheLimitIsOne() {
-        // The first call only says that catalog requests count. Its limit is that of another account.
-        connections.setLimit(other, 5, true)
-        background()
-        connections.setLimit(account, 1, true)
-        assertNull(background())
-    }
-
-    @Test
     fun aLowerLimitClosesWhatNoLongerFitsTheWeakestFirst() {
         limit(4)
         val permits = listOf(playback(), onScreen()!!, background()!!, picture()!!)

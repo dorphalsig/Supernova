@@ -5,6 +5,7 @@ import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.FakeProvider
 import app.suprnova.fakeprovider.Fault
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.InetAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
@@ -221,6 +222,21 @@ class OneSocketTest {
         waiting.cancel()
         val failure = assertThrows(ExecutionException::class.java) { cancelled.get(5, TimeUnit.SECONDS) }
         assertFalse(failure.cause is PermitGoneException)
+        first.close()
+        later { sender.get(channel(3)).close() }.get(5, TimeUnit.SECONDS)
+        assertEquals(listOf("live/1.ts", "live/3.ts"), provider.requests)
+    }
+
+    /** The player interrupts its loading thread when it stops. */
+    @Test
+    fun anInterruptedRequestStopsWaiting() {
+        val sender = connections.openForPlayback(account).requests(plain)
+        val first = sender.get(channel(1))
+        val ended = CompletableFuture<Throwable>()
+        val waiting = thread(isDaemon = true) { ended.complete(runCatching { sender.get(channel(2)) }.exceptionOrNull()) }
+        Thread.sleep(200)
+        waiting.interrupt()
+        assertTrue(ended.get(5, TimeUnit.SECONDS) is InterruptedIOException)
         first.close()
         later { sender.get(channel(3)).close() }.get(5, TimeUnit.SECONDS)
         assertEquals(listOf("live/1.ts", "live/3.ts"), provider.requests)
