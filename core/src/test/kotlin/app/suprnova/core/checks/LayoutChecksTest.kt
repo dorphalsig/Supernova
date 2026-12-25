@@ -245,7 +245,7 @@ class LayoutChecksTest : ScreenChecks() {
     fun aFullGridReportsItsTime() {
         @Composable
         fun Grid(name: String) {
-            for (row in 1..10) {
+            for (row in 1..8) {
                 Part("channel_$row", 0.0, 60.0 * row, 208.0, 56.0) { BasicText(name, style = TextStyle(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 for (cell in 1..5) Part("program_${row}_$cell", 212.0 + 70 * (cell - 1), 60.0 * row, 66.0, 56.0, Modifier.clickable { }) {
                     BasicText(name, style = TextStyle(fontSize = 16.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -253,9 +253,9 @@ class LayoutChecksTest : ScreenChecks() {
             }
         }
         val report = measureLayout(Device.TABLET, null, setOf("settings_notice"), listOf(screen("grid", long = { Grid(LONG_NAME) }) { Grid("Norda News") }))
-        assertTrue("${report.faults}", report.faults.all { "over the lower edge" in it })
+        assertTrue("${report.faults}", report.faults.isEmpty())
         assertEquals(16, report.drawn)
-        println("A grid of 60 parts in ${report.drawn} drawings and 1 picture: ${report.took}")
+        println("A grid of 48 parts in ${report.drawn} drawings and 1 picture: ${report.took}")
     }
 }
 

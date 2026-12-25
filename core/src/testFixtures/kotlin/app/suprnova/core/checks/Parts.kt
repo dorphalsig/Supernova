@@ -79,7 +79,7 @@ internal class Part(val node: SemanticsNode, area: SemanticsNode, density: Float
     fun isInside(other: Part) = node.above.any { it.id == other.node.id }
 
     private fun rect(it: Rect) =
-        Box(((it.left - corner.x) / scale).toDouble(), ((it.top - corner.y) / scale).toDouble(), (it.width / scale).toDouble(), (it.height / scale).toDouble())
+        Box(((it.left - corner.x) / scale).toDouble(), ((it.top - corner.y) / scale).toDouble(), (it.width / scale).coerceAtLeast(0f).toDouble(), (it.height / scale).coerceAtLeast(0f).toDouble())
 }
 
 /** How the text of an element is laid out, or null if it is no text or a text field, whose content may scroll. */
