@@ -9,6 +9,7 @@ import app.suprnova.core.storage.RealCatalogStore
 import app.suprnova.core.storage.RealHostStore
 import app.suprnova.core.storage.RealJobStore
 import app.suprnova.core.storage.RealPictureStore
+import app.suprnova.core.storage.RealProgramStore
 import app.suprnova.core.storage.RealSettings
 import app.suprnova.core.storage.RealTitleStore
 import app.suprnova.core.storage.RealUserStore
@@ -41,6 +42,9 @@ class StoragePartsTest {
 
     @Test
     fun theGraphGivesTheRealUserStore() = assertTrue(graph.userStore is RealUserStore)
+
+    @Test
+    fun theGraphGivesTheRealProgramStore() = assertTrue(graph.programStore is RealProgramStore)
 
     @Test
     fun theGraphGivesTheRealSmallStores() {
