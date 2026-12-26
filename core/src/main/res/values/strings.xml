@@ -137,6 +137,7 @@
     <string name="common_quality_fhd">Full HD</string>
     <string name="common_quality_4k">4K</string>
     <string name="common_quality_8k">8K</string>
+    <string name="common_not_built">Not built yet</string>
 
     <!-- setup -->
     <string name="setup_low_memory_title">This device has little memory</string>

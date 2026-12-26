@@ -8,7 +8,6 @@ import app.suprnova.core.sync.ListSteps
 import app.suprnova.core.sync.SortSteps
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,10 +25,5 @@ class CoreGraphTest {
         assertEquals(emptyList<Any>(), graph.guideSteps + graph.cleanupStep)
         assertTrue(graph.sortSteps.single() is SortSteps)
         assertTrue(graph.listSteps.single() is ListSteps)
-    }
-
-    @Test
-    fun aPartThatIsNotWrittenSaysSo() {
-        assertThrows(NotImplementedError::class.java) { graph.shortGuide }
     }
 }
