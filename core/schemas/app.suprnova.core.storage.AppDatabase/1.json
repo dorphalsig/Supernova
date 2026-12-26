@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "e5d33c3240a39391ce5d23b7cddfab64",
+    "identityHash": "4e8424d4fd6786fadf3a35ff16957c45",
     "entities": [
       {
         "tableName": "account",
@@ -1785,7 +1785,7 @@
       },
       {
         "tableName": "saved_entry",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `account_id` INTEGER NOT NULL, `type` INTEGER NOT NULL, `provider_id` INTEGER NOT NULL, `raw_name` TEXT NOT NULL, `name` TEXT NOT NULL, `year` INTEGER, `country` TEXT, `feed` TEXT NOT NULL DEFAULT '', `guide_id` TEXT, `iptv_org_channel` TEXT, `tmdb_id` INTEGER, `added` INTEGER, `picture` TEXT, `stand_in_id` INTEGER, `title_id` INTEGER, FOREIGN KEY(`account_id`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`stand_in_id`) REFERENCES `saved_entry`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`title_id`) REFERENCES `title`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `account_id` INTEGER NOT NULL, `type` INTEGER NOT NULL, `provider_id` INTEGER NOT NULL, `raw_name` TEXT NOT NULL, `year` INTEGER, `country` TEXT, `feed` TEXT NOT NULL DEFAULT '', `guide_id` TEXT, `iptv_org_channel` TEXT, `tmdb_id` INTEGER, `added` INTEGER, `picture` TEXT, `stand_in_id` INTEGER, `title_id` INTEGER, FOREIGN KEY(`account_id`) REFERENCES `account`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`stand_in_id`) REFERENCES `saved_entry`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL , FOREIGN KEY(`title_id`) REFERENCES `title`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -1814,12 +1814,6 @@
           {
             "fieldPath": "rawName",
             "columnName": "raw_name",
-            "affinity": "TEXT",
-            "notNull": true
-          },
-          {
-            "fieldPath": "name",
-            "columnName": "name",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -2191,7 +2185,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'e5d33c3240a39391ce5d23b7cddfab64')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '4e8424d4fd6786fadf3a35ff16957c45')"
     ]
   }
 }

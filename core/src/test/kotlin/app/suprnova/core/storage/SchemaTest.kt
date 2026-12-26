@@ -33,7 +33,9 @@ class SchemaTest {
 
     // KSP writes this file on every build. Unit tests run in the folder of the module.
     private fun statementsOfTheExport(): List<String> {
-        val export = Json.parseToJsonElement(File("schemas/app.suprnova.core.storage.AppDatabase/1.json").readText())
+        val versions = File("schemas/app.suprnova.core.storage.AppDatabase").listFiles()!!
+        val newest = versions.maxBy { it.nameWithoutExtension.toInt() }
+        val export = Json.parseToJsonElement(newest.readText())
         return export.field("database").field("entities").jsonArray.flatMap { entity ->
             val table = entity.text("tableName")
             val indices = entity.jsonObject["indices"]?.jsonArray.orEmpty()

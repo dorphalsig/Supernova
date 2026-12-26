@@ -28,6 +28,6 @@ class CoreGraphTest {
 
     @Test
     fun aPartThatIsNotWrittenSaysSo() {
-        assertThrows(NotImplementedError::class.java) { graph.gate }
+        assertThrows(NotImplementedError::class.java) { graph.shortGuide }
     }
 }

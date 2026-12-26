@@ -11,6 +11,7 @@ import app.suprnova.core.common.Written
 import app.suprnova.core.parts.FakeAccountStore
 import app.suprnova.core.storage.Account
 import app.suprnova.core.xc.RealServers
+import app.suprnova.core.xc.RealXcApi
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -30,6 +31,7 @@ class ServerPartsTest {
     fun graphGivesTheRealServerParts() {
         assertTrue(graph.servers is RealServers)
         assertTrue(graph.serverMemory is RealServerMemory)
+        assertTrue(graph.xcApi is RealXcApi)
     }
 
     @Test
