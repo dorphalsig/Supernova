@@ -156,7 +156,7 @@ private fun Header(state: LiveTvState, left: Int, row: GridRow?) {
             program.locked -> stringResource(R.string.common_locked_program)
             else -> program.name ?: stringResource(R.string.common_no_guide)
         }
-        Line(title, left, 28, if (isNarrow) 316 else 570, AppText.Title, tag = "details_title")
+        Line(title, left, 28, if (isNarrow) 340 else 570, AppText.Title, tag = "details_title")
         if (program != null) {
             val range = stringResource(R.string.common_time_range, timeText(program.start), timeText(program.stop))
             Line(stringResource(R.string.common_two_parts, row.channel.name, range), left, 64, lineWidth, AppText.Body, tag = "details_line")

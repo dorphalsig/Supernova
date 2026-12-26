@@ -1,0 +1,219 @@
+package app.suprnova
+
+import android.content.Context
+import android.content.res.Resources
+import android.graphics.Color
+import android.graphics.Rect
+import android.os.SystemClock
+import android.util.Log
+import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ActivityScenario
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.platform.app.InstrumentationRegistry
+import app.suprnova.core.R
+import app.suprnova.core.common.TitleId
+import app.suprnova.core.graph.CoreGraph
+import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.storage.AppDatabase
+import app.suprnova.fakeprovider.FakeProvider
+import java.io.File
+import kotlinx.coroutines.cancel
+import org.junit.After
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+
+internal const val SECOND = 1_000L
+
+/** For steps that wait for the provider, the store or a decoder of a slow emulator. */
+internal const val LONG = 120 * SECOND
+
+/**
+ * The real TV app with the real CoreGraph and a fake provider, used with the keys of a remote only. The test sees what
+ * the accessibility service of Android sees: the texts, the focus and the picture of the screen.
+ *
+ * This class has the steps of a person. The classes of the single stories extend it.
+ *
+ * An instrumented test cannot end its own process. So a start is a new CoreGraph on the stored files, and a new activity.
+ */
+abstract class TvAppTest {
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val app = ApplicationProvider.getApplicationContext<Context>() as SuprnovaApp
+    private val texts: Resources = app.resources
+    protected val provider = FakeProvider()
+    private var activity: ActivityScenario<TvActivity>? = null
+
+    private val graph get() = app.parts as CoreGraph
+
+    /** Says where the app stood when a test failed. scripts/device-test.sh prints this tag. */
+    @get:Rule
+    val report = object : TestWatcher() {
+        override fun failed(e: Throwable, description: Description) {
+            Log.i("TestResult", "${description.methodName}: ${e.message}")
+            Log.i("TestResult", "requests: ${provider.requests}")
+            Log.i("TestResult", "player: ${onMain { graph.tuner.state.value::class.simpleName }}")
+            File(app.filesDir, "log").walk().filter { it.isFile }.forEach { file ->
+                file.readLines().takeLast(150).forEach { Log.i("TestResult", it) }
+            }
+            end()
+            provider.close()
+        }
+
+        override fun succeeded(description: Description) {
+            end()
+            provider.close()
+        }
+    }
+
+    @Before
+    fun newInstall() {
+        assumeTrue("needs a TV", app.isTelevision())
+        end()
+        app.deleteDatabase(AppDatabase.NAME)
+        listOf(app.filesDir, app.noBackupFilesDir).flatMap { it.listFiles().orEmpty().toList() }
+            // The database of WorkManager may be open, from another test.
+            .filterNot { "workdb" in it.name }.forEach { it.deleteRecursively() }
+        useNewGraph()
+    }
+
+    // The steps of the person
+
+    /** The login, the PIN and the first load, up to the list of the channels. */
+    protected fun setUp() {
+        waitFor("the login or the notice about memory") { sees(R.string.setup_welcome) || sees(R.string.setup_low_memory_title) }
+        if (sees(R.string.setup_low_memory_title)) press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitForFocus("the address") { it.isEditable }
+        type(provider.address)
+        moveDownTo(R.string.common_username)
+        type(FakeProvider.USER)
+        moveDownTo(R.string.common_password)
+        type(FakeProvider.PASSWORD)
+        moveDownTo(R.string.common_continue)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+
+        waitForText(R.string.setup_choose_pin_title)
+        enterPin()
+        waitForText(R.string.setup_repeat_pin_title)
+        enterPin()
+
+        waitForFocus("the start button", LONG) { text(R.string.loading_start) in it.texts() }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitForChannelList()
+    }
+
+    private fun enterPin() {
+        waitForFocus("the 1 of the number pad") { "1" in it.texts() }
+        repeat(4) { press(KeyEvent.KEYCODE_DPAD_CENTER) }
+    }
+
+    /** A row has the focus, so OK plays a channel. */
+    protected fun waitForChannelList() = waitForFocus("a channel", LONG) { node -> node.texts().any { "Sample" in it } }
+
+    /** Plays the channel with the focus and returns it. */
+    protected fun playFocusedChannel(not: TitleId? = null): TitleId {
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        return waitForPicture(not)
+    }
+
+    /** Waits until a channel other than [not] plays and its picture is on the screen. */
+    protected fun waitForPicture(not: TitleId? = null): TitleId {
+        var channel: TitleId? = null
+        waitFor("a playing channel other than $not", LONG) {
+            channel = onMain { (graph.tuner.state.value as? PlayerState.Playing)?.channel?.card?.title }
+            channel != null && channel != not
+        }
+        waitFor("the picture of the channel", LONG) { showsPicture() }
+        Log.i("TestResult", "Channel ${channel?.value} plays, and its picture is on the screen")
+        return checkNotNull(channel)
+    }
+
+    // Start and end of the app
+
+    protected fun start() {
+        activity = ActivityScenario.launch(TvActivity::class.java)
+    }
+
+    /** Leaves the app and ends what its process would end. */
+    protected fun end() {
+        activity?.moveToState(Lifecycle.State.DESTROYED)
+        activity = null
+        onMain {
+            graph.tuner.stop()
+            graph.playerHolder.player?.release()
+            graph.scope.cancel()
+        }
+        graph.database.close()
+    }
+
+    protected fun useNewGraph() {
+        val graph = CoreGraph(app, publicHosts(app.assets)).also { it.logFile }
+        SuprnovaApp::class.java.getDeclaredField("parts\$delegate").apply { isAccessible = true }.set(app, lazyOf(graph))
+    }
+
+    // Keys and what is on the screen
+
+    protected fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
+
+    private fun type(text: String) = instrumentation.sendStringSync(text)
+
+    /** Presses Down until the control with the text [id] has the focus. */
+    private fun moveDownTo(id: Int) {
+        repeat(6) {
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            val end = SystemClock.uptimeMillis() + 2 * SECOND
+            while (SystemClock.uptimeMillis() < end) {
+                if (focused()?.texts().orEmpty().contains(text(id))) return
+                SystemClock.sleep(100)
+            }
+        }
+        throw AssertionError("Down does not lead to \"${text(id)}\". ${onScreen()}")
+    }
+
+    protected fun text(id: Int): String = texts.getString(id)
+
+    protected fun sees(id: Int): Boolean = text(id) in nodes().flatMap { it.ownTexts() }
+
+    protected fun waitForText(id: Int) = waitFor("\"${text(id)}\"", LONG) { sees(id) }
+
+    protected fun waitForFocus(what: String, time: Long = 60 * SECOND, isRight: (AccessibilityNodeInfo) -> Boolean) =
+        waitFor("the focus on $what", time) { focused()?.let(isRight) == true }
+
+    protected fun waitFor(what: String, time: Long = 60 * SECOND, isThere: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + time
+        while (!isThere()) {
+            if (SystemClock.uptimeMillis() > end) throw AssertionError("Waited in vain for $what. ${onScreen()}")
+            SystemClock.sleep(200)
+        }
+    }
+
+    private fun onScreen() = "Focus: ${focused()?.texts()}. On the screen: ${nodes().flatMap { it.ownTexts() }}"
+
+    protected fun focused(): AccessibilityNodeInfo? = nodes().lastOrNull { it.isFocused }
+
+    protected fun nodes(): List<AccessibilityNodeInfo> = instrumentation.uiAutomation.rootInActiveWindow?.andBelow().orEmpty()
+
+    private fun AccessibilityNodeInfo.andBelow(): List<AccessibilityNodeInfo> =
+        listOf(this) + (0 until childCount).flatMap { getChild(it)?.andBelow().orEmpty() }
+
+    private fun AccessibilityNodeInfo.ownTexts(): List<String> = listOfNotNull(text, contentDescription).map { it.toString() }
+
+    protected fun AccessibilityNodeInfo.texts(): List<String> = andBelow().flatMap { it.ownTexts() }
+
+    /** Is the middle of the screen a picture? Without one it is black, but for the small progress ring. */
+    private fun showsPicture(): Boolean {
+        val screen = instrumentation.uiAutomation.takeScreenshot() ?: return false
+        val middle = Rect(screen.width / 4, screen.height / 4, screen.width * 3 / 4, screen.height * 3 / 4)
+        val points = (0 until 400).map { screen.getPixel(middle.left + it % 20 * middle.width() / 20, middle.top + it / 20 * middle.height() / 20) }
+        return points.count { maxOf(Color.red(it), Color.green(it), Color.blue(it)) > 60 } > points.size / 4
+    }
+
+    private fun <T> onMain(work: () -> T): T {
+        var result: Result<T>? = null
+        instrumentation.runOnMainSync { result = runCatching(work) }
+        return checkNotNull(result).getOrThrow()
+    }
+}
