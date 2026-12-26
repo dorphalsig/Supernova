@@ -30,6 +30,18 @@ class CoreGraphTest {
         assertTrue(graph.publicFiles is RealPublicFiles)
     }
 
+    /** A part that is not written yet has a stand-in. What a computer does not have, such as a key store, may fail here. */
+    @Test
+    fun noPartThrowsBecauseItIsNotWritten() {
+        val parts = CoreGraph::class.java.methods.filter { it.name.startsWith("get") && it.parameterCount == 0 && it.name != "getClass" }
+        assertTrue(parts.any { it.name == "getProgramStore" })
+        val missing = parts.filter { part ->
+            val error = runCatching { part.invoke(graph) }.exceptionOrNull()
+            generateSequence(error) { it.cause }.any { it is NotImplementedError }
+        }
+        assertEquals(emptyList<String>(), missing.map { it.name })
+    }
+
     @Test
     fun sportRulesReadTheShippedTable() {
         assertEquals(Sport.TENNIS, graph.sportRules.find("Wimbledon", emptyList(), "", null, ""))

@@ -21,14 +21,24 @@ class SourceRulesTest {
             .map { (index, line) -> "$path:${index + 1}: ${line.trim()}" }
 
     @Test
-    fun noSourceCreatesAPassOrAFilter() {
+    fun noSourceCreatesAPassOrAFilter() = assertEquals(emptyList<String>(), sources().flatMap { violations(it, it.readText()) })
+
+    /** Android throws for these flags, and a test on the computer does not see it: without them its Pattern is another one. */
+    @Test
+    fun noPatternUsesAFlagThatAndroidRefuses() {
+        val refused = Regex("""Pattern\.(UNICODE_CHARACTER_CLASS|CANON_EQ)|RegexOption\.CANON_EQ|\(\?[a-z]*U""")
+        val found = sources().filter { "/src/main/" in it.invariantSeparatorsPath }.filter { refused.containsMatchIn(it.readText()) }
+        assertEquals(emptyList<File>(), found)
+    }
+
+    private fun sources(): List<File> {
         // Unit tests of a module run in its folder.
         val root = File("..").canonicalFile
         val sources = listOf("core", "tv", "tablet", "app").flatMap { module ->
             File(root, "$module/src").walk().filter { it.extension == "kt" || it.extension == "java" }.toList()
         }
         assertTrue("No sources found under $root", sources.any { it.name == "Gate.kt" })
-        assertEquals(emptyList<String>(), sources.flatMap { violations(it, it.readText()) })
+        return sources
     }
 
     @Test

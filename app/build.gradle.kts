@@ -68,6 +68,9 @@ dependencies {
     androidTestImplementation(libs.bundles.device.test)
     androidTestImplementation(libs.aboutlibraries.core)
     androidTestImplementation(libs.okhttp)
+    // For the first join, which closes the player and the database as the end of the process would.
+    androidTestImplementation(libs.media3.exoplayer)
+    androidTestImplementation(libs.room.runtime)
     androidTestImplementation(testFixtures(project(":core")))
     androidTestImplementation(project(":fakeprovider"))
 }

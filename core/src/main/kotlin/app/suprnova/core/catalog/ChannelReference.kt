@@ -380,9 +380,9 @@ private class ReferenceNames(reference: ChannelReference) : NameIndex {
     private fun words(s: String): MutableList<String> = WHITESPACE.split(s.trim()).filter { it.isNotEmpty() }.toMutableList()
 
     companion object {
-        private val FEED_STATION: Pattern = Pattern.compile("([KW][A-Z]{2,3})(?:-(?:TV|DT|CD|LD))?$", Pattern.UNICODE_CHARACTER_CLASS)
-        private val CHANNEL_CALL: Pattern = Pattern.compile("([KW][A-Z]{2,3})(?:-?(?:DT|TV|CD|LD))?1? \\d+\\.1$", Pattern.UNICODE_CHARACTER_CLASS)
-        private val WHITESPACE: Pattern = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS)
+        private val FEED_STATION: Pattern = Pattern.compile("([KW][A-Z]{2,3})(?:-(?:TV|DT|CD|LD))?$")
+        private val CHANNEL_CALL: Pattern = Pattern.compile("([KW][A-Z]{2,3})(?:-?(?:DT|TV|CD|LD))?1? \\p{Nd}+\\.1$")
+        private val WHITESPACE: Pattern = Pattern.compile("$SPACE+")
     }
 }
 
@@ -445,7 +445,8 @@ private fun list(s: String): List<String> = s.split(';').filter { it.isNotEmpty(
 
 /**
  * The name rules that the index needs, from rules.py: fold, tokens, keys, soft_key, variants, split_zone and plain.
- * Python's regular expressions are unicode-aware, so every pattern here uses UNICODE_CHARACTER_CLASS.
+ * Python's regular expressions are unicode-aware, so the patterns here name the classes of Unicode.
+ * The flag UNICODE_CHARACTER_CLASS would do the same, but Android refuses it.
  */
 internal object NameRules {
     val QUALITY: Set<String> = setOf(
@@ -469,23 +470,24 @@ internal object NameRules {
     private const val BARS = "\u2503\u2502\u258e\u258f\u2758\u2759\u275a\u2726\u25cf\u25ba\u00bb\u2022"
     private val SMALL_CAPS: Map<Char, Char> = ("\u1d00\u0299\u1d04\u1d05\u1d07\ua730\u0262\u029c\u026a\u1d0a\u1d0b\u029f\u1d0d\u0274" +
         "\u1d0f\u1d18\u0280\ua731\u1d1b\u1d1c\u1d20\u1d21\u028f\u1d22").zip("ABCDEFGHIJKLMNOPRSTUVWYZ").toMap()
-    private val SHIFT = Pattern.compile("(?:\\+|\\bplus\\s?)([1-9]|2[0-4])\\s?h?$|\\btimeshift\\b",
-        Pattern.UNICODE_CHARACTER_CLASS or Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
-    private val CALLSIGN = Pattern.compile("\\(([KW][A-Z]{2,3})\\)", Pattern.UNICODE_CHARACTER_CLASS)
-    // Python's \w is letters, digits and "_". Java's also matches marks and the zero-width joiners.
-    private const val PY_WORD = "[\\p{L}\\p{N}_]"
+    // The start and the end of a word, as Python's \b gives them.
+    private const val WORD_START = "(?<!$WORD_CHAR)"
+    private const val WORD_END = "(?!$WORD_CHAR)"
+    private val SHIFT = Pattern.compile("(?:\\+|${WORD_START}plus$SPACE?)([1-9]|2[0-4])$SPACE?h?$|${WORD_START}timeshift$WORD_END",
+        Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
+    private val CALLSIGN = Pattern.compile("\\(([KW][A-Z]{2,3})\\)")
     private const val PY_NOT_WORD = "[^\\p{L}\\p{N}_]"
     private val SEPARATOR = Pattern.compile("^$PY_NOT_WORD*([#=*\\u2550\\u2501-]{2,}).*\\1$PY_NOT_WORD*$")
-    private val WORD = Pattern.compile(PY_WORD)
+    private val WORD = Pattern.compile(WORD_CHAR)
     private val WORD_TOKEN = Pattern.compile("[\\p{L}\\p{N}]+")
-    private val PLUS_AFTER_WORD = Pattern.compile("(?<=$PY_WORD)\\s*\\+(?!\\s*\\d)", Pattern.UNICODE_CHARACTER_CLASS)
-    private val PLUS_DIGIT = Pattern.compile("\\+(\\d)", Pattern.UNICODE_CHARACTER_CLASS)
-    private val BRACKETED = Pattern.compile("\\s*[\\[(][^\\])]*[\\])]\\s*", Pattern.UNICODE_CHARACTER_CLASS)
-    private val BRACKETS = Pattern.compile("\\[[^\\]]*\\]", Pattern.UNICODE_CHARACTER_CLASS)
+    private val PLUS_AFTER_WORD = Pattern.compile("(?<=$WORD_CHAR)$SPACE*\\+(?!$SPACE*\\p{Nd})")
+    private val PLUS_DIGIT = Pattern.compile("\\+(\\p{Nd})")
+    private val BRACKETED = Pattern.compile("$SPACE*[\\[(][^\\])]*[\\])]$SPACE*")
+    private val BRACKETS = Pattern.compile("\\[[^\\]]*\\]")
     private val QUALITY_NOTE = Pattern.compile(
-        "\\((?:[^)]*\\b(?:${QUALITY.joinToString("|")})\\b[^)]*)\\)", Pattern.UNICODE_CHARACTER_CLASS or Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
-    private val WHITESPACE = Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS)
-    private val ZONE_SPLIT = Pattern.compile("[\\s\\-()]+", Pattern.UNICODE_CHARACTER_CLASS)
+        "\\((?:[^)]*$WORD_START(?:${QUALITY.joinToString("|")})$WORD_END[^)]*)\\)", Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE)
+    private val WHITESPACE = Pattern.compile("$SPACE+")
+    private val ZONE_SPLIT = Pattern.compile("[\\s\\p{Z}\\-()]+")
 
     /** Python's fold: NFKD, casefold, and no characters with a combining class. ICU has both, Java has neither. */
     fun fold(s: String): String {
