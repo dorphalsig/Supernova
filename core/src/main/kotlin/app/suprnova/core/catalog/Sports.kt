@@ -62,8 +62,10 @@ class RealSportRules(private val tables: RuleTables) : SportRules {
             start += match.count { it == ' ' } + 1
         }
         val strength = entries.minOfOrNull { it.strength } ?: return null
-        val sport = entries.filter { it.strength == strength }.map { it.sport }.distinct().singleOrNull() ?: return null
-        return Found(sport, strength)
+        // A null sport ("-") is a real answer too: it stops the search, as in the script. So count the distinct values, not singleOrNull().
+        val sports = entries.filter { it.strength == strength }.map { it.sport }.distinct()
+        if (sports.size != 1) return null
+        return Found(sports.single(), strength)
     }
 
     /** The table key that fits the words from [start] on. The longest one wins: "table tennis" is not tennis. */
