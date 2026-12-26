@@ -3,6 +3,7 @@ package app.suprnova.core.graph
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.common.Sport
 import app.suprnova.core.images.LetterLogo
 import app.suprnova.core.sync.ListSteps
 import app.suprnova.core.sync.SortSteps
@@ -31,5 +32,10 @@ class CoreGraphTest {
     @Test
     fun aPartThatIsNotWrittenSaysSo() {
         assertThrows(NotImplementedError::class.java) { graph.shortGuide }
+    }
+
+    @Test
+    fun sportRulesReadTheShippedTable() {
+        assertEquals(Sport.TENNIS, graph.sportRules.find("Wimbledon", emptyList(), "", null, ""))
     }
 }
