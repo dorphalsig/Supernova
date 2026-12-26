@@ -196,8 +196,12 @@ abstract class TvAppTest {
 
     protected fun nodes(): List<AccessibilityNodeInfo> = instrumentation.uiAutomation.rootInActiveWindow?.andBelow().orEmpty()
 
+    /**
+     * This element and all below it, as they are now. Android keeps the elements that it has read. When the focus moved in the topics,
+     * it still named the old one after two seconds, so each element is read again.
+     */
     private fun AccessibilityNodeInfo.andBelow(): List<AccessibilityNodeInfo> =
-        listOf(this) + (0 until childCount).flatMap { getChild(it)?.andBelow().orEmpty() }
+        if (!refresh()) emptyList() else listOf(this) + (0 until childCount).flatMap { getChild(it)?.andBelow().orEmpty() }
 
     private fun AccessibilityNodeInfo.ownTexts(): List<String> = listOfNotNull(text, contentDescription).map { it.toString() }
 
