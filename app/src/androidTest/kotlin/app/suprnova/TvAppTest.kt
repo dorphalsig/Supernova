@@ -45,7 +45,7 @@ abstract class TvAppTest {
     private val app = ApplicationProvider.getApplicationContext<Context>() as SuprnovaApp
     private val texts: Resources = app.resources
     protected val provider = FakeProvider()
-    private var activity: ActivityScenario<TvActivity>? = null
+    protected var activity: ActivityScenario<TvActivity>? = null
 
     private val graph get() = app.parts as CoreGraph
 
