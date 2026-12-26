@@ -46,7 +46,7 @@ private const val REFERENCE_HOST = "raw.githubusercontent.com"
  * The stores come as functions, because the gate needs this class too, and nothing is read before the first use.
  *
  * @param publicHosts the hosts of all lines of guide-sources.json
- * @param scope where the changes of the stored data are followed
+ * @param scope where the changes of the stored data are followed and the hosts of redirects are saved
  * @param resolve finds the addresses of a server, to see whether it is in the home network
  */
 class RealHostList(
@@ -141,12 +141,15 @@ class RealHostList(
         }
     }
 
-    /** Keeps the host that a redirect led to, for the account in use. Server addresses are known already. */
+    /**
+     * Keeps the host that a redirect led to, for the account in use. Server addresses are known already. The save runs in
+     * [scope], because it waits for the sync and the request must not.
+     */
     internal fun met(host: String, purpose: HostPurpose) {
         val data = current()
         val account = data.account ?: return
         if (host in data.serverHosts || data.met.any { it.name == host && it.purpose == purpose }) return
-        runBlocking {
+        scope.launch {
             if (hosts().met(account, host, purpose) is Written.Ok) refresh() else log.info("A host of a redirect could not be saved")
         }
     }

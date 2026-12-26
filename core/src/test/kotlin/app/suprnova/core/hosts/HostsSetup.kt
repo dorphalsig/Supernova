@@ -20,6 +20,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -52,9 +53,13 @@ class MemorySettings : Settings {
 class MemoryHostStore : HostStore {
     val rows = MutableStateFlow(emptyList<StoredHost>())
 
+    /** [met] never returns, like a store whose thread the sync holds. */
+    var busy = false
+
     override fun hosts(account: AccountId) = rows
 
     override suspend fun met(account: AccountId, host: String, purpose: HostPurpose): Written<Unit> {
+        if (busy) awaitCancellation()
         if (rows.value.none { it.name == host && it.purpose == purpose }) rows.value += StoredHost(host, purpose, 0)
         return Written.Ok(Unit)
     }

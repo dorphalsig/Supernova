@@ -14,6 +14,9 @@ import java.net.InetAddress
 import java.net.ProtocolException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Dns
@@ -73,6 +76,11 @@ class ClientsTest {
     private fun refusal(purpose: ClientPurpose, address: String): Reason =
         assertThrows(HostRefusedException::class.java) { get(purpose, address) }.reason
 
+    /** The hosts of redirects are saved in the background. */
+    private fun savedHosts(purpose: HostPurpose): List<String> = runBlocking {
+        withTimeout(5_000) { setup.store.rows.first { rows -> rows.any { it.purpose == purpose } } }
+    }.filter { it.purpose == purpose }.map { it.name }
+
     private fun redirect(to: String, code: Int = 302) = MockResponse.Builder().code(code).addHeader("Location", to).build()
 
     @Test
@@ -81,7 +89,18 @@ class ClientsTest {
             plain.enqueue(redirect(url(plain, OTHER, "/next")))
             plain.enqueue(MockResponse(body = "ok"))
             assertEquals("ok", get(purpose, url(plain, SERVER)))
-            assertEquals(listOf(OTHER), setup.store.rows.value.filter { it.purpose == kept }.map { it.name })
+            assertEquals(listOf(OTHER), savedHosts(kept))
+        }
+    }
+
+    @Test(timeout = 10_000)
+    fun aRedirectDoesNotWaitForTheSave() {
+        setup.store.busy = true
+        setup.settings.put(SettingName.PICTURE_NOTICE_SEEN, "1")
+        for (purpose in listOf(PROVIDER, STREAM, PICTURE)) {
+            plain.enqueue(redirect(url(plain, OTHER, "/next")))
+            plain.enqueue(MockResponse(body = "ok"))
+            assertEquals("ok", get(purpose, url(plain, SERVER)))
         }
     }
 
@@ -180,7 +199,7 @@ class ClientsTest {
         plain.enqueue(redirect(url(plain, THIRD)))
         plain.enqueue(MockResponse(body = "picture"))
         assertEquals("picture", get(PICTURE, url(plain, "localhost")))
-        assertEquals(listOf(THIRD), setup.store.rows.value.map { it.name })
+        assertEquals(listOf(THIRD), savedHosts(HostPurpose.PICTURE))
     }
 
     @Test
