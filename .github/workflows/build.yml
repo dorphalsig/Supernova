@@ -3,11 +3,10 @@ on:
   # A change of documents only starts nothing.
   pull_request:
     paths-ignore: ['**.md', 'LICENSE']
-  # Only a run on main can fill the caches that every pull request reads. It is needed when the build setup
-  # changes, not after each merge. "Run workflow" fills them again by hand.
+  # Every merge builds main and keeps its APK. A run on main also fills the caches that every pull request reads.
   push:
     branches: [main]
-    paths: ['gradle/**', '**.gradle.kts', 'gradle.properties', '.github/workflows/build.yml']
+    paths-ignore: ['**.md', 'LICENSE']
   workflow_dispatch:
 
 # A new push stops the run of the old one.
@@ -41,3 +40,9 @@ jobs:
       - run: scripts/check-test-build.sh --built
       # A call that needs a newer Android than minSdk compiles and passes the unit tests. Only lint sees it.
       - run: ./gradlew :app:lintDebug -PnewApiOnly
+      # The APK to install on a device. The release build has no signing key, so this is the debug build.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: suprnova-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
