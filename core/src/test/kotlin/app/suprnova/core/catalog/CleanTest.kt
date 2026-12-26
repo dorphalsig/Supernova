@@ -174,6 +174,15 @@ class CleanTest {
             "A vs B 20.45" to LocalDateTime.of(2026, 12, 2, 20, 45),
             // A word that only starts like a month is none.
             "20:45 A vs Marseille 2" to LocalDateTime.of(2026, 12, 2, 20, 45),
+            // "am" and "pm" count after the minutes too.
+            "A vs B 12/27 8:45 PM" to LocalDateTime.of(2026, 12, 2, 20, 45),
+            "A vs B @ Dec 27 8:45 PM" to LocalDateTime.of(2026, 12, 27, 20, 45),
+            "A vs B 8:45PM" to LocalDateTime.of(2026, 12, 2, 20, 45),
+            // A time range is no date.
+            "A vs B 11:30-12:30" to LocalDateTime.of(2026, 12, 2, 11, 30),
+            "A vs B 10:05-12:30" to LocalDateTime.of(2026, 12, 2, 10, 5),
+            "A vs B 9-10 pm" to LocalDateTime.of(2026, 12, 2, 22, 0),
+            "A vs B 7:30-10:00 pm" to LocalDateTime.of(2026, 12, 2, 7, 30),
         )
         for ((name, start) in expected) {
             assertEquals(name, start.atZone(BERLIN).toEpochSecond(), clean(name, "DE| SPORT PPV", today = today).eventStart)

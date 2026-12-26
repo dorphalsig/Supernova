@@ -245,8 +245,8 @@ private fun dateAndRest(name: String, match: MatchResult, today: LocalDate): Pai
         else -> dayOf(if (year.length == 2) 2000 + year.toInt() else year.toInt(), second.toInt(), first.toInt())
     } ?: return null
     val rest = name.replaceRange(match.range, " ")
-    // "20.10" without a year is a date only if another time stands in the name.
-    if (separator == "." && year.isEmpty() && clockOf(rest) == null) return null
+    // "20.10" or "9-10" without a year is a date only if a time stands beside it in the name.
+    if (separator.isNotEmpty() && year.isEmpty() && clockOf(rest) == null) return null
     return day to rest
 }
 
@@ -256,14 +256,18 @@ private fun dayOf(year: Int, month: Int, day: Int): LocalDate? = runCatching { L
 private fun nearest(today: LocalDate, month: Int, day: Int): LocalDate? =
     (today.year - 1..today.year + 1).mapNotNull { dayOf(it, month, day) }.minByOrNull { abs(ChronoUnit.DAYS.between(today, it)) }
 
-/** The first time of the day in the name, "20:45", "20.45", "20h45" or "9 pm". */
+/** The first time of the day in the name, "20:45", "20.45", "20h45", "8:45 pm" or "9 pm". */
 private fun clockOf(name: String): LocalTime? {
     val g = CLOCK_PARTS.find(name)?.groupValues ?: return null
     return runCatching {
-        if (g[1].isNotEmpty()) LocalTime.of(g[1].toInt(), g[2].toInt())
-        else LocalTime.of(g[3].toInt() % 12 + if (g[4].lowercase() == "pm") 12 else 0, 0)
+        if (g[1].isNotEmpty()) LocalTime.of(hourOf(g[1].toInt(), g[3]), g[2].toInt())
+        else LocalTime.of(hourOf(g[4].toInt(), g[5]), 0)
     }.getOrNull()
 }
+
+/** The hour of the day for [hour] with "am", "pm" or nothing behind it. "20:45 pm" stays 20. */
+private fun hourOf(hour: Int, half: String): Int =
+    if (half.isEmpty() || hour > 12) hour else hour % 12 + if (half.lowercase() == "pm") 12 else 0
 
 private val QUALITY_OF: Map<String, Quality> = mapOf(
     "8k" to Quality.UHD_8K,
@@ -330,16 +334,18 @@ private val STAMP = Regex(
 private val CLOCK = Regex(
     "${WB}(?:[01]?\\p{Nd}|2[0-3])[:.h][0-5]\\p{Nd}$WE|${WB}\\p{Nd}{1,2}$SPACE?(?:am|pm)$WE", RegexOption.IGNORE_CASE)
 private val CLOCK_PARTS = Regex(
-    "${WB}([01]?\\p{Nd}|2[0-3])[:.h]([0-5]\\p{Nd})$WE|${WB}(\\p{Nd}{1,2})$SPACE?(am|pm)$WE", RegexOption.IGNORE_CASE)
+    "${WB}([01]?\\p{Nd}|2[0-3])[:.h]([0-5]\\p{Nd})(?:$SPACE?(am|pm))?$WE|${WB}(\\p{Nd}{1,2})$SPACE?(am|pm)$WE",
+    RegexOption.IGNORE_CASE)
 private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
 /**
  * A date of an event: year first, day first with or without a year, or a month name and a day. The month names are whole
- * words here, so that "Marseille 2" is no date.
+ * words here, so that "Marseille 2" is no date. A day and month may not touch a time: in "11:30-12:30" and "9-10 pm"
+ * there is none.
  */
 private val NAME_DATE = Regex(
     "$WB(20\\p{Nd}\\p{Nd})([/.-])(\\p{Nd}{1,2})\\2(\\p{Nd}{1,2})$WE" +
-        "|$WB(\\p{Nd}{1,2})([/.-])(\\p{Nd}{1,2})(?:\\6(20\\p{Nd}\\p{Nd}|\\p{Nd}\\p{Nd})(?![:.h]\\p{Nd}))?$WE" +
+        "|$WB(?<!\\p{Nd}[:.h])(\\p{Nd}{1,2})([/.-])(\\p{Nd}{1,2})(?![:h]\\p{Nd}|$SPACE?(?:am|pm)$WE)(?:\\6(20\\p{Nd}\\p{Nd}|\\p{Nd}\\p{Nd})(?![:.h]\\p{Nd}))?$WE" +
         "|$WB(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?" +
         "|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$SPACE+(\\p{Nd}{1,2})$WE(?![:.h]\\p{Nd})", RegexOption.IGNORE_CASE)
 private val DATE = Regex(
