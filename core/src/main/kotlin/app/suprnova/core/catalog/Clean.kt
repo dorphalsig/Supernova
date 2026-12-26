@@ -6,6 +6,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("catalog")
@@ -223,12 +225,36 @@ private fun stampOf(name: String): String? {
     return if (g[1].isNotEmpty()) "${g[1]}-${g[2]}-${g[3]}" else "${g[6]}-${g[5].padStart(2, '0')}-${g[4].padStart(2, '0')}"
 }
 
-/** The start of an event: the date in the name, otherwise [today], at the time in the name, in [zone]. Null without a time. */
+/**
+ * The start of an event: the date in the name, otherwise [today], at the time in the name, in [zone]. Null without a time.
+ * The date is taken out of the name first, so that no part of it counts as the time.
+ */
 private fun eventStart(name: String, today: LocalDate, zone: ZoneId): Long? {
-    val time = clockOf(name) ?: return null
-    val day = stampOf(name)?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today
+    val (day, rest) = NAME_DATE.findAll(name).firstNotNullOfOrNull { dateAndRest(name, it, today) } ?: (today to name)
+    val time = clockOf(rest) ?: return null
     return LocalDateTime.of(day, time).atZone(zone).toEpochSecond()
 }
+
+/** The day that a match of [NAME_DATE] stands for, and the name without it. Null if it is no date. */
+private fun dateAndRest(name: String, match: MatchResult, today: LocalDate): Pair<LocalDate, String>? {
+    val (isoYear, _, isoMonth, isoDay, first, separator, second, year, monthName, monthDay) = match.destructured
+    val day = when {
+        isoYear.isNotEmpty() -> dayOf(isoYear.toInt(), isoMonth.toInt(), isoDay.toInt())
+        monthName.isNotEmpty() -> nearest(today, MONTHS.indexOf(monthName.take(3).lowercase()) + 1, monthDay.toInt())
+        year.isEmpty() -> nearest(today, second.toInt(), first.toInt())
+        else -> dayOf(if (year.length == 2) 2000 + year.toInt() else year.toInt(), second.toInt(), first.toInt())
+    } ?: return null
+    val rest = name.replaceRange(match.range, " ")
+    // "20.10" without a year is a date only if another time stands in the name.
+    if (separator == "." && year.isEmpty() && clockOf(rest) == null) return null
+    return day to rest
+}
+
+private fun dayOf(year: Int, month: Int, day: Int): LocalDate? = runCatching { LocalDate.of(year, month, day) }.getOrNull()
+
+/** The date with this month and day, in the year that puts it nearest to [today]. */
+private fun nearest(today: LocalDate, month: Int, day: Int): LocalDate? =
+    (today.year - 1..today.year + 1).mapNotNull { dayOf(it, month, day) }.minByOrNull { abs(ChronoUnit.DAYS.between(today, it)) }
 
 /** The first time of the day in the name, "20:45", "20.45", "20h45" or "9 pm". */
 private fun clockOf(name: String): LocalTime? {
@@ -305,6 +331,17 @@ private val CLOCK = Regex(
     "${WB}(?:[01]?\\p{Nd}|2[0-3])[:.h][0-5]\\p{Nd}$WE|${WB}\\p{Nd}{1,2}$SPACE?(?:am|pm)$WE", RegexOption.IGNORE_CASE)
 private val CLOCK_PARTS = Regex(
     "${WB}([01]?\\p{Nd}|2[0-3])[:.h]([0-5]\\p{Nd})$WE|${WB}(\\p{Nd}{1,2})$SPACE?(am|pm)$WE", RegexOption.IGNORE_CASE)
+private val MONTHS = listOf("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
+
+/**
+ * A date of an event: year first, day first with or without a year, or a month name and a day. The month names are whole
+ * words here, so that "Marseille 2" is no date.
+ */
+private val NAME_DATE = Regex(
+    "$WB(20\\p{Nd}\\p{Nd})([/.-])(\\p{Nd}{1,2})\\2(\\p{Nd}{1,2})$WE" +
+        "|$WB(\\p{Nd}{1,2})([/.-])(\\p{Nd}{1,2})(?:\\6(20\\p{Nd}\\p{Nd}|\\p{Nd}\\p{Nd})(?![:.h]\\p{Nd}))?$WE" +
+        "|$WB(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?" +
+        "|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$SPACE+(\\p{Nd}{1,2})$WE(?![:.h]\\p{Nd})", RegexOption.IGNORE_CASE)
 private val DATE = Regex(
     "${WB}\\p{Nd}{1,2}[/.-]\\p{Nd}{1,2}(?:[/.-]\\p{Nd}{2,4})?$WE" +
         "|${WB}(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*$WE" +

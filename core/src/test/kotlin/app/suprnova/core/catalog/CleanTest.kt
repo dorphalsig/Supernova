@@ -9,6 +9,7 @@ import app.suprnova.core.parts.FakeSportRules
 import java.io.File
 import java.nio.file.Files
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.ZonedDateTime
@@ -45,8 +46,8 @@ class CleanTest {
 
     private val unitRules = RealChannelRules(ChannelReference.EMPTY, RealNameIndexMaker(), RuleTables { error("clean reads no table") }, FakeSportRules())
 
-    private fun clean(name: String, category: String, rules: ChannelRules = unitRules): CleanChannel =
-        rules.clean(listOf(RawChannel(ListingId(1), name, category, null, null, false, false)), TODAY, BERLIN).single()
+    private fun clean(name: String, category: String, rules: ChannelRules = unitRules, today: LocalDate = TODAY): CleanChannel =
+        rules.clean(listOf(RawChannel(ListingId(1), name, category, null, null, false, false)), today, BERLIN).single()
 
     private fun resource(name: String): String =
         checkNotNull(javaClass.getResource("/iptv-org/$name")) { "missing test resource $name" }.readText(Charsets.UTF_8)
@@ -155,6 +156,29 @@ class CleanTest {
         assertEquals(Kind.EVENT_SLOT, row.kind)
         assertEquals(Slot.EVENT, row.slot)
         assertEquals(ZonedDateTime.of(2026, 12, 25, 20, 45, 0, 0, BERLIN).toEpochSecond(), row.eventStart)
+    }
+
+    @Test fun eventStartReadsTheDateBeforeTheTime() {
+        val today = LocalDate.of(2026, 12, 2)
+        val expected = mapOf(
+            "05.12. 20:45 A vs B" to LocalDateTime.of(2026, 12, 5, 20, 45),
+            "PPV 3: A vs B 10.12.2026 20:45" to LocalDateTime.of(2026, 12, 10, 20, 45),
+            "27/12 20:45 A vs B" to LocalDateTime.of(2026, 12, 27, 20, 45),
+            "Dec 27 20:45 A vs B" to LocalDateTime.of(2026, 12, 27, 20, 45),
+            "A vs B 2026-12-05 20.45" to LocalDateTime.of(2026, 12, 5, 20, 45),
+            "10.12.26 9 pm A vs B" to LocalDateTime.of(2026, 12, 10, 21, 0),
+            // The year that is nearest to today.
+            "02.01. 20:45 A vs B" to LocalDateTime.of(2027, 1, 2, 20, 45),
+            // A dotted pair is the time if no other time stands in the name, or if it is no date.
+            "A vs B 05.12" to LocalDateTime.of(2026, 12, 2, 5, 12),
+            "A vs B 20.45" to LocalDateTime.of(2026, 12, 2, 20, 45),
+            // A word that only starts like a month is none.
+            "20:45 A vs Marseille 2" to LocalDateTime.of(2026, 12, 2, 20, 45),
+        )
+        for ((name, start) in expected) {
+            assertEquals(name, start.atZone(BERLIN).toEpochSecond(), clean(name, "DE| SPORT PPV", today = today).eventStart)
+        }
+        assertNull(clean("A vs B 10.12.2026", "DE| SPORT PPV", today = today).eventStart)
     }
 
     @Test fun eventWithoutTimeHasNoStart() {
