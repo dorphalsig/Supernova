@@ -211,6 +211,22 @@ class MenuTest : ScreenChecks() {
     }
 
     @Test
+    fun theSameTopicOfAnotherRegionWaitsForItsRows() = runComposeUiTest {
+        use("02d")
+        val old = ChannelList.InTopic(listOf(Scope.Country("FR")), Topic.SPORTS)
+        live.state.value = live.state.value.copy(list = old)
+        setContent { App() }
+        waitForIdle()
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
+        assertEquals("topic_sports", focus())
+        // The region has no Sports, so the model opens All topics.
+        live.state.value = live.state.value.copy(list = ChannelList.All(DE), rows = rows(1..5), focused = TitleId(1))
+        waitForIdle()
+        assertEquals("row_1", focus())
+    }
+
+    @Test
     fun theListBesideTheTopicsNeverTakesTheFocus() = runComposeUiTest {
         use("02d")
         setContent { App() }

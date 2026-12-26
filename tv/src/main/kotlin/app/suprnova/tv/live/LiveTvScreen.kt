@@ -37,6 +37,7 @@ import app.suprnova.core.common.TitleId
 import app.suprnova.core.screens.LiveTvState
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.ScreenStatus
+import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
 import app.suprnova.tv.frame.AppButton
 import app.suprnova.tv.frame.AppColors
@@ -99,15 +100,20 @@ fun LiveTvScreen(
     }
 }
 
+/** The list that was chosen, and the one that was open then. */
+private class Choice(val list: ChannelList, val before: ChannelList)
+
 /** The channel list, the topics and the regions, and the way between them. */
 @Composable
 private fun Channels(state: LiveTvState, model: LiveTvViewModel, onMenu: () -> Unit, onEditRegions: (() -> Unit)?, onLeaveApp: () -> Unit) {
     var topicsOpen by remember { mutableStateOf(false) }
     var regionsOpen by remember { mutableStateOf(false) }
-    // The topic that was chosen. The topics stay until its rows are there, so the focus never lands on a row of the old list.
-    var chosen by remember { mutableStateOf<String?>(null) }
+    // The topics stay until the rows of the chosen list are there, so the focus never lands on a row of the old list. If the
+    // region changes at the same time, the model opens the topic there, so any new list counts.
+    var chosen by remember { mutableStateOf<Choice?>(null) }
     LaunchedEffect(chosen, state.list) {
-        if (chosen == null || chosen != state.list.shortName) return@LaunchedEffect
+        val choice = chosen ?: return@LaunchedEffect
+        if (state.list != choice.list && state.list == choice.before) return@LaunchedEffect
         topicsOpen = false
         chosen = null
     }
@@ -121,7 +127,7 @@ private fun Channels(state: LiveTvState, model: LiveTvViewModel, onMenu: () -> U
         state, regionsOpen,
         onOpen = {
             model.open(it)
-            chosen = it.shortName
+            chosen = Choice(it, before = state.list)
         },
         onRegions = {
             chosen = null
