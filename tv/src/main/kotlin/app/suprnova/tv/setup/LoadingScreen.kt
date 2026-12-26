@@ -47,6 +47,7 @@ import app.suprnova.core.R
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.LoadingViewModel
+import app.suprnova.core.screens.numberText
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
 import app.suprnova.tv.frame.AppButton
@@ -110,7 +111,7 @@ private fun Line(part: CatalogPart, state: PartState, onRetry: () -> Unit, focus
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(name), Modifier.testTag(tag), style = AppText.Row.copy(lineHeight = AppText.Label.lineHeight), color = AppColors.Text)
         Spacer(Modifier.width(16.dp))
-        Text(stringResource(statusText(state)), Modifier.weight(1f), style = AppText.Body, color = AppColors.SecondText, textAlign = TextAlign.End)
+        Text(status(part, state), Modifier.weight(1f), style = AppText.Body, color = AppColors.SecondText, textAlign = TextAlign.End)
         if (state is PartState.Failed) {
             Spacer(Modifier.width(12.dp))
             AppButton(stringResource(R.string.common_retry), onRetry, Modifier.testTag("retry").then(focus))
@@ -118,6 +119,19 @@ private fun Line(part: CatalogPart, state: PartState, onRetry: () -> Unit, focus
     }
     Spacer(Modifier.height(8.dp))
     Bar(state)
+}
+
+/** The status of a line. A part that loads says how much is stored, as soon as anything is. */
+@Composable
+private fun status(part: CatalogPart, state: PartState): String {
+    if (state !is PartState.Loading || state.stored == 0) return stringResource(statusText(state))
+    val soFar = when (part) {
+        CatalogPart.CHANNELS -> R.plurals.loading_channels_so_far
+        CatalogPart.MOVIES -> R.plurals.loading_movies_so_far
+        CatalogPart.SERIES -> R.plurals.loading_series_so_far
+        CatalogPart.GUIDE -> R.plurals.loading_guide_so_far
+    }
+    return pluralStringResource(soFar, state.stored, numberText(state.stored))
 }
 
 private fun statusText(state: PartState): Int = when (state) {

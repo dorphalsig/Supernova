@@ -12,6 +12,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
@@ -239,7 +240,7 @@ class SetupScreensTest : ScreenChecks() {
         setContent { Loading(models) }
         val texts = mapOf(
             PartState.Waiting to "Waiting", PartState.WaitingForPlayback to "Waiting until playback ends",
-            PartState.Loading(5) to "Loading", PartState.Done to "Done",
+            PartState.Loading(0) to "Loading", PartState.Loading(5) to "5 series so far", PartState.Done to "Done",
             PartState.Failed(SyncProblem.WRONG_LOGIN) to "The provider refused this login",
             PartState.Failed(SyncProblem.EXPIRED) to "This account has expired",
             PartState.Failed(SyncProblem.TOO_MANY_REQUESTS) to "The provider accepts no more requests at the moment",
@@ -253,6 +254,25 @@ class SetupScreensTest : ScreenChecks() {
             onNodeWithText(text).assertExists()
             // A part that the state does not hold, such as the guide without its feature, has no line.
             onNodeWithText("Guide").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun aPartThatLoadsSaysHowMuchIsStored() = runComposeUiTest {
+        val models = FakeViewModels()
+        setContent { Loading(models) }
+        fun show(channels: Int, others: Int) {
+            models.loadingModel.state.value = loading(
+                CatalogPart.CHANNELS to PartState.Loading(channels), CatalogPart.MOVIES to PartState.Loading(others),
+                CatalogPart.SERIES to PartState.Loading(others), CatalogPart.GUIDE to PartState.Loading(others),
+            )
+            waitForIdle()
+        }
+        show(channels = 1, others = 1)
+        for (text in listOf("1 channel so far", "1 movie so far", "1 series so far", "1 program so far")) onNodeWithText(text).assertIsDisplayed()
+        show(channels = 12_000, others = 3_500)
+        for (text in listOf("12,000 channels so far", "3,500 movies so far", "3,500 series so far", "3,500 programs so far")) {
+            onNodeWithText(text).assertIsDisplayed()
         }
     }
 
