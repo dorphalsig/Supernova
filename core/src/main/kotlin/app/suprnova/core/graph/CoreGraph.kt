@@ -80,7 +80,8 @@ interface AppParts {
 
 /**
  * Creates every object of core. Each one comes from a file of its own, `<Name>Part.kt`, which is all that the task of a class
- * changes here. Until the class exists, its part throws NotImplementedError.
+ * changes here. Until the class exists, its part gives a stand-in that is
+ * empty or says "Not built yet", and never throws.
  *
  * @param publicHosts the hosts of all lines of guide-sources.json
  */
