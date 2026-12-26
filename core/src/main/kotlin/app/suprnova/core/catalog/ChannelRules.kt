@@ -17,7 +17,7 @@ interface ChannelRules {
     fun titles(channels: List<SortedChannel>): List<ChannelTitle>
 }
 
-const val CHANNEL_RULES_VERSION = 1
+const val CHANNEL_RULES_VERSION = 2
 
 interface ChannelRulesMaker { fun make(reference: ChannelReference): ChannelRules }
 
