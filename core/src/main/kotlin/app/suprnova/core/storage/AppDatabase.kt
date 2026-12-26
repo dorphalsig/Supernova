@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory
         ChannelGuideRow::class, SavedEntryRow::class, FavoriteRow::class, HistoryRow::class, HostRow::class,
         PictureRow::class,
     ],
-    version = 1,
+    version = AppDatabase.VERSION,
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
@@ -65,12 +65,18 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "suprnova.db"
+
+        /** Every change of the schema raises it. */
+        const val VERSION = 2
         private val log = LoggerFactory.getLogger("storage")
 
         /** [driver] is for tests on the computer, where the bundled SQLite of the app cannot load. */
         fun open(context: Context, driver: SQLiteDriver = BundledSQLiteDriver()): AppDatabase =
             Room.databaseBuilder<AppDatabase>(context, context.getDatabasePath(NAME).absolutePath)
                 .setDriver(driver)
+                // A database of an older version is deleted and starts empty. This ends with the first release: from then
+                // on every new version needs a migration, because users would lose their favorites.
+                .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }
 }
