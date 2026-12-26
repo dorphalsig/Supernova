@@ -4,17 +4,15 @@ name: build status
 # events made with GITHUB_TOKEN, and we rely on this. "edited" is left out on purpose, so that the
 # rewrite of the status issue stays harmless even with another token.
 on:
-  # pull_request_target runs the workflow of the default branch and can write issues also when the
-  # pull request comes from a fork. Never check out or run code of the pull request here.
-  pull_request_target:
-    types: [closed]
+  # A merge is a push to main. pull_request_target is blocked by default on public repositories.
+  push:
+    branches: [main]
   issues:
     types: [closed, reopened, labeled, unlabeled]
 
-# One run at a time, a newer one stops the older one. A pull request closed without a merge does nothing,
-# so it gets its own group and stops nothing.
+# One run at a time, a newer one stops the older one.
 concurrency:
-  group: ${{ github.event_name == 'pull_request_target' && !github.event.pull_request.merged && github.run_id || 'build-status' }}
+  group: build-status
   cancel-in-progress: true
 
 permissions:
@@ -25,7 +23,6 @@ permissions:
 jobs:
   status:
     name: status
-    if: github.event_name == 'issues' || github.event.pull_request.merged == true
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
