@@ -59,11 +59,9 @@ class StandInsTest {
     }
 
     @Test
-    fun theReferenceStepHasNothingToDoAndSortingGoesOn() = runBlocking {
-        val runner = graph.sortSteps.single()
-        val account = AccountId(1)
-        assertEquals(StepResult.Done, runner.run(DueStep(null, SyncStep.CHANNEL_REFERENCE)) {})
-        assertEquals(StepResult.Done, runner.run(DueStep(account, SyncStep.SORT_CHANNELS)) {})
+    fun sortingGoesOnWithoutAChannelReference() = runBlocking {
+        val sorting = DueStep(AccountId(1), SyncStep.SORT_CHANNELS)
+        assertEquals(StepResult.Done, graph.sortSteps.single().run(sorting) {})
     }
 
     @Test
@@ -107,6 +105,5 @@ class StandInsTest {
         val account = AccountId(1)
         assertEquals(emptyList<String>(), graph.guideStore.publicFiles())
         assertEquals(emptySet<String>(), graph.guideChoiceStore.filesInUse(account))
-        assertEquals(emptyList<Any>(), graph.publicFiles.guideSources())
     }
 }

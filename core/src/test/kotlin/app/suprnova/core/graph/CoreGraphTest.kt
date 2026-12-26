@@ -5,6 +5,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.Sport
 import app.suprnova.core.images.LetterLogo
+import app.suprnova.core.publicfiles.RealPublicFiles
 import app.suprnova.core.sync.ListSteps
 import app.suprnova.core.sync.SortSteps
 import org.junit.Assert.assertEquals
@@ -26,6 +27,7 @@ class CoreGraphTest {
         assertEquals(emptyList<Any>(), graph.guideSteps + graph.cleanupStep)
         assertTrue(graph.sortSteps.single() is SortSteps)
         assertTrue(graph.listSteps.single() is ListSteps)
+        assertTrue(graph.publicFiles is RealPublicFiles)
     }
 
     @Test
