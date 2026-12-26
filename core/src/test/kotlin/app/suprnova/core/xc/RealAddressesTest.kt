@@ -83,7 +83,20 @@ class RealAddressesTest {
     fun theMarksAreFilledForTheServerInUse() {
         val marked = stored("http://one.example:8080/zebra%40mole/1.png")!!
         inUse = servers[1]
-        assertEquals("http://two.example/zebra%40mole/1.png", request(marked))
+        assertEquals("https://two.example/zebra%40mole/1.png", request(marked))
+    }
+
+    @Test
+    fun anHttpServerInUseIsAskedWithoutHttps() {
+        val marked = stored("https://two.example/1.png")!!
+        assertEquals("http://one.example:8080/1.png", request(marked))
+    }
+
+    @Test
+    fun anHttpsServerInUseKeepsItsPort() {
+        val marked = stored("http://one.example:8080/1.png")!!
+        inUse = ServerAddress(ServerNumber(3), "https://three.example:8443")
+        assertEquals("https://three.example:8443/1.png", request(marked))
     }
 
     @Test

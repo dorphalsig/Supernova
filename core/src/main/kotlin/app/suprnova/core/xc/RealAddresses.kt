@@ -50,7 +50,8 @@ class RealAddresses(
             rest = fill(rest, login)
         }
         val authority = Parts.of(server.toString()).host
-        return "${parts.scheme}$userInfo$authority$rest".toHttpUrlOrNull()
+        // The scheme too is the server's: a login must not go out unencrypted to a server entered with HTTPS.
+        return "${server.scheme}://$userInfo$authority$rest".toHttpUrlOrNull()
     }
 
     private suspend fun login(account: AccountId): Login? = (savedLogin(account) as? VaultResult.Ok)?.value
