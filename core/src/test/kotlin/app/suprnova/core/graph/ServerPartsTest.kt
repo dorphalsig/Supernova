@@ -8,8 +8,10 @@ import app.suprnova.core.common.AccountStatus
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.ServerNumber
 import app.suprnova.core.common.Written
+import app.suprnova.core.common.RealTypedAddress
 import app.suprnova.core.parts.FakeAccountStore
 import app.suprnova.core.storage.Account
+import app.suprnova.core.xc.RealAddresses
 import app.suprnova.core.xc.RealServers
 import app.suprnova.core.xc.RealXcApi
 import kotlinx.coroutines.flow.flowOf
@@ -32,6 +34,8 @@ class ServerPartsTest {
         assertTrue(graph.servers is RealServers)
         assertTrue(graph.serverMemory is RealServerMemory)
         assertTrue(graph.xcApi is RealXcApi)
+        assertTrue(graph.addresses is RealAddresses)
+        assertTrue(graph.typedAddress is RealTypedAddress)
     }
 
     @Test
