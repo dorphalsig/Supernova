@@ -168,7 +168,7 @@ class RealPublicFilesTest {
     @Test(timeout = 10_000)
     fun aCancelEndsTheDownloadAndKeepsNothing() = runBlocking {
         answers["channels.csv"] = MockResponse.Builder().body("x".repeat(100)).throttleBody(1, 1, TimeUnit.SECONDS).build()
-        val job = launch { files.download(address, folder) }
+        val job = launch(Dispatchers.IO) { files.download(address, folder) }   // takeRequest blocks this thread
         server.takeRequest()
         job.cancelAndJoin()
         assertEquals(emptyList<String>(), folder.parentFile?.list().orEmpty().toList())
@@ -181,7 +181,7 @@ class RealPublicFilesTest {
         val read = files.guideSources()
         assertEquals(38, read.size)                                        // 39 lines, one is off
         assertTrue(read.none { it.id == "iptv-epg-us" })
-        assertTrue(read.any { it.platform != null } && read.any { it.condition != null })
+        assertEquals(4, read.count { it.platform != null })
     }
 
     @Test
@@ -191,7 +191,7 @@ class RealPublicFilesTest {
         sources = """{"format":2,"sources":[${
             listOf(
                 line("good", priority = 1),
-                line("trusting", ""","clockReference":"good","reserveFor":"good""""),
+                line("trusting", ""","clockReference":"good","reserveFor":"good","condition":"SAVED_SCOPE_OR_LOCAL_CHANNEL""""),
                 line("off", ""","enabled":false""", priority = 1),
                 line("unknownReserve", ""","reserveFor":"nothing""""),
                 line("unknownClock", ""","clockReference":"nothing""""),
@@ -202,6 +202,8 @@ class RealPublicFilesTest {
                 "7",
             ).joinToString()
         }]}"""
-        assertEquals(listOf("good", "trusting"), files.guideSources().map { it.id })
+        val read = files.guideSources()
+        assertEquals(listOf("good", "trusting"), read.map { it.id })
+        assertEquals(GuideSource.Condition.SAVED_SCOPE_OR_LOCAL_CHANNEL, read.last().condition)
     }
 }
