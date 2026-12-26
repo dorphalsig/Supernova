@@ -24,14 +24,14 @@ interface Settings {
  * [flag] returns at once, so its first value is the default until the database is read. [get] reads before it answers.
  *
  * @param scope keeps the flags up to date
- * @param store the thread for writing
+ * @param display the thread for the user's own changes, which do not wait for the sync
  * @param testBuild true in a test build, where the debug log is on by default
  */
 class RealSettings(
     private val database: AppDatabase,
     private val cleanup: Cleanup,
     private val scope: CoroutineScope,
-    private val store: CoroutineDispatcher,
+    private val display: CoroutineDispatcher,
     private val testBuild: () -> Boolean,
 ) : Settings {
     private val dao = database.settingsDao()
@@ -42,7 +42,7 @@ class RealSettings(
         dao.watch(name.key).map { (it ?: default) == ON }.stateIn(scope, SharingStarted.Eagerly, default == ON)
     }
 
-    override suspend fun set(name: SettingName, value: String): Written<Unit> = withContext(store) {
+    override suspend fun set(name: SettingName, value: String): Written<Unit> = withContext(display) {
         database.write(cleanup) { dao.put(SettingRow(name.key, value)) }
     }
 
