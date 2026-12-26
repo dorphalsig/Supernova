@@ -7,10 +7,12 @@ import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.playback.RealTuner
 import app.suprnova.core.playback.RealVideoArea
 import app.suprnova.core.playback.Tuner
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNoException
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -18,6 +20,10 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class PlaybackPartsTest {
     private val graph = CoreGraph(ApplicationProvider.getApplicationContext<Context>(), emptySet())
+
+    @Before fun openTheDatabase() = graph.useComputerDatabase()
+
+    @After fun stopTheWork() = graph.stopWork()
 
     @Test fun theVideoAreaIsReal() = assertTrue(graph.videoArea is RealVideoArea)
 
