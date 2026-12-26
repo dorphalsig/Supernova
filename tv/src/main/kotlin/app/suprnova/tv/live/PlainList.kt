@@ -105,7 +105,9 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel, besideTopics:
     }
 
     if (!besideTopics) BackHandler { onTopics() }
-    Box(Modifier.fillMaxSize().testTag("screen:live_list").onKey(Key.DirectionLeft, onTopics).focusProperties { canFocus = !besideTopics }) {
+    // Never `canFocus = true`: it would also give the focus to the list itself, not only to its rows.
+    val focus = if (besideTopics) Modifier.focusProperties { canFocus = false } else Modifier
+    Box(Modifier.fillMaxSize().testTag("screen:live_list").onKey(Key.DirectionLeft, onTopics).then(focus)) {
         Header(state, left, rows.find { it.channel.title == (here ?: wanted) } ?: rows.firstOrNull())
         LazyColumn(
             Modifier.padding(start = left.dp, end = 48.dp, top = 200.dp).fillMaxSize(),
