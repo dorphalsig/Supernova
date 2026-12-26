@@ -196,9 +196,10 @@ class RealLiveTvViewModel(
         showStatus()
     }
 
-    /** All topics instead of the first topic: until the menu is drawn, no other list reaches every channel (item 214). */
+    /** Favorites if there is one, otherwise the first topic. A region that has only event slots has no topic. */
     private fun firstList(chosen: Region, topics: List<TopicRow>): ChannelList =
-        topics.firstOrNull { it.list is ChannelList.Favorites }?.list ?: ChannelList.All(chosen.scopes)
+        (topics.firstOrNull { it.list is ChannelList.Favorites } ?: topics.firstOrNull { it.list is ChannelList.InTopic })?.list
+            ?: ChannelList.All(chosen.scopes)
 
     override fun chooseScope(scope: ScopeChoice) {
         val session = session ?: return

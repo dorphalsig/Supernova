@@ -1,6 +1,7 @@
 package app.suprnova.tv.live
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
@@ -9,7 +10,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -62,8 +65,8 @@ private val Clock: ImageVector by lazy {
 }
 
 /**
- * Live TV on the TV. Until the menu (T56) and the grid (T57) are there, every list is drawn as the plain list of frame 02g.
- * Without channels it shows the layout of frame 02r.
+ * Live TV on the TV. The channel list fills the screen until the topics open beside it, and the regions open over both. Until the
+ * grid is there (S27), every list is drawn as the plain list of frame 02g. Without channels it shows the layout of frame 02r.
  */
 @Composable
 fun LiveTvScreen(
@@ -87,8 +90,8 @@ fun LiveTvScreen(
         },
     ) {
         when (state.status) {
-            ScreenStatus.READY -> PlainList(state, model)
-            ScreenStatus.STILL_LOADING_CATALOG, ScreenStatus.EMPTY -> NoChannels(state, onLoading, onLeaveApp)
+            ScreenStatus.READY -> Channels(state, model, onMenu, onEditRegions.takeIf { Feature.SETTINGS in features }, onLeaveApp)
+            ScreenStatus.STILL_LOADING_CATALOG, ScreenStatus.EMPTY -> NoChannels(state, onLoading, onMenu, onLeaveApp)
             // The first page is on its way.
             ScreenStatus.LOADING -> Unit
         }
@@ -96,12 +99,59 @@ fun LiveTvScreen(
     }
 }
 
+/** The channel list, the topics and the regions, and the way between them. */
+@Composable
+private fun Channels(state: LiveTvState, model: LiveTvViewModel, onMenu: () -> Unit, onEditRegions: (() -> Unit)?, onLeaveApp: () -> Unit) {
+    var topicsOpen by remember { mutableStateOf(false) }
+    var regionsOpen by remember { mutableStateOf(false) }
+    // The topic that was chosen. The topics stay until its rows are there, so the focus never lands on a row of the old list.
+    var chosen by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(chosen, state.list) {
+        if (chosen == null || chosen != state.list.shortName) return@LaunchedEffect
+        topicsOpen = false
+        chosen = null
+    }
+    // A list without a row cannot take the focus.
+    val showsTopics = topicsOpen || state.rows.isEmpty()
+
+    PlainList(state, model, besideTopics = showsTopics, onTopics = { topicsOpen = true })
+    if (!showsTopics) return
+    BackHandler { onLeaveApp() }
+    Topics(
+        state, regionsOpen,
+        onOpen = {
+            model.open(it)
+            chosen = it.shortName
+        },
+        onRegions = {
+            chosen = null
+            regionsOpen = true
+        },
+        onMenu,
+    )
+    if (regionsOpen) {
+        Regions(
+            state,
+            onChoose = {
+                model.chooseScope(it)
+                regionsOpen = false
+            },
+            onEditRegions,
+            onClose = { regionsOpen = false },
+        )
+    }
+}
+
 /** Frame 02r. A provider without channels has no progress to show (item 214). */
 @Composable
-private fun NoChannels(state: LiveTvState, onLoading: () -> Unit, onLeaveApp: () -> Unit) {
+private fun NoChannels(state: LiveTvState, onLoading: () -> Unit, onMenu: () -> Unit, onLeaveApp: () -> Unit) {
     val loading = state.status == ScreenStatus.STILL_LOADING_CATALOG
+    val focus = remember { FocusRequester() }
+    // Without the button the screen itself takes the focus, because keys go only to the focus.
+    val ownFocus = if (loading) Modifier else Modifier.focusRequester(focus).focusable()
+    LaunchedEffect(loading) { focus.requestFocus() }
     BackHandler { onLeaveApp() }
-    Box(Modifier.fillMaxSize().testTag("screen:live_empty")) {
+    Box(Modifier.fillMaxSize().testTag("screen:live_empty").onKey(Key.DirectionLeft, onMenu).then(ownFocus)) {
         Icon(Clock, contentDescription = null, Modifier.offset(48.dp, 176.dp).size(40.dp), tint = AppColors.Text)
         Text(
             stringResource(if (loading) R.string.live_still_loading else R.string.live_no_channels),
@@ -109,12 +159,10 @@ private fun NoChannels(state: LiveTvState, onLoading: () -> Unit, onLeaveApp: ()
             color = AppColors.Text, style = AppText.Title,
         )
         if (loading) {
-            val focus = remember { FocusRequester() }
             AppButton(
                 stringResource(R.string.live_show_progress), onLoading,
                 Modifier.offset(48.dp, 290.dp).testTag("show_progress").focusRequester(focus), icon = AppIcons.Download,
             )
-            LaunchedEffect(Unit) { focus.requestFocus() }
         }
     }
 }
