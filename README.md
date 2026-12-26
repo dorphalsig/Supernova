@@ -24,6 +24,10 @@ On a fresh Ubuntu machine, as root:
 Modules: `core` (everything without layout), `tv` and `tablet` (screens), `app` (activities and manifest),
 `fakeprovider` (invented provider for tests). Fakes of `core` for tests are in `core/src/testFixtures/`.
 
+## Proxies
+
+The app doesn't use a proxy set on the device. VPN apps work as usual.
+
 ## Finding an error
 
 Read the code first. If that does not explain it, stop the program and look at the values. All commands run from

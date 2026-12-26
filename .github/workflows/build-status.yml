@@ -1,0 +1,38 @@
+name: build status
+# Rewrites the issue "Build status" from GitHub's data.
+# The script writes to issues itself. That cannot start this workflow again: GitHub starts no run for
+# events made with GITHUB_TOKEN, and we rely on this. "edited" is left out on purpose, so that the
+# rewrite of the status issue stays harmless even with another token.
+on:
+  # pull_request_target runs the workflow of the default branch and can write issues also when the
+  # pull request comes from a fork. Never check out or run code of the pull request here.
+  pull_request_target:
+    types: [closed]
+  issues:
+    types: [closed, reopened, labeled, unlabeled]
+
+# One run at a time, a newer one stops the older one. A pull request closed without a merge does nothing,
+# so it gets its own group and stops nothing.
+concurrency:
+  group: ${{ github.event_name == 'pull_request_target' && !github.event.pull_request.merged && github.run_id || 'build-status' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: write
+
+jobs:
+  status:
+    name: status
+    if: github.event_name == 'issues' || github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - run: python3 -I .github/scripts/status.py "$GITHUB_REPOSITORY" --apply
+        env:
+          GH_TOKEN: ${{ github.token }}
