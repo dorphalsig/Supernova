@@ -35,10 +35,10 @@ private const val EVERY_SCOPE = "*"
  *
  * The SQL is put together here, because the conditions depend on the list and the chip.
  *
- * @param store the thread of the database
+ * @param display the thread of the reads for screens, which the sync does not hold
  * @param zone the time zone of the device, for "until midnight"
  */
-class RealLiveStore(private val database: AppDatabase, private val store: CoroutineContext, private val zone: () -> ZoneId) : LiveStore {
+class RealLiveStore(private val database: AppDatabase, private val display: CoroutineContext, private val zone: () -> ZoneId) : LiveStore {
 
     override val changes: Flow<Unit> = database.invalidationTracker.createFlow("live", "program", emitInitialState = false).map { }
 
@@ -545,9 +545,9 @@ class RealLiveStore(private val database: AppDatabase, private val store: Corout
 
     /** Reads again after each change of [tables], and never while the last read still runs. */
     private fun <T> watch(vararg tables: String, block: suspend Reader.() -> T): Flow<T> =
-        database.invalidationTracker.createFlow(*tables).conflate().map { read(block) }.flowOn(store)
+        database.invalidationTracker.createFlow(*tables).conflate().map { read(block) }.flowOn(display)
 
-    private suspend fun <T> read(block: suspend Reader.() -> T): T = withContext(store) {
+    private suspend fun <T> read(block: suspend Reader.() -> T): T = withContext(display) {
         database.withReadTransaction { block(Reader(database)) }
     }
 

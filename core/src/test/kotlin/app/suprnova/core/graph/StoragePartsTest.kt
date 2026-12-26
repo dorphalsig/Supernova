@@ -6,6 +6,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.storage.AppDatabase
 import app.suprnova.core.storage.RealAccountStore
 import app.suprnova.core.storage.RealCatalogStore
+import app.suprnova.core.storage.RealHostStore
+import app.suprnova.core.storage.RealJobStore
+import app.suprnova.core.storage.RealPictureStore
+import app.suprnova.core.storage.RealSettings
 import app.suprnova.core.storage.RealTitleStore
 import app.suprnova.core.storage.RealUserStore
 import org.junit.Assert.assertEquals
@@ -37,4 +41,12 @@ class StoragePartsTest {
 
     @Test
     fun theGraphGivesTheRealUserStore() = assertTrue(graph.userStore is RealUserStore)
+
+    @Test
+    fun theGraphGivesTheRealSmallStores() {
+        assertTrue(graph.settings is RealSettings)
+        assertTrue(graph.jobStore is RealJobStore)
+        assertTrue(graph.hostStore is RealHostStore)
+        assertTrue(graph.pictureStore is RealPictureStore)
+    }
 }
