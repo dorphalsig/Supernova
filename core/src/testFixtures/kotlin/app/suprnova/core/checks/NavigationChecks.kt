@@ -6,6 +6,7 @@ import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ComposeUiTest
@@ -223,7 +224,9 @@ private class Visit(
             val places = if (own != null) setOf(own, part) else visible.map(::pageOf).toSet().let { pages -> rows.map { it.screen }.filter { pageOf(it) in pages }.toSet() }
             val named = rows.filter { it.screen in places && kindOf(it.part) == kindOf(part) }.map { it.action }
             if (node.canClick && named.none { it == "choose" || it == "drag" }) clicks += "${own ?: row.screen}: choose `$part` has no row in actions.csv"
-            if (node.canHold && named.none { it == "hold" || it == "drag" } && hand.reactsToHold(node)) holds += "${own ?: row.screen}: hold `$part` has no row in actions.csv"
+            // A long press on a text field is the system's, so it needs no row.
+            val ownHold = node.canHold && SemanticsActions.SetText !in node.config
+            if (ownHold && named.none { it == "hold" || it == "drag" } && hand.reactsToHold(node)) holds += "${own ?: row.screen}: hold `$part` has no row in actions.csv"
         }
         return clicks.toList() to holds.toList()
     }
@@ -338,7 +341,7 @@ private val BASE = setOf(
     "live_menu", "live_topics", "live_time", "live_grid", "live_list", "live_empty", "small_picture", "settings_sections", "player", "schedule",
 )
 
-private fun SemanticsNode.canTakeFocus() = androidx.compose.ui.semantics.SemanticsActions.RequestFocus in config
+private fun SemanticsNode.canTakeFocus() = SemanticsActions.RequestFocus in config
 
 private fun nameOf(call: String) = call.substringBefore('(').trim()
 private fun isAction(call: String) = nameOf(call).substringAfterLast('.') !in NO_ACTION
