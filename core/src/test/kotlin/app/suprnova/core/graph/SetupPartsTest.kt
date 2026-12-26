@@ -4,16 +4,21 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.DeviceType
 import app.suprnova.core.screens.RealAppViewModel
 import app.suprnova.core.screens.RealLoadingViewModel
 import app.suprnova.core.screens.RealSetupViewModel
+import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNoException
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
@@ -24,6 +29,14 @@ import org.robolectric.annotation.Config
 class SetupPartsTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val graph = CoreGraph(context, emptySet())
+    private val models = mutableListOf<ViewModel>()
+
+    @Before fun openTheDatabase() = graph.useComputerDatabase()
+
+    @After fun stopTheWork() {
+        models.forEach { it.viewModelScope.cancel() }
+        graph.stopWork()
+    }
 
     @Test fun theGraphGivesTheRealDeviceFacts() = assertTrue(graph.deviceFacts is RealDeviceFacts)
 
@@ -70,6 +83,7 @@ class SetupPartsTest {
             assumeNoException("a part that the view model uses is not written yet", e)
             return
         }
+        if (model is ViewModel) models.add(model)
         assertTrue(type.isInstance(model))
     }
 }
