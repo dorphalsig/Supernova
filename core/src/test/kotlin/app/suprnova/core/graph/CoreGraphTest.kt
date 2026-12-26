@@ -46,4 +46,9 @@ class CoreGraphTest {
     fun sportRulesReadTheShippedTable() {
         assertEquals(Sport.TENNIS, graph.sportRules.find("Wimbledon", emptyList(), "", null, ""))
     }
+
+    @Test
+    fun sportRulesReadTheShippedTable() {
+        assertEquals(Sport.TENNIS, graph.sportRules.find("Wimbledon", emptyList(), "", null, ""))
+    }
 }
