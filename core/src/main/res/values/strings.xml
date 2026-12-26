@@ -137,6 +137,7 @@
     <string name="common_quality_fhd">Full HD</string>
     <string name="common_quality_4k">4K</string>
     <string name="common_quality_8k">8K</string>
+    <string name="common_not_built">Not built yet</string>
 
     <!-- setup -->
     <string name="setup_low_memory_title">This device has little memory</string>
@@ -177,6 +178,22 @@
     <plurals name="loading_picture_notice">
         <item quantity="one">Pictures also come from %1$s. This server sees this device’s IP address and which pictures load. You can turn this off in Settings, Privacy.</item>
         <item quantity="other">Pictures also come from %1$s. These servers see this device’s IP address and which pictures load. You can turn this off in Settings, Privacy.</item>
+    </plurals>
+    <plurals name="loading_channels_so_far">
+        <item quantity="one">%1$s channel so far</item>
+        <item quantity="other">%1$s channels so far</item>
+    </plurals>
+    <plurals name="loading_movies_so_far">
+        <item quantity="one">%1$s movie so far</item>
+        <item quantity="other">%1$s movies so far</item>
+    </plurals>
+    <plurals name="loading_series_so_far">
+        <item quantity="one">%1$s series so far</item>
+        <item quantity="other">%1$s series so far</item>
+    </plurals>
+    <plurals name="loading_guide_so_far">
+        <item quantity="one">%1$s program so far</item>
+        <item quantity="other">%1$s programs so far</item>
     </plurals>
 
     <!-- live -->
