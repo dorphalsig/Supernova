@@ -61,6 +61,8 @@ dependencies {
     testImplementation(libs.bundles.unit.test)
     testImplementation(testFixtures(project(":core")))
     testImplementation(project(":fakeprovider"))
+    // For the start test, which opens the database with Android's SQLite.
+    testImplementation(libs.room.runtime)
     debugImplementation(libs.compose.ui.test.manifest)
 
     androidTestImplementation(libs.bundles.device.test)
