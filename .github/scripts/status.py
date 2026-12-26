@@ -163,7 +163,8 @@ def main():
     issues = load()
     milestones = every(f"{base}/milestones?state=all")
     body = status_body(args.repo, milestones, [i for i in issues if i["title"] != TITLE])
-    board = next((i for i in issues if i["title"] == TITLE), None)
+    # the oldest one: anyone can open a newer issue with the same title
+    board = min((i for i in issues if i["title"] == TITLE), key=lambda i: i["number"], default=None)
     if board:
         write(f"{base}/issues/{board['number']}", "PATCH", {"body": body}, f"rewrite #{board['number']}")
     else:
