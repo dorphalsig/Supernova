@@ -5,7 +5,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -17,6 +16,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import app.suprnova.core.R
 import app.suprnova.core.common.AccountId
@@ -65,7 +65,6 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -140,8 +139,9 @@ class LeavingDeviceTest {
         waitFor("the end of the service and its notification") { serviceInForeground() == null && notification() == null }
     }
 
+    // Older versions split the screen only from the recent apps.
+    @SdkSuppress(minSdkVersion = 32)
     @Test fun aVideoGoesOnInSplitScreen() {
-        assumeTrue("Split screen from an app needs Android 12L", Build.VERSION.SDK_INT >= 32)
         play(VIDEO, isRadio = false)
 
         screen.onActivity {

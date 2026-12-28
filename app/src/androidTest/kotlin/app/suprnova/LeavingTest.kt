@@ -1,11 +1,10 @@
 package app.suprnova
 
-import android.accessibilityservice.AccessibilityService
 import android.content.Context
+import android.content.Intent
 import android.os.SystemClock
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import app.suprnova.core.graph.CoreGraph
 import app.suprnova.core.playback.PlayerState
 import org.junit.Assert.assertEquals
@@ -13,27 +12,21 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Does the Home button on the TV end a video and free the one connection of the account? */
+/** Does the way to the home screen of the TV end a video and free the one connection of the account? */
 @RunWith(AndroidJUnit4::class)
 class LeavingTest : TvAppTest() {
-    private val tuner get() = ((ApplicationProvider.getApplicationContext<Context>() as SuprnovaApp).parts as CoreGraph).tuner
+    private val app = ApplicationProvider.getApplicationContext<Context>() as SuprnovaApp
+    private val tuner get() = (app.parts as CoreGraph).tuner
 
     @Test
-    fun homeDuringAVideoStopsTheTuner() {
+    fun leavingDuringAVideoStopsTheTuner() {
         start()
         setUp()
         playFocusedChannel()
         assertTrue(provider.state(), "streaming: 1" in provider.state())
 
-        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-
-        SystemClock.sleep(15 * SECOND)
-        for (command in listOf("dumpsys activity activities", "dumpsys window windows", "cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME")) {
-            android.os.ParcelFileDescriptor.AutoCloseInputStream(
-                InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
-            ).bufferedReader().readLines().filter { l -> listOf("Hist #", "state=", "mResumed", "mFocused", "fullscreen=", "Stack #", "name=", "Window #", "visible").any { it in l } }
-                .take(90).forEach { android.util.Log.i("TestResult", "DIAG $it") }
-        }
+        // What the Home button does. The emulator ignores the button itself when a test presses it.
+        app.startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 
         // Only Tuner.stop leads to Idle. A channel that ends by itself is Stopped.
         waitFor("the end of the channel") { tuner.state.value == PlayerState.Idle }
