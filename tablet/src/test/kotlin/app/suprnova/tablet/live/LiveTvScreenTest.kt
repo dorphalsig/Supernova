@@ -65,8 +65,8 @@ class LiveTvScreenTest : ScreenChecks() {
         val models = models(channels(500))
         setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) { Frame(models) } }
         waitForIdle()
-        for (index in 0 until 500 step 50) onNodeWithTag("channels").performScrollToIndex(index)
-        onNodeWithTag("channels").performScrollToIndex(499)
+        for (index in 0 until 500 step 50) onNodeWithTag("list:channels").performScrollToIndex(index)
+        onNodeWithTag("list:channels").performScrollToIndex(499)
         onNodeWithText("Channel 500").performClick()
         waitForIdle()
         assertEquals(listOf("watch(TitleId(value=500), null)"), watches(models))
@@ -85,7 +85,7 @@ class LiveTvScreenTest : ScreenChecks() {
         val models = models(channels(60).copy(playing = TitleId(1)), setOf(Feature.PLAYER_PANELS))
         setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) { Frame(models) } }
         waitForIdle()
-        onNodeWithTag("channels").performScrollToIndex(59)
+        onNodeWithTag("list:channels").performScrollToIndex(59)
         waitForIdle()
         val row = onNodeWithTag("row_60").getBoundsInRoot()
         val picture = onNodeWithTag("fake_video").getBoundsInRoot()
