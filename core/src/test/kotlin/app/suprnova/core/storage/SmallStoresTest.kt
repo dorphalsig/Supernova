@@ -16,7 +16,8 @@ import app.suprnova.core.parts.FakeCleanup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -42,9 +43,10 @@ class SmallStoresTest {
     private val ok = Written.Ok(Unit)
     private val account = AccountId(1)
 
+    /** Waits for the flags to end. One that still reads when the database closes fails, and the next `runTest` reports it. */
     @After
     fun close() {
-        scope.cancel()
+        runBlocking { scope.coroutineContext.job.cancelAndJoin() }
         database.close()
     }
 
