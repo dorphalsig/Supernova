@@ -11,6 +11,9 @@ on:
         type: choice
         options: [all, '26', '36']
         default: all
+      update-from:
+        description: 'Update test instead: this commit is installed and set up, then the app of this branch over it (Android 36)'
+        type: string
 
 permissions:
   contents: read
@@ -23,12 +26,18 @@ jobs:
     env:
       # scripts/device-test.sh reads it.
       TEST_CLASS: ${{ inputs.test-class }}
+      # scripts/update-test.sh reads it.
+      UPDATE_FROM: ${{ inputs.update-from }}
+      SCRIPT: ${{ inputs.update-from != '' && 'scripts/update-test.sh' || 'scripts/device-test.sh' }}
     strategy:
       fail-fast: false
       matrix:
-        api-level: ${{ fromJSON(inputs.android == 'all' && '[26, 36]' || format('[{0}]', inputs.android)) }}
+        api-level: ${{ fromJSON(inputs.update-from != '' && '[36]' || inputs.android == 'all' && '[26, 36]' || format('[{0}]', inputs.android)) }}
     steps:
       - uses: actions/checkout@v6
+        with:
+          # The update test also builds an older commit, so it needs all of them.
+          fetch-depth: ${{ inputs.update-from == '' && 1 || 0 }}
       # The emulator wants more than 7 GB of free disk for its data partition. These tools are not used here.
       - name: Free disk space
         run: sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/hostedtoolcache/CodeQL && df -h /home
@@ -44,11 +53,11 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       # Built before the emulator starts: building beside it took more memory than the runner has.
       - name: Build what the emulator tests install
-        run: scripts/device-test.sh build
+        run: $SCRIPT build
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
           target: ${{ matrix.api-level == 26 && 'android-tv' || 'default' }}
           arch: ${{ matrix.api-level == 26 && 'x86' || 'x86_64' }}
           profile: ${{ matrix.api-level == 26 && 'tv_1080p' || 'medium_tablet' }}
-          script: scripts/device-test.sh
+          script: $SCRIPT
