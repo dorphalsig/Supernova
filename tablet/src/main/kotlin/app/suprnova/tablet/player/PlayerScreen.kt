@@ -1,6 +1,7 @@
 package app.suprnova.tablet.player
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -8,10 +9,14 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,9 +25,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Icon
@@ -39,6 +47,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -46,6 +55,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.suprnova.core.R
 import app.suprnova.core.common.Feature
@@ -71,8 +84,9 @@ import kotlin.math.abs
 /**
  * The full screen player. The picture is drawn by the frame below this screen, so this draws only what lies over it: the
  * progress ring, and without the feature PLAYER_PANELS also a problem with its buttons. A swipe up or down changes the
- * channel.
+ * channel. The system bars are hidden as long as this screen shows.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
     val player = model.state.collectAsStateWithLifecycle().value.player
@@ -83,14 +97,30 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
     // Back does what "Stop trying" does. Otherwise the frame leaves the player.
     BackHandler(enabled = !panels && player is PlayerState.Reconnecting) { model.stopTrying() }
 
+    // Where the system takes a swipe from the edge, also while the bars are hidden.
+    val edges = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.mandatorySystemGestures)
+    HideSystemBars()
+
     Box(
         Modifier.testTag("screen:player").fillMaxSize().pointerInput(model) {
-            var dragged = 0f
-            detectVerticalDragGestures(
-                onDragStart = { dragged = 0f },
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                // A swipe from an edge only shows the system bars. Android hands it to the app too.
+                if (down.position.y < edges.getTop(this) || down.position.y >= size.height - edges.getBottom(this)) {
+                    return@awaitEachGesture
+                }
+                var dragged = 0f
+                val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                    change.consume()
+                    dragged = overSlop
+                } ?: return@awaitEachGesture
+                val lifted = verticalDrag(start.id) {
+                    dragged += it.positionChange().y
+                    it.consume()
+                }
                 // Up leads to the next channel, as the key Up does on the TV.
-                onDragEnd = { if (abs(dragged) >= viewConfiguration.minimumTouchTargetSize.height.toPx()) model.step(dragged < 0) },
-            ) { _, amount -> dragged += amount }
+                if (lifted && abs(dragged) >= viewConfiguration.minimumTouchTargetSize.height.toPx()) model.step(dragged < 0)
+            }
         },
     ) {
         when (player) {
@@ -102,6 +132,21 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
         }
         if (problem != null) Problem(problem, player, model, onBack)
         if (panels) PlayerPanels(model, onSchedule, onBack)
+    }
+}
+
+/**
+ * Hides the status bar and the navigation bar while the caller shows and the app is visible. A swipe from an edge brings
+ * them back for a moment.
+ */
+@Composable
+private fun HideSystemBars() {
+    val window = LocalActivity.current?.window ?: return
+    LifecycleStartEffect(window) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        bars.hide(WindowInsetsCompat.Type.systemBars())
+        onStopOrDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
 

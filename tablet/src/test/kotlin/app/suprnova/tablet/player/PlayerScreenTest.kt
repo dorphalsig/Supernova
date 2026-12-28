@@ -1,12 +1,20 @@
 package app.suprnova.tablet.player
 
+import android.app.Activity
+import android.view.View
+import android.view.WindowInsets
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithTag
@@ -17,6 +25,13 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.suprnova.core.checks.ActionRow
 import app.suprnova.core.checks.AppUnderTest
 import app.suprnova.core.checks.Device
@@ -30,8 +45,8 @@ import app.suprnova.core.common.Feature
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.playback.StopCause
 import app.suprnova.core.screens.ExampleStates
-import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.FakeVideoArea
+import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppFrame
@@ -98,6 +113,58 @@ class PlayerScreenTest : ScreenChecks() {
         onNodeWithTag("screen:player").performTouchInput { swipeUp() }
         waitForIdle()
         assertEquals(listOf("step(true)"), models.playerModel.calls.toList())
+    }
+
+    @Test
+    fun theSystemBarsAreHiddenOnlyWhileThePlayerShows() = runComposeUiTest {
+        val models = models("T5")
+        var activity: Activity? = null
+        var shown by mutableStateOf(true)
+        val app = object : LifecycleOwner {
+            override val lifecycle = LifecycleRegistry.createUnsafe(this)
+        }
+        app.lifecycle.currentState = Lifecycle.State.RESUMED
+        setContent {
+            activity = LocalActivity.current
+            CompositionLocalProvider(LocalLifecycleOwner provides app) { if (shown) Player(models) }
+        }
+        waitForIdle()
+        fun visible() = checkNotNull(activity).window.decorView.rootWindowInsets.let {
+            listOf(it.isVisible(WindowInsets.Type.statusBars()), it.isVisible(WindowInsets.Type.navigationBars()))
+        }
+        assertEquals(listOf(false, false), visible())
+
+        // The app is left and comes back.
+        runOnUiThread { app.lifecycle.currentState = Lifecycle.State.CREATED }
+        assertEquals(listOf(true, true), visible())
+        runOnUiThread { app.lifecycle.currentState = Lifecycle.State.RESUMED }
+        assertEquals(listOf(false, false), visible())
+
+        shown = false
+        waitForIdle()
+        assertEquals(listOf(true, true), visible())
+    }
+
+    @Test
+    fun aSwipeFromAnEdgeOnlyShowsTheBars() = runComposeUiTest {
+        val models = models("T5")
+        var view: View? = null
+        setContent {
+            view = LocalView.current
+            Player(models)
+        }
+        waitForIdle()
+        // Robolectric reports no size for the bars, so the test hands the screen the insets of a tablet.
+        val bars = WindowInsetsCompat.Type.systemBars()
+        runOnUiThread {
+            val insets = WindowInsetsCompat.Builder().setInsetsIgnoringVisibility(bars, Insets.of(0, 48, 0, 96)).build()
+            ViewCompat.dispatchApplyWindowInsets(checkNotNull(view), insets)
+        }
+        waitForIdle()
+        onNodeWithTag("screen:player").performTouchInput { swipeDown(startY = 1f) }
+        onNodeWithTag("screen:player").performTouchInput { swipeUp(startY = height - 1f) }
+        waitForIdle()
+        assertEquals(emptyList<String>(), models.playerModel.calls.toList())
     }
 
     @Test
