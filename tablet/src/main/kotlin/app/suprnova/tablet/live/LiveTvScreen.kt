@@ -31,8 +31,8 @@ import app.suprnova.tablet.frame.AppIcons
 import app.suprnova.tablet.frame.AppText
 
 /**
- * Live TV on the tablet. Until the grid and the topics are there, the list that the model opens shows as a plain list.
- * Without channels it shows the layout of frame T1f. The frame draws the rail or the bottom bar around it.
+ * Live TV on the tablet: the region, the topics and the list that the model opens. Until the grid is there, every list shows
+ * as a plain list. Without channels it shows the layout of frame T1f. The frame draws the rail or the bottom bar around it.
  */
 @Composable
 fun LiveTvScreen(
@@ -42,13 +42,21 @@ fun LiveTvScreen(
     val state by model.state.collectAsStateWithLifecycle()
     // Without an open menu, sheet or list, Back leaves the app.
     BackHandler { onLeaveApp() }
+    val browser: @Composable () -> Unit = {
+        LiveBrowser(
+            state, onChooseScope = model::chooseScope, onOpen = model::open,
+            onEditRegions = onEditRegions.takeIf { Feature.SETTINGS in features },
+        ) { modifier ->
+            // The player opens through `playerOpens`, which the frame follows. So a tap only tells the model.
+            PlainList(state, onWatch = { model.watch(it) }, onMore = model::showMore, modifier)
+        }
+    }
     when (state.status) {
-        // The player opens through `playerOpens`, which the frame follows. So a tap only tells the model.
-        ScreenStatus.READY -> PlainList(state, onWatch = { model.watch(it) }, onMore = model::showMore)
+        ScreenStatus.READY -> browser()
         ScreenStatus.STILL_LOADING_CATALOG -> NoChannels(isLoading = true, onLoading)
         ScreenStatus.EMPTY -> NoChannels(isLoading = false, onLoading)
-        // The first page is on its way.
-        ScreenStatus.LOADING -> Unit
+        // The first page is on its way. A region without any topic stays here, so another one must be within reach.
+        ScreenStatus.LOADING -> if (state.scopes.isNotEmpty()) browser()
     }
 }
 

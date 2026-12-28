@@ -44,6 +44,7 @@ import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.core.screens.ScopeChoice
 import app.suprnova.core.screens.ScreenStatus
 import app.suprnova.core.screens.StartScreen
+import app.suprnova.core.screens.shortName
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.GridRow
 import app.suprnova.core.storage.ScopeCount

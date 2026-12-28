@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,13 +50,15 @@ import kotlinx.coroutines.flow.first
 /** The model is asked for more channels when this many rows are left at one end (screens.md, "Rows load in pages"). */
 private const val ROWS_LEFT_FOR_MORE = 10
 
-/** The name of the open list and its channels. A tap on a channel watches it. */
+/** The channels of the open list. A tap on a channel watches it. */
 @Composable
-internal fun PlainList(state: LiveTvState, onWatch: (TitleId) -> Unit, onMore: (forward: Boolean) -> Unit) {
-    val list = rememberLazyListState()
+internal fun PlainList(state: LiveTvState, onWatch: (TitleId) -> Unit, onMore: (forward: Boolean) -> Unit, modifier: Modifier = Modifier) {
+    // Another list begins at its first row. Turning the tablet keeps the place.
+    val opened = state.list.toString()
+    val list = rememberSaveable(opened, saver = LazyListState.Saver) { LazyListState() }
     val rows = state.rows
 
-    LaunchedEffect(rows, state.firstRow) {
+    LaunchedEffect(list, rows, state.firstRow) {
         snapshotFlow { list.layoutInfo.visibleItemsInfo.let { it.firstOrNull()?.index to it.lastOrNull()?.index } }
             .distinctUntilChanged()
             .collect { (first, last) ->
@@ -69,8 +71,8 @@ internal fun PlainList(state: LiveTvState, onWatch: (TitleId) -> Unit, onMore: (
     // The list moves to the channel that the player has moved to, once. After that the finger decides.
     val target = state.focused ?: state.playing
     val at = rows.indexOfFirst { it.channel.title == target }
-    var followed by rememberSaveable { mutableStateOf<Long?>(null) }
-    LaunchedEffect(target, at >= 0) {
+    var followed by rememberSaveable(opened) { mutableStateOf<Long?>(null) }
+    LaunchedEffect(list, target, at >= 0) {
         if (at < 0 || followed == target?.value) return@LaunchedEffect
         val visible = snapshotFlow { list.layoutInfo.visibleItemsInfo }.first { it.isNotEmpty() }
         // One row above stays in sight.
@@ -82,13 +84,10 @@ internal fun PlainList(state: LiveTvState, onWatch: (TitleId) -> Unit, onMore: (
     val screenWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val free = smallPictureSize(screenWidth).height + SmallPictureMargin
 
-    Column(Modifier.testTag("screen:live_list").fillMaxSize().padding(horizontal = 24.dp)) {
-        Text(
-            listName(state.list), Modifier.padding(top = 38.dp, bottom = 30.dp),
-            color = AppColors.Text, style = AppText.Row, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+    Column(modifier.testTag("screen:live_list").fillMaxSize()) {
         LazyColumn(
-            Modifier.testTag("channels").fillMaxSize(),
+            // Not a part of a screen: it only holds them, and a tap beside the open topics must find a place next to them.
+            Modifier.testTag("list:channels").fillMaxSize(),
             state = list,
             contentPadding = PaddingValues(bottom = free),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -147,32 +146,6 @@ private fun ChannelRow(row: GridRow, isPlaying: Boolean, onClick: () -> Unit, mo
         }
     }
 }
-
-@Composable
-private fun listName(list: ChannelList): String = stringResource(
-    when (list) {
-        is ChannelList.Favorites -> R.string.common_favorites
-        is ChannelList.Recent -> R.string.common_recently_watched
-        is ChannelList.All -> R.string.common_all_topics
-        is ChannelList.InTopic -> when (list.topic) {
-            Topic.ENTERTAINMENT -> R.string.common_topic_entertainment
-            Topic.MOVIES -> R.string.common_topic_movies
-            Topic.SPORTS -> R.string.common_topic_sports
-            Topic.NEWS -> R.string.common_topic_news
-            Topic.KIDS -> R.string.common_topic_kids
-            Topic.DOCUMENTARY -> R.string.common_topic_documentary
-            Topic.LIFESTYLE -> R.string.common_topic_lifestyle
-            Topic.MUSIC -> R.string.common_topic_music
-            Topic.RELIGION -> R.string.common_topic_religion
-            Topic.SHOPPING -> R.string.common_topic_shopping
-            Topic.LOCAL -> R.string.common_topic_local
-            Topic.ALWAYS_ON -> R.string.common_topic_always_on
-            Topic.RADIO -> R.string.common_topic_radio
-            // Slots are no list of their own.
-            Topic.OTHER, Topic.EVENT_SLOT, Topic.UNNAMED_SLOT -> R.string.common_topic_other
-        }
-    },
-)
 
 @Composable
 private fun qualityName(quality: Quality): String = when (quality) {
