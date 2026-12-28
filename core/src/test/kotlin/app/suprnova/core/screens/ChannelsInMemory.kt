@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 
 /** A [FakeLiveStore] that pages through lists of title IDs. The IDs of a list ascend, and an ID is also its page key. */
 class ChannelsInMemory(calls: Calls) : LiveStore by FakeLiveStore(calls) {
@@ -36,12 +37,16 @@ class ChannelsInMemory(calls: Calls) : LiveStore by FakeLiveStore(calls) {
     var withGuide = 0
     var goneTitle: Long? = null
 
+    /** How long the topics of a region take. */
+    var topicsTime = 0L
+
     /** How long each page takes. */
     var pageTime = 0L
     var pagesRead = 0
 
     override fun scopes(filter: Filter, account: AccountId): Flow<List<ScopeCount>> = offered
-    override fun topics(filter: Filter, account: AccountId, scopes: List<Scope>): Flow<List<TopicRow>> = menus.map { it[scopes].orEmpty() }
+    override fun topics(filter: Filter, account: AccountId, scopes: List<Scope>): Flow<List<TopicRow>> =
+        menus.map { it[scopes].orEmpty() }.onStart { delay(topicsTime) }
 
     override suspend fun facts(filter: Filter, account: AccountId, list: ChannelList, now: Long) =
         ListFacts(ids(list).size, withGuide, guideUntil = null, unnamedSlots = 0)
