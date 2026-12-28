@@ -154,6 +154,14 @@ abstract class TvAppTest {
         SuprnovaApp::class.java.getDeclaredField("parts\$delegate").apply { isAccessible = true }.set(app, lazyOf(graph))
     }
 
+    // What a test needs beside the steps of a person
+
+    /** The real parts of the app under test. */
+    protected val parts get() = graph
+
+    /** Runs [use] with the activity, on the main thread. */
+    protected fun onActivity(use: (TvActivity) -> Unit) = checkNotNull(activity).onActivity(use)
+
     // Keys and what is on the screen
 
     protected fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)

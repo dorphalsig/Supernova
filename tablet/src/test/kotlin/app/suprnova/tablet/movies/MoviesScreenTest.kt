@@ -1,8 +1,12 @@
 package app.suprnova.tablet.movies
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.AndroidComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -33,6 +37,7 @@ import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.core.screens.MoviesState
 import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.core.screens.StartScreen
+import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppFrame
 import app.suprnova.tablet.frame.AppTheme
 import app.suprnova.tablet.frame.MainNavigation
@@ -50,7 +55,10 @@ private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
 /** The screen inside the rail or the bar, as the frame shows it. */
 @Composable
 private fun Screen(models: FakeViewModels) = AppTheme {
-    MainNavigation(onMoviesPage = true, withSettings = true, {}, {}, {}) { MoviesScreen(models.moviesModel, {}, {}, {}) }
+    // The frame of the app paints the background.
+    Box(Modifier.fillMaxSize().background(AppColors.Background)) {
+        MainNavigation(onMoviesPage = true, withSettings = true, {}, {}, {}) { MoviesScreen(models.moviesModel, {}, {}, {}) }
+    }
 }
 
 /** The whole app. */
