@@ -72,6 +72,8 @@ class TabletLoginTest {
         SuprnovaApp::class.java.getDeclaredField("parts\$delegate").apply { isAccessible = true }.set(app, lazyOf(graph))
         // An emulator can have a hardware keyboard, which would keep the on-screen keyboard away.
         automation.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1").close()
+        // No further dialogs about apps of the slow emulator that do not respond.
+        automation.executeShellCommand("settings put global hide_error_dialogs 1").close()
     }
 
     @After
@@ -244,19 +246,21 @@ class TabletLoginTest {
             if (SystemClock.uptimeMillis() > end) {
                 throw AssertionError("Waited in vain for $what. On the screen: ${nodes().flatMap { it.ownTexts() }}")
             }
-            closeSystemUiDialog()
+            closeDialogsOfOtherApps()
             SystemClock.sleep(200)
         }
     }
 
     /**
-     * A freshly started emulator of the check can be so slow that Android says its System UI does not respond, and
-     * that dialog lies over the app. It is told to wait, as a person would. A dialog about the app itself stays.
+     * A freshly started emulator of the check can be so slow that Android says that its own apps, such as the System UI
+     * or the launcher, do not respond. Such a dialog lies over the app. It is told to wait, as a person would. A dialog
+     * about Suprnova stays, and the test fails.
      */
-    private fun closeSystemUiDialog() {
+    private fun closeDialogsOfOtherApps() {
         val shown = nodes()
-        if (shown.none { node -> node.ownTexts().any { it.startsWith("System UI isn") } }) return
-        Log.i("TestResult", "The System UI of the emulator does not respond")
+        val title = shown.flatMap { it.ownTexts() }.firstOrNull { Regex("isn.t responding").containsMatchIn(it) } ?: return
+        if (title.startsWith(text(R.string.app_name))) return
+        Log.i("TestResult", "Told to wait: $title")
         shown.firstOrNull { "Wait" in it.ownTexts() && it.isClickable }?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 }
