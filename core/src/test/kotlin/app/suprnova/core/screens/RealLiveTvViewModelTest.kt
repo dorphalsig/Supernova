@@ -75,7 +75,8 @@ class RealLiveTvViewModelTest {
         calls.set("chips", emptyList<Chip>())
         calls.set("saveLastScope", Written.Ok(Unit))
         offer(GERMANY to 3, FRANCE to 3, Scope.Everything to 6)
-        menu(listOf(GERMANY), ALL_GERMANY to 100, NEWS_GERMANY to 40)
+        // Without a topic, All topics opens. Most tests need no other list.
+        menu(listOf(GERMANY), ALL_GERMANY to 100)
         store.lists[ALL_GERMANY] = (1L..100L).toList()
         store.lists[NEWS_GERMANY] = (1L..40L).toList()
     }
@@ -84,14 +85,24 @@ class RealLiveTvViewModelTest {
 
     // What opens
 
-    @Test fun withoutFavoritesAllTopicsOfTheCountryOpen() = test { model ->
-        assertEquals(ALL_GERMANY, model.now.list)
-        assertEquals(ScopeChoice.One(GERMANY), model.now.scope)
-        assertEquals(ScreenStatus.READY, model.now.status)
-        assertEquals((1L..30L).toList(), model.now.ids)
-        assertEquals(TitleId(1), model.now.focused)
-        assertEquals(LiveTvState.Layout.GRID, model.now.layout)
-        assertEquals(1_800L * 2, model.now.windowStart)
+    @Test fun withoutFavoritesTheFirstTopicOfTheCountryOpens() {
+        menu(listOf(GERMANY), RECENT to 2, ALL_GERMANY to 100, NEWS_GERMANY to 40, ChannelList.InTopic(listOf(GERMANY), Topic.LOCAL) to 5)
+        test { model ->
+            assertEquals(NEWS_GERMANY, model.now.list)
+            assertEquals(ScopeChoice.One(GERMANY), model.now.scope)
+            assertEquals(ScreenStatus.READY, model.now.status)
+            assertEquals((1L..30L).toList(), model.now.ids)
+            assertEquals(TitleId(1), model.now.focused)
+            assertEquals(1_800L * 2, model.now.windowStart)
+        }
+    }
+
+    @Test fun aRegionWithoutATopicOpensAllTopics() {
+        menu(listOf(GERMANY), ALL_GERMANY to 100)
+        test { model ->
+            assertEquals(ALL_GERMANY, model.now.list)
+            assertEquals(LiveTvState.Layout.GRID, model.now.layout)
+        }
     }
 
     @Test fun favoritesOpenIfThereIsOne() {
@@ -130,6 +141,24 @@ class RealLiveTvViewModelTest {
         profile.value = profile(lastScope = "c:FR")
         menu(listOf(FRANCE), ChannelList.All(listOf(FRANCE)) to 3)
         test { model -> assertEquals(ScopeChoice.One(FRANCE), model.now.scope) }
+    }
+
+    @Test fun aChosenRegionIsThereAfterARestart() {
+        val arabic = Scope.Area("Arabic")
+        for (scope in listOf(FRANCE, arabic, Scope.Everything)) {
+            offer(GERMANY to 3, FRANCE to 3, arabic to 3, Scope.Everything to 6)
+            menu(listOf(scope), ChannelList.All(listOf(scope)) to 3)
+            test { model ->
+                model.chooseScope(ScopeChoice.One(scope))
+                runCurrent()
+            }
+            val saved = calls.made.last { it.first == "saveLastScope" }.second[1] as String
+            profile.value = profile(lastScope = saved)
+            test { model ->
+                assertEquals(ScopeChoice.One(scope), model.now.scope)
+                assertEquals(ChannelList.All(listOf(scope)), model.now.list)
+            }
+        }
     }
 
     @Test fun aCountryWithoutChannelsGivesItsArea() {

@@ -1,5 +1,6 @@
 package app.suprnova.tv.live
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -27,10 +29,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -55,7 +58,6 @@ import app.suprnova.core.storage.Chip
 import app.suprnova.core.storage.GridRow
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppText
-import java.util.Locale
 
 /** The model is asked for more channels when this many rows are left at one end (screens.md, "Rows load in pages"). */
 private const val ROWS_LEFT_FOR_MORE = 10
@@ -64,9 +66,16 @@ private val Medium14 = AppText.Label.copy(letterSpacing = 0.sp)
 private val Regular14 = AppText.Small.copy(letterSpacing = 0.sp)
 private val Medium16 = AppText.Row.copy(lineHeight = 20.sp, letterSpacing = 0.sp)
 
-/** The plain list of frame 02g: details of the focused channel, the list's name and chips as text, and the channels. */
+/**
+ * The plain list of frame 02g: details of the focused channel, the list's name and chips as text, and the channels.
+ *
+ * @param besideTopics the open topics have the focus, and the list stands right of them as in frame 02d. When they close, the
+ * list takes the focus
+ * @param onTopics Left, or Back
+ */
 @Composable
-internal fun PlainList(state: LiveTvState, model: LiveTvViewModel) {
+internal fun PlainList(state: LiveTvState, model: LiveTvViewModel, besideTopics: Boolean, onTopics: () -> Unit) {
+    val left = if (besideTopics) 316 else 48
     val rows = state.rows
     val list = rememberLazyListState()
     // The channel with the focus, and its place in [rows].
@@ -77,7 +86,12 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel) {
     val wanted = state.focused ?: state.playing
 
     // The focus follows the model, and stays at its place if its channel leaves the list.
-    LaunchedEffect(rows, wanted) {
+    LaunchedEffect(rows, wanted, besideTopics) {
+        if (besideTopics) {
+            // The next visit begins where the model says, or at the first row.
+            here = null
+            place = 0
+        }
         if (rows.isEmpty()) return@LaunchedEffect
         val at = { title: TitleId? -> rows.indexOfFirst { it.channel.title == title } }
         val index = when {
@@ -87,13 +101,16 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel) {
         }
         // One row above stays in sight.
         if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem((index - 1).coerceAtLeast(0))
-        goTo = rows[index].channel.title
+        goTo = if (besideTopics) null else rows[index].channel.title
     }
 
-    Box(Modifier.fillMaxSize().testTag("screen:live_list")) {
-        Header(state, rows.find { it.channel.title == (here ?: wanted) } ?: rows.firstOrNull())
+    if (!besideTopics) BackHandler { onTopics() }
+    // Never `canFocus = true`: it would also give the focus to the list itself, not only to its rows.
+    val focus = if (besideTopics) Modifier.focusProperties { canFocus = false } else Modifier
+    Box(Modifier.fillMaxSize().testTag("screen:live_list").onKey(Key.DirectionLeft, onTopics).then(focus)) {
+        Header(state, left, rows.find { it.channel.title == (here ?: wanted) } ?: rows.firstOrNull())
         LazyColumn(
-            Modifier.padding(start = 48.dp, end = 48.dp, top = 200.dp).fillMaxSize(),
+            Modifier.padding(start = left.dp, end = 48.dp, top = 200.dp).fillMaxSize(),
             state = list,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -106,9 +123,13 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel) {
                         goTo = null
                     }
                 }
+                if (state.list.hasStates && (index == 0 || rows[index - 1].state != row.state)) {
+                    StateHeading(row.state)
+                }
                 ChannelRow(
                     row,
                     onClick = { model.watch(title) },
+                    isNarrow = besideTopics,
                     Modifier.testTag("row_${index + 1}").focusRequester(focus).onFocusChanged {
                         if (!it.isFocused) return@onFocusChanged
                         here = title
@@ -125,7 +146,9 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel) {
 
 /** Details of the channel with the focus, the clock, the name of the list and its chips. */
 @Composable
-private fun Header(state: LiveTvState, row: GridRow?) {
+private fun Header(state: LiveTvState, left: Int, row: GridRow?) {
+    val isNarrow = left > 48
+    val lineWidth = if (isNarrow) 424 else 680
     val program = row?.programs?.firstOrNull { state.now >= it.start && state.now < it.stop }
     if (row != null) {
         val title = when {
@@ -133,28 +156,31 @@ private fun Header(state: LiveTvState, row: GridRow?) {
             program.locked -> stringResource(R.string.common_locked_program)
             else -> program.name ?: stringResource(R.string.common_no_guide)
         }
-        Line(title, 48, 28, 570, AppText.Title, tag = "details_title")
+        Line(title, left, 28, if (isNarrow) 340 else 570, AppText.Title, tag = "details_title")
         if (program != null) {
             val range = stringResource(R.string.common_time_range, timeText(program.start), timeText(program.stop))
-            Line(stringResource(R.string.common_two_parts, row.channel.name, range), 48, 64, 680, AppText.Body, tag = "details_line")
+            Line(stringResource(R.string.common_two_parts, row.channel.name, range), left, 64, lineWidth, AppText.Body, tag = "details_line")
             if (!program.locked) {
-                Line(program.description.orEmpty(), 48, 90, 680, AppText.Body, AppColors.SecondText, tag = "details_text")
+                Line(program.description.orEmpty(), left, 90, lineWidth, AppText.Body, AppColors.SecondText, tag = "details_text")
             }
         }
     }
     // A typed number takes the place of the clock until it is tuned.
     Line(state.typedNumber ?: timeText(state.now), 586, 32, 150, AppText.Key, align = TextAlign.End)
 
-    Row(Modifier.offset(48.dp, 126.dp).width(912.dp).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.live_list_heading, listName(state.list)),
-            Modifier.widthIn(min = 188.dp).padding(end = 4.dp),
-            color = AppColors.Text, style = AppText.Key, maxLines = 1,
-        )
+    Row(Modifier.offset(left.dp, 126.dp).width((960 - left).dp).height(36.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The open topics show the name already.
+        if (!isNarrow) {
+            Text(
+                stringResource(R.string.live_list_heading, listName(state.list)),
+                Modifier.widthIn(min = 188.dp).padding(end = 4.dp),
+                color = AppColors.Text, style = AppText.Key, maxLines = 1,
+            )
+        }
         val chips = state.chips.mapNotNull { chip -> chipName(chip)?.let { chip to it } }
         if (chips.isNotEmpty()) {
             val all = stringResource(R.string.live_chip_all)
-            // Text only: choosing a chip comes with the menu (T56).
+            // Text only: choosing a chip comes with S23.
             LazyRow(horizontalArrangement = Arrangement.spacedBy(18.dp), userScrollEnabled = false) {
                 item { ChipText(all, selected = state.chip == null) }
                 items(chips.size) { ChipText(chips[it].second, selected = state.chip == chips[it].first) }
@@ -170,9 +196,19 @@ private fun Header(state: LiveTvState, row: GridRow?) {
         else -> null
     }
     if (count != null && allOfTopic != null && state.chip == null) {
-        Line(stringResource(allOfTopic, numberText(count)), 48, 172, 300, Medium14, AppColors.SecondText)
+        Line(stringResource(allOfTopic, numberText(count)), left, 172, 300, Medium14, AppColors.SecondText)
     }
 }
+
+private val ChannelList.hasStates get() = this is ChannelList.InTopic && topic == Topic.LOCAL
+
+/** The name of a state above its first channel. The channels without a state come last. */
+@Composable
+private fun StateHeading(state: String?) = Text(
+    state ?: stringResource(R.string.live_other_states),
+    Modifier.padding(vertical = 4.dp).height(20.dp),
+    color = AppColors.SecondText, style = Medium14, maxLines = 1,
+)
 
 /** One line of the frame at its fixed place. */
 @Composable
@@ -196,13 +232,13 @@ private fun ChipText(text: String, selected: Boolean) {
     }
 }
 
-/** Number, name, category and quality. The place left of the name is for the logo (T76). */
+/** Number, name, category and quality. The place left of the name is for the logo (S24). */
 @Composable
-private fun ChannelRow(row: GridRow, onClick: () -> Unit, modifier: Modifier) {
+private fun ChannelRow(row: GridRow, onClick: () -> Unit, isNarrow: Boolean, modifier: Modifier) {
     val channel = row.channel
     Surface(
         onClick = onClick,
-        modifier = modifier.width(864.dp).height(48.dp),
+        modifier = modifier.fillMaxWidth().height(48.dp),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(6.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors = ClickableSurfaceDefaults.colors(
@@ -216,45 +252,19 @@ private fun ChannelRow(row: GridRow, onClick: () -> Unit, modifier: Modifier) {
         val content = LocalContentColor.current
         val second = if (content == AppColors.OnFocus) content else AppColors.SecondText
         Box(Modifier.fillMaxSize()) {
-            Line(channel.name, 56, 4, 340, Medium16, content)
+            Line(channel.name, 56, 4, if (isNarrow) 260 else 340, Medium16, content)
             Line(channel.number?.toString().orEmpty(), 56, 24, 300, Regular14, second)
-            Line(channel.category, 428, 14, 280, Medium16, content)
-            Line(qualityName(channel.quality), 752, 14, 100, Regular14, second, TextAlign.End)
+            Line(channel.category, if (isNarrow) 332 else 428, 14, if (isNarrow) 150 else 280, Medium16, content)
+            Line(qualityName(channel.quality), if (isNarrow) 484 else 752, 14, 100, Regular14, second, TextAlign.End)
         }
     }
 }
 
-@Composable
-private fun listName(list: ChannelList): String = stringResource(
-    when (list) {
-        is ChannelList.Favorites -> R.string.common_favorites
-        is ChannelList.Recent -> R.string.common_recently_watched
-        is ChannelList.All -> R.string.common_all_topics
-        is ChannelList.InTopic -> when (list.topic) {
-            Topic.ENTERTAINMENT -> R.string.common_topic_entertainment
-            Topic.MOVIES -> R.string.common_topic_movies
-            Topic.SPORTS -> R.string.common_topic_sports
-            Topic.NEWS -> R.string.common_topic_news
-            Topic.KIDS -> R.string.common_topic_kids
-            Topic.DOCUMENTARY -> R.string.common_topic_documentary
-            Topic.LIFESTYLE -> R.string.common_topic_lifestyle
-            Topic.MUSIC -> R.string.common_topic_music
-            Topic.RELIGION -> R.string.common_topic_religion
-            Topic.SHOPPING -> R.string.common_topic_shopping
-            Topic.LOCAL -> R.string.common_topic_local
-            Topic.ALWAYS_ON -> R.string.common_topic_always_on
-            Topic.RADIO -> R.string.common_topic_radio
-            // Slots are no list of their own.
-            Topic.OTHER, Topic.EVENT_SLOT, Topic.UNNAMED_SLOT -> R.string.common_topic_other
-        }
-    },
-)
-
-/** The chips of this frame and of an area. The other kinds come with the menu (T56). */
+/** The chips of this frame and of an area. The other kinds come with S23. */
 @Composable
 private fun chipName(chip: Chip): String? = when (chip) {
     is Chip.ProviderCategory -> chip.name
-    is Chip.OfCountry -> Locale("", chip.code).getDisplayCountry(LocalConfiguration.current.locales[0])
+    is Chip.OfCountry -> countryName(chip.code)
     else -> null
 }
 
