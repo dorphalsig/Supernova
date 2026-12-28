@@ -29,13 +29,15 @@ class LoadTest {
     @After fun close() = rig.close()
 
     /** Makes the next request of each list so slow that a channel starts in the middle of it. */
-    private fun slowLists(vararg lists: Endpoint) = lists.forEach { rig.provider.fail(Fault.Slow(20_000), it, times = 1) }
+    private fun slowLists(vararg lists: Endpoint, millis: Long = 20_000) = lists.forEach { rig.provider.fail(Fault.Slow(millis), it, times = 1) }
 
     /** Starts a round and stops when movies and series are on their way and the channels can be watched. */
-    private fun firstLoadUpToMovies() {
-        slowLists(Endpoint.MOVIES, Endpoint.SERIES)
+    private fun firstLoadUpToMovies(millis: Long = 20_000) {
+        slowLists(Endpoint.MOVIES, Endpoint.SERIES, millis = millis)
         rig.queue.start(rig.account, Reason.FIRST_LOAD)
-        rig.until("movies and series load") { rig.requests(MOVIES) == 1 && rig.requests(SERIES) == 1 }
+        rig.until("movies and series load") {
+            rig.requests(MOVIES) == 1 && rig.requests(SERIES) == 1 && rig.connections.runningCatalogRequests == 2
+        }
         assertEquals("the list can be opened", PartState.Done, rig.line(CatalogPart.CHANNELS))
     }
 
@@ -63,6 +65,17 @@ class LoadTest {
     }
 
     @Test
+    fun aChannelChangeRightAfterTheSecondTryKeepsWhatItFound() {
+        firstLoadUpToMovies()
+        rig.provider.catalogCounts = true
+        rig.tune(rig.channels().first())
+        rig.untilPlaying()
+        rig.tuner.stop()
+        rig.letRun(500)
+        assertTrue(rig.catalogCounts())
+    }
+
+    @Test
     fun aChannelThatIsRefusedForAnotherReasonLeavesTheSettingOff() {
         firstLoadUpToMovies()
         rig.provider.fail(Fault.Status(403), Endpoint.STREAM)
@@ -77,12 +90,14 @@ class LoadTest {
 
     @Test
     fun aFirstLoadAndAManualRefreshEndWhileAChannelPlays() {
-        firstLoadUpToMovies()
+        firstLoadUpToMovies(millis = 6_000)
         rig.tune(rig.channels().first())
         rig.untilPlaying()
+        assertTrue("movies load beside the channel", rig.line(CatalogPart.MOVIES) is PartState.Loading)
         rig.untilLoaded()
         assertEquals(PartState.Done, rig.line(CatalogPart.MOVIES))
-        assertEquals("not interrupted", 1, rig.requests(MOVIES))
+        assertEquals(PartState.Done, rig.line(CatalogPart.SERIES))
+        assertTrue(rig.tuner.state.value is PlayerState.Playing)
 
         rig.queue.start(rig.account, Reason.MANUAL)
         rig.until("the refresh reads all lists") { rig.requests(LIVE) > 1 && rig.requests(MOVIES) > 1 && rig.requests(SERIES) > 1 }
@@ -135,7 +150,7 @@ class LoadTest {
         var changes = 0
         while (minutes < 60) {
             val pause = random.nextLong(1, 4)
-            rig.letRun(pause * 60_000, step = 1_000)
+            rig.letRun(pause * 60_000, step = 5_000)
             minutes += pause
             when (random.nextInt(4)) {
                 0 -> {

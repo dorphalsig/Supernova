@@ -14,7 +14,9 @@ import app.suprnova.core.xc.Ready
 import app.suprnova.core.xc.Servers
 import app.suprnova.core.xc.XcApi
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.slf4j.LoggerFactory
 
@@ -186,9 +188,9 @@ internal class Viewing(
             val second = open(listing, reconnect)
             if (second == null) {
                 log.info("Catalog requests count towards the connections of this account")
-                // First the limit: a channel change can cancel the save, and the permit in use stays.
                 parts.connections.setLimit(account.id, account.maxConnections, catalogCounts = true)
-                parts.accounts.saveCatalogCounts(account.id, true)
+                // Also if the user changes the channel meanwhile, or the next playback would have to find it out again.
+                withContext(NonCancellable) { parts.accounts.saveCatalogCounts(account.id, true) }
             }
             return second
         } finally {

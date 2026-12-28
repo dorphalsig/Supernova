@@ -91,6 +91,7 @@ internal class LoadRig : AutoCloseable {
         }))
         replacePart("tuner", testTuner())
         account = wait("the account") {
+            check((graph.userStore.createOwner() as Written.Ok).value == FILTER.profile)
             val facts = AccountFacts(null, 1, 0, allowsTs = true, allowsHls = false)
             val made = graph.accountStore.create("", listOf(provider.address), ServerNumber(1), facts)
             graph.settings.set(SettingName.ACCOUNT_IN_USE, (made as Written.Ok).value.value.toString())
@@ -111,8 +112,6 @@ internal class LoadRig : AutoCloseable {
     )
 
     private fun replacePart(name: String, part: Any) = replace("$name\$delegate", lazyOf(part))
-
-    private fun replace(name: String, value: () -> Long) = replace(name, value as Any)
 
     private fun replace(field: String, value: Any) =
         CoreGraph::class.java.getDeclaredField(field).apply { isAccessible = true }.set(graph, value)
@@ -208,6 +207,7 @@ internal class LoadRig : AutoCloseable {
 internal class CountingConnections(private val real: RealConnections = RealConnections()) : Connections by real {
     private val streams = CopyOnWriteArrayList<Socket>()
     private val catalog = CopyOnWriteArrayList<Socket>()
+    private val answering = CopyOnWriteArrayList<Socket>()
     private val streamPeak = AtomicInteger()
     private val peak = AtomicInteger()
 
@@ -216,6 +216,9 @@ internal class CountingConnections(private val real: RealConnections = RealConne
 
     /** The most sockets of any kind that were open together since [forgetPeak]. */
     val most: Int get() = peak.get()
+
+    /** Catalog requests that the provider has accepted and still answers. */
+    val runningCatalogRequests: Int get() = answering.count { !it.isClosed }
 
     fun forgetPeak() = peak.set(0)
 
@@ -230,14 +233,14 @@ internal class CountingConnections(private val real: RealConnections = RealConne
     private inner class CountingPermit(private val permit: Permit, private val sockets: MutableList<Socket>) : Permit by permit {
         override fun requests(client: OkHttpClient): Call.Factory = permit.requests(
             client.newBuilder().addNetworkInterceptor { chain ->
+                val socket = chain.connection()!!.socket()
                 synchronized(peak) {
-                    streams.removeAll { it.isClosed }
-                    catalog.removeAll { it.isClosed }
-                    chain.connection()!!.socket().let { if (it !in sockets) sockets += it }
+                    listOf(streams, catalog, answering).forEach { all -> all.removeAll { it.isClosed } }
+                    if (socket !in sockets) sockets += socket
                     streamPeak.accumulateAndGet(streams.size, ::maxOf)
                     peak.accumulateAndGet(streams.size + catalog.size, ::maxOf)
                 }
-                chain.proceed(chain.request())
+                chain.proceed(chain.request()).also { if (sockets === catalog && it.isSuccessful) answering += socket }
             }.build(),
         )
     }
