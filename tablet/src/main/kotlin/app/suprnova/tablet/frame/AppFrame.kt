@@ -122,19 +122,24 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                     val model = models.liveTv()
                     val activity = LocalActivity.current
                     PageBox(Page.LIVE_TV) {
-                        screens.liveTv(
-                            model,
-                            models.features,
-                            LiveTvEvents(
-                                onFullScreen = { rules.openPlayer() },
-                                onSchedule = rules::openSchedule,
-                                onLoading = { rules.reload() },
-                                // The tablet has no side menu.
-                                onMenu = {},
-                                onEditRegions = { rules.openSettings(liveTv, atRegions = true) },
-                                onLeaveApp = { activity?.finish() },
-                            ),
-                        )
+                        MainNavigation(
+                            withSettings = Feature.SETTINGS in models.features,
+                            onSettings = { rules.openSettings(liveTv, atRegions = false) },
+                        ) {
+                            screens.liveTv(
+                                model,
+                                models.features,
+                                LiveTvEvents(
+                                    onFullScreen = { rules.openPlayer() },
+                                    onSchedule = rules::openSchedule,
+                                    onLoading = { rules.reload() },
+                                    // The tablet has no side menu.
+                                    onMenu = {},
+                                    onEditRegions = { rules.openSettings(liveTv, atRegions = true) },
+                                    onLeaveApp = { activity?.finish() },
+                                ),
+                            )
+                        }
                     }
                 }
                 composable(Page.SCHEDULE) {

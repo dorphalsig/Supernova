@@ -1,5 +1,6 @@
 package app.suprnova
 
+import android.app.Activity
 import android.app.UiAutomation
 import android.content.Context
 import android.content.res.Resources
@@ -24,6 +25,7 @@ import app.suprnova.core.storage.AppDatabase
 import app.suprnova.fakeprovider.FakeProvider
 import kotlinx.coroutines.cancel
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Before
 import org.junit.Rule
@@ -44,7 +46,7 @@ abstract class TabletAppTest {
     private val app = ApplicationProvider.getApplicationContext<Context>() as SuprnovaApp
     protected val texts: Resources = app.resources
     protected val provider = FakeProvider()
-    private var activity: ActivityScenario<TabletActivity>? = null
+    private var activity: ActivityScenario<Activity>? = null
 
     /** Says where the app stood when a test failed. scripts/device-test.sh prints this tag. */
     @get:Rule
@@ -76,14 +78,27 @@ abstract class TabletAppTest {
     fun end() {
         activity?.close()
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
-        val graph = app.parts as CoreGraph
-        instrumentation.runOnMainSync { graph.scope.cancel() }
+        instrumentation.runOnMainSync {
+            graph.tuner.stop()
+            graph.playerHolder.player?.release()
+            graph.scope.cancel()
+        }
         graph.database.close()
     }
 
-    /** Starts the app as the launcher does, and continues past the notice about little memory if the device shows it. */
+    /** The real parts of the app under test. */
+    protected val graph get() = app.parts as CoreGraph
+
+    /** A row of Live TV. Every channel of the fake provider has "Sample" in its name. */
+    protected fun channel(): () -> AccessibilityNodeInfo? = { nodes().firstOrNull { it.isClickable && it.texts().any { text -> "Sample" in text } } }
+
+    /**
+     * Starts the app with the intent of its launcher icon, which must lead a tablet to the tablet screens. It continues past
+     * the notice about little memory if the device shows it.
+     */
     protected fun start() {
-        activity = ActivityScenario.launch(TabletActivity::class.java)
+        val icon = checkNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName)) { "The app has no launcher icon" }
+        activity = ActivityScenario.launch<Activity>(icon).also { it.onActivity { shown -> assertTrue("$shown", shown is TabletActivity) } }
         waitFor("the login or the notice about memory") { sees(R.string.setup_welcome) || sees(R.string.setup_low_memory_title) }
         if (sees(R.string.setup_low_memory_title)) tap(button(R.string.common_continue))
     }
@@ -174,8 +189,8 @@ abstract class TabletAppTest {
         return last
     }
 
-    protected fun waitFor(what: String, isThere: () -> Boolean) {
-        val end = SystemClock.uptimeMillis() + PATIENCE
+    protected fun waitFor(what: String, time: Long = PATIENCE, isThere: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + time
         while (!isThere()) {
             if (SystemClock.uptimeMillis() > end) {
                 throw AssertionError("Waited in vain for $what. On the screen: ${nodes().flatMap { it.ownTexts() }}")

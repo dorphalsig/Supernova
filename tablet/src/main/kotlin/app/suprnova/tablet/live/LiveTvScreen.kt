@@ -1,17 +1,76 @@
 package app.suprnova.tablet.live
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.suprnova.core.R
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.screens.LiveTvViewModel
+import app.suprnova.core.screens.ScreenStatus
 import app.suprnova.core.storage.OpenList
-import app.suprnova.tablet.frame.NotBuilt
+import app.suprnova.tablet.frame.AppButton
+import app.suprnova.tablet.frame.AppColors
+import app.suprnova.tablet.frame.AppIcons
+import app.suprnova.tablet.frame.AppText
 
-/** Live TV, story S03. */
+/**
+ * Live TV on the tablet. Until the grid and the topics are there, the list that the model opens shows as a plain list.
+ * Without channels it shows the layout of frame T1f. The frame draws the rail or the bottom bar around it.
+ */
 @Composable
 fun LiveTvScreen(
     model: LiveTvViewModel, features: Set<Feature>, onFullScreen: () -> Unit, onSchedule: (TitleId, OpenList) -> Unit,
     onLoading: () -> Unit, onMenu: () -> Unit, onEditRegions: () -> Unit, onLeaveApp: () -> Unit,
 ) {
-    NotBuilt()
+    val state by model.state.collectAsStateWithLifecycle()
+    // Without an open menu, sheet or list, Back leaves the app.
+    BackHandler { onLeaveApp() }
+    when (state.status) {
+        // The player opens through `playerOpens`, which the frame follows. So a tap only tells the model.
+        ScreenStatus.READY -> PlainList(state, onWatch = { model.watch(it) }, onMore = model::showMore)
+        ScreenStatus.STILL_LOADING_CATALOG -> NoChannels(isLoading = true, onLoading)
+        ScreenStatus.EMPTY -> NoChannels(isLoading = false, onLoading)
+        // The first page is on its way.
+        ScreenStatus.LOADING -> Unit
+    }
+}
+
+/** Frame T1f. A provider without channels has no progress to show. */
+@Composable
+private fun NoChannels(isLoading: Boolean, onLoading: () -> Unit) {
+    Column(
+        Modifier.testTag("screen:live_empty").fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, top = 276.dp, end = 24.dp, bottom = 16.dp),
+    ) {
+        Icon(AppIcons.Clock, contentDescription = null, Modifier.size(40.dp), tint = AppColors.Text)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(if (isLoading) R.string.live_still_loading else R.string.live_no_channels),
+            Modifier.testTag("title").widthIn(max = 700.dp), color = AppColors.Text, style = AppText.Title,
+        )
+        if (isLoading) {
+            Spacer(Modifier.height(24.dp))
+            AppButton(
+                stringResource(R.string.live_show_progress), onLoading, Modifier.testTag("show_progress"),
+                icon = AppIcons.Download, primary = true,
+            )
+        }
+    }
 }

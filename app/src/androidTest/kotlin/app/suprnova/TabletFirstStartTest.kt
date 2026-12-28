@@ -47,8 +47,7 @@ class TabletFirstStartTest : TabletAppTest() {
         waitFor("the start button") { button(R.string.loading_start)() != null }
         waitForText(R.string.loading_done)
         tap(button(R.string.loading_start))
-        // Live TV itself comes with S03.
-        waitFor("Live TV") { sees(R.string.common_not_built) && !sees(R.string.loading_title) }
+        waitFor("Live TV with its channels") { channel()() != null && !sees(R.string.loading_title) }
     }
 
     private fun enter(digits: String) = digits.forEach { tap(button(it.toString())) }
