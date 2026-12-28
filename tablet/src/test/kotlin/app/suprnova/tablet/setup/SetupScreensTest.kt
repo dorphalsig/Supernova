@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -20,12 +22,14 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
@@ -52,16 +56,22 @@ import app.suprnova.core.checks.ScreenState
 import app.suprnova.core.checks.checkLayout
 import app.suprnova.core.checks.checkNavigation
 import app.suprnova.core.common.Message
+import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeVideoArea
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.Field
+import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.core.screens.SetupState
 import app.suprnova.core.screens.StartScreen
+import app.suprnova.core.sync.CatalogPart
+import app.suprnova.core.sync.PartState
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppFrame
 import app.suprnova.tablet.frame.AppTheme
+import app.suprnova.tablet.frame.LiveTvEvents
+import app.suprnova.tablet.frame.Screens
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -81,6 +91,20 @@ private fun models(frame: String) = FakeViewModels().also { ExampleStates.frames
 private fun Setup(models: FakeViewModels, onFinished: () -> Unit = {}) = AppTheme {
     Box(Modifier.fillMaxSize().background(AppColors.Background)) { SetupScreen(models.setupModel, onFinished) }
 }
+
+@Composable
+private fun Loading(models: FakeViewModels, onLiveTv: () -> Unit = {}) = AppTheme {
+    Box(Modifier.fillMaxSize().background(AppColors.Background)) { LoadingScreen(models.loadingModel, onLiveTv) }
+}
+
+private fun pin(repeat: Boolean = false, didNotMatch: Boolean = false, message: Int? = null) =
+    SetupState.ChoosePin(repeat, didNotMatch, message?.let { Message(it) })
+
+private fun loading(vararg parts: Pair<CatalogPart, PartState>, canStart: Boolean = false, waitsForPlayback: Boolean = false) =
+    LoadingState(parts.toMap(), canStart, emptyList(), waitsForPlayback)
+
+private val SIDEWAYS = DpSize(1280.dp, 772.dp)
+private val UPRIGHT = DpSize(800.dp, 1252.dp)
 
 private fun isIn(tag: String) = hasTestTag(tag) or hasAnyAncestor(hasTestTag(tag))
 
@@ -263,11 +287,134 @@ class SetupScreensTest : ScreenChecks() {
         assertEquals(listOf("continueAfterMemoryNotice()"), models.setupModel.calls)
     }
 
+    private fun ComposeUiTest.tapOn(tag: String) {
+        onNodeWithTag(tag).performTouchInput { click() }
+        waitForIdle()
+    }
+
     @Test
-    fun thePinEntriesAreNotBuiltYet() = runComposeUiTest {
-        val models = models(SetupState.ChoosePin(repeat = false, didNotMatch = false, message = null))
+    fun thePinIsHandedOverAfterFourDigitsAndTheMessageGoesWithTheNextOne() = runComposeUiTest {
+        val models = models(pin(didNotMatch = true))
         setContent { Setup(models) }
-        onNodeWithText("Not built yet").assertExists()
+        onNodeWithText("The two PINs differ.").assertExists()
+        tapOn("key_1")
+        onNodeWithText("The two PINs differ.").assertDoesNotExist()
+        onNodeWithContentDescription("1 of 4 digits entered").assertExists()
+        tapOn("key_2")
+        tapOn("key_delete")
+        onNodeWithContentDescription("1 of 4 digits entered").assertExists()
+        tapOn("key_3")
+        tapOn("key_4")
+        assertEquals(emptyList<String>(), models.setupModel.calls)
+        tapOn("key_0")
+        assertEquals(listOf("enterPin(***)"), models.setupModel.calls)
+        onNodeWithContentDescription("0 of 4 digits entered").assertExists()
+    }
+
+    @Test
+    fun onlyTheRepeatedEntryHasABackKeyAndStartsEmpty() = runComposeUiTest {
+        val models = models(pin())
+        setContent { Setup(models) }
+        onNodeWithText("You need it to open Settings and locked programs.").assertExists()
+        onNodeWithTag("key_back").assertDoesNotExist()
+        tapOn("key_1")
+        models.setupModel.state.value = pin(repeat = true)
+        waitForIdle()
+        onNodeWithText("Enter the PIN again").assertExists()
+        onNodeWithContentDescription("0 of 4 digits entered").assertExists()
+        tapOn("key_back")
+        assertEquals(listOf("back()"), models.setupModel.calls)
+    }
+
+    @Test
+    fun aPinThatCouldNotBeSavedSaysSo() = runComposeUiTest {
+        val models = models(pin(message = R.string.setup_pin_not_saved))
+        setContent { Setup(models) }
+        onNodeWithTag("message").assertExists()
+    }
+
+    @Test
+    fun onASmallUprightScreenTheNumberPadStandsBelowTheText() = runComposeUiTest {
+        val models = models(pin())
+        var size by mutableStateOf(SIDEWAYS)
+        setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) { Setup(models) } }
+        fun box(tag: String) = onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
+        assert(box("key_1").left > box("digit_4").right)
+        tapOn("key_1")
+        size = DpSize(600.dp, 932.dp)
+        waitForIdle()
+        assert(box("key_1").top > box("digit_1").bottom)
+        // What was typed stays when the screen changes.
+        onNodeWithContentDescription("1 of 4 digits entered").assertExists()
+    }
+
+    @Test
+    fun eachStateOfTheLoadingScreenShowsSidewaysAndUpright() = runComposeUiTest {
+        val models = FakeViewModels()
+        var size by mutableStateOf(SIDEWAYS)
+        setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) { Loading(models) } }
+        val texts = mapOf(
+            PartState.Waiting to "Waiting", PartState.WaitingForPlayback to "Waiting until playback ends",
+            PartState.Loading(0) to "Loading", PartState.Loading(12_000) to "12,000 channels so far", PartState.Done to "Done",
+            PartState.Failed(SyncProblem.NO_ANSWER) to "Your provider isn’t answering",
+            PartState.Failed(SyncProblem.WRONG_LOGIN) to "The provider refused this login",
+            PartState.Failed(SyncProblem.EXPIRED) to "This account has expired",
+            PartState.Failed(SyncProblem.TOO_MANY_REQUESTS) to "The provider accepts no more requests at the moment",
+            PartState.Failed(SyncProblem.STORAGE_FULL) to "The device’s storage is full",
+            PartState.Failed(SyncProblem.LOGIN_UNREADABLE) to "The stored login can’t be read. Restart the device",
+            PartState.Failed(SyncProblem.NOT_A_LIST) to "This part could not be loaded",
+        )
+        for (screen in listOf(SIDEWAYS, UPRIGHT)) {
+            size = screen
+            for ((state, text) in texts) {
+                models.loadingModel.calls.clear()
+                models.loadingModel.state.value = loading(CatalogPart.CHANNELS to state)
+                waitForIdle()
+                onNodeWithText(text).assertIsDisplayed()
+                // A part that the state does not hold, such as the guide without its feature, has no line.
+                onNodeWithText("Guide").assertDoesNotExist()
+                onNodeWithTag("start_live_tv").assertDoesNotExist()
+                if (state is PartState.Failed) {
+                    tapOn("retry")
+                    assertEquals(listOf("retry(CHANNELS)"), models.loadingModel.calls)
+                } else {
+                    onNodeWithTag("retry").assertDoesNotExist()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theCountsGoUpAndTheButtonLeadsOn() = runComposeUiTest {
+        val models = FakeViewModels()
+        var left = 0
+        setContent { Loading(models) { left++ } }
+        fun show(channels: Int, canStart: Boolean, waits: Boolean = false) {
+            models.loadingModel.state.value = loading(
+                CatalogPart.CHANNELS to PartState.Loading(channels), CatalogPart.MOVIES to PartState.Loading(1),
+                CatalogPart.SERIES to PartState.Loading(1), CatalogPart.GUIDE to PartState.Loading(1),
+                canStart = canStart, waitsForPlayback = waits,
+            )
+            waitForIdle()
+        }
+        show(1, canStart = false)
+        for (text in listOf("1 channel so far", "1 movie so far", "1 series so far", "1 program so far")) onNodeWithText(text).assertIsDisplayed()
+        show(3_500, canStart = true)
+        onNodeWithText("3,500 channels so far").assertIsDisplayed()
+        onNodeWithText("Movies, series and the guide keep loading while you watch.").assertExists()
+        show(3_500, canStart = true, waits = true)
+        onNodeWithText("You can keep watching. The rest loads when nothing is playing.").assertExists()
+        onNodeWithTag("picture_notice").assertDoesNotExist()
+        tapOn("start_live_tv")
+        assertEquals(listOf("startLiveTv()"), models.loadingModel.calls)
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun theNoticeNamesTheHostsOfThePictures() = runComposeUiTest {
+        val models = models("T14")
+        setContent { Loading(models) }
+        onNodeWithText("img.example.net and cdn.example.org", substring = true).assertExists()
     }
 
     @Test
@@ -292,36 +439,88 @@ class SetupScreensTest : ScreenChecks() {
             },
             ScreenState("checking", "setup_form", longNames = null) { Setup(models(form(checking = true))) },
         )
-        checkLayout(Device.TABLET, "T48", screens = setOf("setup_form", "setup_notice"), states = frames + others)
+        // The frame of the second entry has two digits typed.
+        val pins = listOf("T13c", "T13d", "T13g").map { frame ->
+            ScreenState(
+                frame, ExampleStates.frames.getValue(frame).screen, longNames = null,
+                open = { if (frame == "T13d") repeat(2) { choose("key_1") } },
+            ) { Setup(models(frame)) }
+        }
+        val loading = listOf("T14", "T14b").map { frame -> ScreenState(frame, "loading", longNames = null) { Loading(models(frame)) } }
+        val failed = ScreenState("failed", "loading", longNames = null) {
+            val failure = PartState.Failed(SyncProblem.TOO_MANY_REQUESTS)
+            val parts = CatalogPart.entries.map { it to failure }.toTypedArray()
+            Loading(FakeViewModels().also { it.loadingModel.state.value = loading(*parts, canStart = true) })
+        }
+        checkLayout(Device.TABLET, "T48", states = frames + others + pins + loading + failed)
     }
 
     /** `AppFrame` with the fakes, brought to the screen and the condition of a row. */
     private class Frame : AppUnderTest {
         // No start screen until the row is known.
         val models = FakeViewModels().also { it.appModel.start.value = StartScreen.NOTHING }
+        private var fromSettings by mutableStateOf(false)
+        private var asked = false
 
         override val content: @Composable () -> Unit = {
-            CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models) }
+            CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
+                // The way to the loading screen from Settings, with stand-ins for the screens on the way.
+                val screens = remember {
+                    Screens(
+                        liveTv = { _, _, events -> if (fromSettings) Once(events) },
+                        pin = { _, correct, _ -> if (fromSettings) LaunchedEffect(Unit) { correct() } },
+                        settings = { _, _, toLoading, _ -> if (fromSettings) LaunchedEffect(Unit) { toLoading() } },
+                    )
+                }
+                AppFrame(models, screens)
+            }
+        }
+
+        @Composable
+        private fun Once(events: LiveTvEvents) = LaunchedEffect(Unit) {
+            if (!asked) {
+                asked = true
+                events.onEditRegions()
+            }
         }
 
         override fun arrange(row: ActionRow, hand: Hand) {
-            models.setupModel.state.value = when (row.screen) {
-                "setup_notice" -> SetupState.MemoryNotice
-                else -> form(
+            val setup = models.setupModel.state
+            when (row.screen) {
+                "setup_notice" -> setup.value = SetupState.MemoryNotice
+                "setup_form" -> setup.value = form(
                     addresses = List(if (row.condition == "Two or more addresses") 2 else 1) { field() },
                     checking = row.condition == "checking",
                 )
+                "setup_pin", "setup_pin_repeat" -> setup.value = pin(repeat = row.screen == "setup_pin_repeat")
+                "loading" -> ExampleStates.frames.getValue("T14").setUp(models)
+                else -> error("No state for ${row.screen}")
             }
-            models.appModel.start.value = StartScreen.SETUP
+            if (row.condition == "A part failed") {
+                models.loadingModel.state.value = loading(CatalogPart.CHANNELS to PartState.Failed(SyncProblem.NO_ANSWER))
+            }
+            fromSettings = row.condition == "Opened from Settings"
+            models.appModel.start.value = when {
+                fromSettings -> StartScreen.LIVE_TV
+                row.screen == "loading" -> StartScreen.LOADING
+                else -> StartScreen.SETUP
+            }
+            hand.compose.waitForIdle()
+            if (row.condition.startsWith("Fourth digit")) repeat(3) { hand.choose("key_1") }
         }
 
-        override fun calls() = models.setupModel.calls
+        override fun calls() = models.setupModel.calls + models.loadingModel.calls
 
         override fun answer(row: ActionRow) {
-            models.setupModel.state.value = when (row.then) {
-                "Form" -> form()
-                "ChoosePin" -> SetupState.ChoosePin(repeat = false, didNotMatch = false, message = null)
-                "Form with errors" -> form(password = field(error = R.string.common_login_wrong))
+            val setup = models.setupModel.state
+            when (row.then) {
+                "Form" -> setup.value = form()
+                "ChoosePin" -> setup.value = pin()
+                "ChoosePin(repeat)" -> setup.value = pin(repeat = true)
+                "ChoosePin(didNotMatch)" -> setup.value = pin(didNotMatch = true)
+                "Form with errors" -> setup.value = form(password = field(error = R.string.common_login_wrong))
+                "Finished" -> setup.value = SetupState.Finished
+                "Loading" -> models.loadingModel.state.value = loading(CatalogPart.CHANNELS to PartState.Loading(1))
                 else -> error("Unknown answer ${row.then}")
             }
         }
@@ -329,6 +528,6 @@ class SetupScreensTest : ScreenChecks() {
 
     @Test
     fun navigation() {
-        checkNavigation(Device.TABLET, "T48", screens = setOf("setup_notice", "setup_form")) { Frame() }
+        checkNavigation(Device.TABLET, "T48") { Frame() }
     }
 }
