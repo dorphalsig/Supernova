@@ -10,7 +10,6 @@ import app.suprnova.core.catalog.RawChannel
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.SyncStep
-import app.suprnova.core.playback.LeaveAction
 import app.suprnova.core.profiles.Purpose
 import app.suprnova.core.screens.PinState
 import app.suprnova.core.storage.DueStep
@@ -71,13 +70,6 @@ class StandInsTest {
         val titles = rules.titles(rules.sort(rules.clean(raw, LocalDate.of(2026, 1, 1), ZoneOffset.UTC), emptyList()))
 
         assertEquals(2, titles.size)
-    }
-
-    @Test
-    fun leavingStopsAndAnswersStop() {
-        assertEquals(LeaveAction.STOP, graph.leaving.leave(pipAllowed = true))
-        graph.leaving.hidden()
-        graph.leaving.windowClosed()
     }
 
     @Test

@@ -9,5 +9,14 @@
             tools:node="merge">
             <meta-data android:name="androidx.work.WorkManagerInitializer" android:value="androidx.startup" tools:node="remove" />
         </provider>
+        <!-- LeavingDeviceTest. The same configChanges as the activities of the app. -->
+        <activity
+            android:name=".playback.LeavingActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation"
+            android:exported="false" />
+        <activity
+            android:name=".playback.NeighborActivity"
+            android:exported="false"
+            android:taskAffinity="app.suprnova.neighbor" />
     </application>
 </manifest>

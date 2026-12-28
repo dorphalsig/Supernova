@@ -3,7 +3,9 @@ package app.suprnova.core.graph
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.playback.LeaveAction
 import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.RealLeaving
 import app.suprnova.core.playback.RealTuner
 import app.suprnova.core.playback.RealVideoArea
 import app.suprnova.core.playback.Tuner
@@ -26,6 +28,14 @@ class PlaybackPartsTest {
     @After fun stopTheWork() = graph.stopWork()
 
     @Test fun theVideoAreaIsReal() = assertTrue(graph.videoArea is RealVideoArea)
+
+    @Test fun leavingIsRealAndCreatesNoPlayer() {
+        assertTrue(graph.leaving is RealLeaving)
+        assertEquals(LeaveAction.STOP, graph.leaving.leave(pipAllowed = true))
+        graph.leaving.hidden()
+        graph.leaving.windowClosed()
+        assertNull(graph.playerHolder.player)
+    }
 
     /** Skipped until the parts that the tuner uses are written. It starts to count by itself then. */
     @Test fun theTunerIsRealAndCreatesNoPlayer() {
