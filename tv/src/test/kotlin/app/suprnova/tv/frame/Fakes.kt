@@ -57,7 +57,12 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
     private val pin = model<PinViewModel>("pin", "getState" to MutableStateFlow<PinState>(PinState.Enter(false)))
     private val settings = model<SettingsViewModel>("settings", "getState" to settingsState, "getSaveDialogOpens" to MutableSharedFlow<Unit>())
 
+    private val movies = model<MoviesViewModel>(
+        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false)),
+    )
+
     @Composable override fun app() = app
+    @Composable override fun movies() = movies
     @Composable override fun setup() = setup
     @Composable override fun loading() = loading
     @Composable override fun liveTv() = live.also { liveTvAsked++ }
