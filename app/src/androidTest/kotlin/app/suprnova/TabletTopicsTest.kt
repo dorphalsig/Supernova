@@ -13,7 +13,7 @@ import org.junit.runner.RunWith
 
 /**
  * The choice of a country and a topic by touch, sideways and upright. The fake provider has 38 channels, 35 of them in Germany.
- * A channel is named after its topic.
+ * Each topic has the channels of one station.
  */
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
@@ -40,7 +40,7 @@ class TabletTopicsTest : TabletAppTest() {
     /** Chooses Germany, then each topic, and watches a channel of the last one. */
     private fun chooseEachTopicIn(from: String) {
         choose(region = germany, on = from)
-        for (topic in TOPICS) {
+        for (topic in STATIONS.keys) {
             tap(button(topic))
             waitForOnly(topic)
         }
@@ -48,7 +48,7 @@ class TabletTopicsTest : TabletAppTest() {
         val playing = waitForPicture()
         var name = ""
         instrumentation.runOnMainSync { name = (graph.tuner.state.value as? PlayerState.Playing)?.channel?.card?.name.orEmpty() }
-        assertTrue("$playing is $name", "Sample ${text(LAST_TOPIC)}" in name)
+        assertTrue("$playing is $name", STATIONS.getValue(LAST_TOPIC) in name)
         press(KeyEvent.KEYCODE_BACK)
         waitFor("the list of the channels", LONG) { channel()() != null }
         waitFor("the channel to stop", LONG) { playing() == null }
@@ -65,20 +65,29 @@ class TabletTopicsTest : TabletAppTest() {
 
     /** Waits until the list has only channels of this topic. "All topics" has those of more than one. */
     private fun waitForOnly(topic: Int) {
-        val wanted = "Sample ${text(topic)}"
+        val station = STATIONS.getValue(topic)
         waitFor("only the channels of ${text(topic)}") {
             val names = nodes().filter { it.isClickable }.flatMap { it.texts() }.filter { "Sample" in it }
             if (topic == R.string.common_all_topics) names.map { it.substringAfter("Sample ").substringBefore(' ') }.distinct().size > 1
-            else names.isNotEmpty() && names.all { wanted in it }
+            else names.isNotEmpty() && names.all { station in it }
         }
     }
 
     private companion object {
-        /** News last, because its channels have a picture to wait for. */
-        val TOPICS = listOf(
-            R.string.common_all_topics, R.string.common_topic_movies, R.string.common_topic_sports, R.string.common_topic_kids,
-            R.string.common_topic_documentary, R.string.common_topic_music, R.string.common_topic_radio, R.string.common_topic_news,
+        /**
+         * The topics and the station of the fake provider that each one has. The names differ, as in "Sports" and
+         * "Sample Sport". News last, because its channels have a picture to wait for.
+         */
+        val STATIONS = linkedMapOf(
+            R.string.common_all_topics to "Sample",
+            R.string.common_topic_movies to "Sample Movies",
+            R.string.common_topic_sports to "Sample Sport",
+            R.string.common_topic_kids to "Sample Kids",
+            R.string.common_topic_documentary to "Sample Nature",
+            R.string.common_topic_music to "Sample Music",
+            R.string.common_topic_radio to "Sample Radio",
+            R.string.common_topic_news to "Sample News",
         )
-        val LAST_TOPIC = TOPICS.last()
+        val LAST_TOPIC = STATIONS.keys.last()
     }
 }

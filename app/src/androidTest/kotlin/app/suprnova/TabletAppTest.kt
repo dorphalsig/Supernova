@@ -75,6 +75,8 @@ abstract class TabletAppTest {
         automation.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1").close()
         // No further dialogs about apps of the slow emulator that do not respond.
         automation.executeShellCommand("settings put global hide_error_dialogs 1").close()
+        // Android explains full screen the first time, in a window that lies over the app.
+        automation.executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()
     }
 
     @After
