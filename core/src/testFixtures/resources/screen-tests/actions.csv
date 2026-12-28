@@ -389,3 +389,72 @@ N387,tablet,settings_servers,choose,back,,,,settings_privacy,,T71
 N388,tablet,settings_about,choose,back,Upright,,,settings_sections,,T71
 N389,tablet,settings_notice,choose,back,,,,settings_about,,T71
 N390,tablet,settings_licenses,choose,back,,,,settings_about,,T71
+N391,tv,live_menu,choose,menu_movies,,"leave, MoviesViewModel.open",,movies,,S05
+N392,tv,live_menu,choose,menu_movies,Opened from Movies,,,movies,,S05
+N393,tv,live_menu,key_right,,Opened from Movies,,,movies,,S05
+N394,tv,live_menu,back,,Opened from Movies,,,movies,,S05
+N395,tablet,live_grid,choose,menu_movies,,"leave, MoviesViewModel.open",,movies,,S05
+N396,tablet,settings_sections,choose,menu_movies,,"SettingsViewModel.leave, MoviesViewModel.open",,movies,,S05
+N397,tv,movies,choose,movie_1,,MoviePageViewModel.open,,movie_page,,S05
+N398,tablet,movies,choose,movie_1,,MoviePageViewModel.open,,movie_page,,S05
+N399,tv,movies,choose,language,,,,movie_languages,,S09
+N400,tablet,movies,choose,language,,,,movie_languages,,S09
+N401,tv,movies,key_up,,First row of cards,,,stays,,S09
+N402,tv,movie_languages,choose,language_1,,chooseLanguage,,movies,,S09
+N403,tablet,movie_languages,choose,language_1,,chooseLanguage,,movies,,S09
+N404,tv,movie_languages,choose,language_2,All languages,chooseLanguage,,movies,,S09
+N405,tablet,movie_languages,choose,language_2,All languages,chooseLanguage,,movies,,S09
+N406,tv,movie_languages,back,,,,,movies,,S09
+N407,tablet,movie_languages,back,,,,,movies,,S09
+N408,tv,movie_languages,key_left,,,,,movies,,S09
+N409,tv,movies,choose,continue_1,A movie in progress,MoviePageViewModel.open,,movie_page,,S08
+N410,tablet,movies,choose,continue_1,A movie in progress,MoviePageViewModel.open,,movie_page,,S08
+N411,tv,movies,key_left,,First column,,,live_menu,,S05
+N412,tv,movies,back,,Not on the first card,,,stays,,S05
+N413,tv,movies,back,,On the first card,,,live_tv,,S05
+N414,tablet,movies,choose,menu_live_tv,,,,live_tv,,S05
+N415,tablet,movies,choose,menu_movies,,,,stays,,S05
+N416,tablet,movies,choose,menu_settings,With the feature SETTINGS,PinViewModel.open,,pin,,S05
+N417,tablet,movies,back,,,,,live_tv,,S05
+N418,tv,movie_page,back,,,,,movies,,S06
+N419,tablet,movie_page,back,,,,,movies,,S06
+N420,tv,movie_page,choose,plot,Longer than 3 lines,,,stays,,S06
+N421,tablet,movie_page,choose,back,,,,movies,,S06
+N422,tv,movie_page,choose,play,No saved place,play,Loading,movie_player,,S07
+N423,tablet,movie_page,choose,play,No saved place,play,Loading,movie_player,,S07
+N424,tv,movie_page,choose,resume,A saved place,play,Loading,movie_player,,S08
+N425,tablet,movie_page,choose,resume,A saved place,play,Loading,movie_player,,S08
+N426,tv,movie_page,choose,from_start,A saved place,playFromStart,Loading,movie_player,,S08
+N427,tablet,movie_page,choose,from_start,A saved place,playFromStart,Loading,movie_player,,S08
+N428,tv,movie_player,choose,pause,Controls visible,togglePause,Paused,stays,,S07
+N429,tablet,movie_player,choose,pause,Controls visible,togglePause,Paused,stays,,S07
+N430,tv,movie_player,choose,jump_back,Controls visible,jump(false),,stays,,S07
+N431,tablet,movie_player,choose,jump_back,Controls visible,jump(false),,stays,,S07
+N432,tv,movie_player,choose,jump_forward,Controls visible,jump(true),,stays,,S07
+N433,tablet,movie_player,choose,jump_forward,Controls visible,jump(true),,stays,,S07
+N434,tv,movie_player,back,,,MoviePlayerViewModel.leave,,movie_page,,S07
+N435,tablet,movie_player,back,,,MoviePlayerViewModel.leave,,movie_page,,S07
+N436,tv,movie_player,key_ok,,Controls hidden,togglePause,Paused,stays,,S07
+N437,tv,movie_player,key_play_pause,,,togglePause,Paused,stays,,S07
+N438,tv,movie_player,key_left,,Controls hidden,jump(false),controlsVisible,stays,,S07
+N439,tv,movie_player,key_right,,Controls hidden,jump(true),controlsVisible,stays,,S07
+N440,tv,movie_player,key_rewind,,,jump(false),controlsVisible,stays,,S07
+N441,tv,movie_player,key_forward,,,jump(true),controlsVisible,stays,,S07
+N442,tv,movie_player,key_up,,Controls hidden,touch,controlsVisible,stays,,S07
+N443,tv,movie_player,key_down,,Controls hidden,touch,controlsVisible,stays,,S07
+N444,tv,movie_player,key_left,,Focus on the bar,jump(false),,stays,,S07
+N445,tv,movie_player,key_right,,Focus on the bar,jump(true),,stays,,S07
+N446,tablet,movie_player,choose,picture,Controls hidden,touch,controlsVisible,stays,,S07
+N447,tablet,movie_player,choose,picture,Controls visible,hideControls,controls hidden,stays,,S07
+N448,tablet,movie_player,drag,time_bar,canSeek,seekTo,,stays,,S07
+N449,tablet,movie_player,choose,back,Controls visible,MoviePlayerViewModel.leave,,movie_page,,S07
+N450,tv,movie_player_reconnecting,choose,stop_trying,,stopTrying,Stopped(UserStopped),movie_player_problem,,S07
+N451,tablet,movie_player_reconnecting,choose,stop_trying,,stopTrying,Stopped(UserStopped),movie_player_problem,,S07
+N452,tv,movie_player_reconnecting,back,,,MoviePlayerViewModel.leave,,movie_page,,S07
+N453,tablet,movie_player_reconnecting,back,,,MoviePlayerViewModel.leave,,movie_page,,S07
+N454,tv,movie_player_problem,choose,retry,A cause with Retry,retry,Loading,movie_player,,S07
+N455,tablet,movie_player_problem,choose,retry,A cause with Retry,retry,Loading,movie_player,,S07
+N456,tv,movie_player_problem,choose,back,,MoviePlayerViewModel.leave,,movie_page,,S07
+N457,tablet,movie_player_problem,choose,back,,MoviePlayerViewModel.leave,,movie_page,,S07
+N458,tv,movie_player_problem,back,,,MoviePlayerViewModel.leave,,movie_page,,S07
+N459,tablet,movie_player_problem,back,,,MoviePlayerViewModel.leave,,movie_page,,S07

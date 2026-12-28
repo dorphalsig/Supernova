@@ -1,5 +1,6 @@
 package app.suprnova.core.storage
 
+import app.suprnova.core.catalog.MovieTitles
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AdultField
 import app.suprnova.core.common.CategoryEntry
@@ -26,6 +27,7 @@ import org.slf4j.LoggerFactory
 class RealCatalogStore(
     private val database: AppDatabase,
     private val cleanup: Cleanup,
+    private val titles: MovieTitles,
     private val store: CoroutineDispatcher,
     private val now: () -> Long,
 ) : CatalogStore {
@@ -41,7 +43,7 @@ class RealCatalogStore(
                 val listed = categories.associateBy { it.providerId }.values.mapIndexed { position, entry ->
                     CategoryRow(
                         id = stored[entry.providerId]?.id ?: 0, accountId = account.value, type = type.number,
-                        providerId = entry.providerId, name = entry.name, position = position,
+                        providerId = entry.providerId, name = entry.name, position = position, adult = isAdult(type, entry.name),
                     )
                 }
                 listed.filter { it.id == 0L }.forEach { dao.insertCategory(it) }
@@ -66,6 +68,9 @@ class RealCatalogStore(
             log.debug("Saved entries of type {}: {} new, {} changed, {} same", type, total.new, total.changed, total.same)
             Written.Ok(total)
         }
+
+    /** Channels keep 0, because the sorting marks adult channels itself. */
+    private fun isAdult(type: ListType, category: String) = type != ListType.LIVE && titles.isAdultCategory(category)
 
     /** Groups of entries that write about [Tunables.BATCH] rows at most: the entry and one row for each of its categories. */
     private fun groups(entries: Collection<ProviderEntry>): List<List<ProviderEntry>> {
@@ -125,7 +130,9 @@ class RealCatalogStore(
         )
         return row.copy(
             fingerprint = entry.fingerprint, rawName = entry.name, name = entry.name, sortKey = entry.name.lowercase(),
-            number = entry.number, picture = entry.picture, added = entry.added,
+            number = entry.number, picture = entry.picture,
+            // 0 puts a movie without the time at the end of "newest first".
+            added = if (type == ListType.MOVIE) entry.added ?: 0 else entry.added,
             providerAdult = if (entry.adult == AdultField.MISSING) row.providerAdult else entry.adult == AdultField.YES,
             guideId = entry.guideId, isRadio = entry.isRadio, catchUpDays = entry.catchUpDays, year = entry.year,
             tmdbId = entry.tmdbId, rating = entry.rating, genre = entry.genre, extension = entry.extension,
@@ -137,7 +144,10 @@ class RealCatalogStore(
         val categories = dao.categories(account, type.number).associate { it.providerId to it.id }.toMutableMap()
         for (providerId in group.flatMapTo(mutableSetOf()) { it.categories } - categories.keys) {
             // A category that only an entry names gets its ID as its name.
-            val row = CategoryRow(accountId = account, type = type.number, providerId = providerId, name = providerId, position = NOT_LISTED)
+            val row = CategoryRow(
+                accountId = account, type = type.number, providerId = providerId, name = providerId, position = NOT_LISTED,
+                adult = isAdult(type, providerId),
+            )
             categories[providerId] = dao.insertCategory(row)
         }
         val stored = dao.links(ids.values.toList()).groupBy { it.listingId }

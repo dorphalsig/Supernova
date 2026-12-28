@@ -3,6 +3,7 @@ package app.suprnova.core.graph
 import android.content.Context
 import android.os.Process
 import app.suprnova.core.catalog.ChannelRulesMaker
+import app.suprnova.core.catalog.MovieTitles
 import app.suprnova.core.catalog.NameIndexMaker
 import app.suprnova.core.catalog.ReferenceReader
 import app.suprnova.core.catalog.RuleTables
@@ -46,6 +47,7 @@ import app.suprnova.core.storage.GuideStore
 import app.suprnova.core.storage.HostStore
 import app.suprnova.core.storage.JobStore
 import app.suprnova.core.storage.LiveStore
+import app.suprnova.core.storage.MovieStore
 import app.suprnova.core.storage.PictureStore
 import app.suprnova.core.storage.ProgramStore
 import app.suprnova.core.storage.Settings
@@ -129,7 +131,9 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     val guideRulesMaker: GuideRulesMaker by lazy { guideRulesMakerPart(this) }
     val publicFiles: PublicFiles by lazy { publicFilesPart(this) }
     val xmltvReader: XmltvReader by lazy { xmltvReaderPart(this) }
+    val movieTitles: MovieTitles by lazy { movieTitlesPart(this) }
     val catalogStore: CatalogStore by lazy { catalogStorePart(this) }
+    val movieStore: MovieStore by lazy { movieStorePart(this) }
     val titleStore: TitleStore by lazy { titleStorePart(this) }
     val guideStore: GuideStore by lazy { guideStorePart(this) }
     val guideChoiceStore: GuideChoiceStore by lazy { guideChoiceStorePart(this) }

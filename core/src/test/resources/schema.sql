@@ -42,7 +42,8 @@ CREATE TABLE profile (
   last_scope TEXT,
   evening_minutes INTEGER,
   audio_language TEXT,
-  subtitle_language TEXT
+  subtitle_language TEXT,
+  movie_language TEXT
 );
 
 CREATE TABLE profile_scope (
@@ -152,10 +153,26 @@ CREATE TABLE listing (
   tmdb_id INTEGER,
   rating REAL,
   genre TEXT,
-  extension TEXT
+  extension TEXT,
+  language TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX index_listing_account_id_type_provider_id ON listing(account_id, type, provider_id);
 CREATE INDEX index_listing_title_id ON listing(title_id);
+CREATE INDEX index_listing_account_id_type_added_id ON listing(account_id, type, added, id);
+CREATE INDEX index_listing_account_id_type_language_added_id ON listing(account_id, type, language, added, id);
+CREATE TABLE movie_details (
+  listing_id INTEGER PRIMARY KEY NOT NULL REFERENCES listing(id) ON DELETE CASCADE,
+  asked_at INTEGER NOT NULL,
+  plot TEXT,
+  cast_names TEXT,
+  genre TEXT,
+  year INTEGER,
+  rating REAL,
+  seconds INTEGER,
+  picture TEXT,
+  backdrop TEXT,
+  extension TEXT
+);
 
 CREATE TABLE listing_category (
   listing_id INTEGER NOT NULL REFERENCES listing(id) ON DELETE CASCADE,

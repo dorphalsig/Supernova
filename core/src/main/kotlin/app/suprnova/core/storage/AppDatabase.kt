@@ -2,13 +2,19 @@ package app.suprnova.core.storage
 
 import android.content.Context
 import android.database.sqlite.SQLiteFullException
+import androidx.room3.AutoMigration
 import androidx.room3.Database
 import androidx.room3.Room
 import androidx.room3.RoomDatabase
+import androidx.room3.migration.AutoMigrationSpec
 import androidx.room3.withWriteTransaction
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteException
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
+import app.suprnova.core.catalog.RealMovieTitles
+import app.suprnova.core.common.ListType
 import app.suprnova.core.common.Written
 import org.slf4j.LoggerFactory
 
@@ -20,9 +26,11 @@ import org.slf4j.LoggerFactory
         ListingCategoryRow::class, LiveRow::class, GuideFileRow::class, GuideChannelRow::class, ProgramTitleRow::class,
         ProgramDescriptionRow::class, ProgramRow::class, SportProgramRow::class, GuideCandidateRow::class,
         ChannelGuideRow::class, SavedEntryRow::class, FavoriteRow::class, HistoryRow::class, HostRow::class,
-        PictureRow::class,
+        PictureRow::class, MovieDetailsRow::class,
     ],
     version = AppDatabase.VERSION,
+    // Version 2 is on the owner's device, with login, PIN, favorites and history that must stay.
+    autoMigrations = [AutoMigration(from = 2, to = 3, spec = AppDatabase.ToMovies::class)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun accountDao(): AccountDao
@@ -37,6 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun jobDao(): JobDao
     abstract fun hostDao(): HostDao
     abstract fun pictureDao(): PictureDao
+    abstract fun movieDao(): MovieDao
     abstract fun cleanupDao(): CleanupDao
 
     /**
@@ -63,19 +72,36 @@ abstract class AppDatabase : RoomDatabase() {
     // Android's driver has a class for SQLITE_FULL, the bundled driver only has the number in its message.
     private fun SQLiteException.isStorageFull() = this is SQLiteFullException || message?.startsWith("Error code: 13,") == true
 
+    /**
+     * What the new tables don't say by themselves. Version 2 already stored movies, and an unchanged movie is not written
+     * again, so its missing `added` and its adult categories are set here.
+     */
+    class ToMovies : AutoMigrationSpec {
+        private val titles = RealMovieTitles()
+
+        override suspend fun onPostMigrate(connection: SQLiteConnection) {
+            connection.execSQL("UPDATE listing SET added = 0 WHERE type = ${ListType.MOVIE.number} AND added IS NULL")
+            val adult = mutableListOf<Long>()
+            connection.prepare("SELECT id, name FROM category WHERE type <> ${ListType.LIVE.number}").use { rows ->
+                while (rows.step()) if (titles.isAdultCategory(rows.getText(1))) adult += rows.getLong(0)
+            }
+            adult.forEach { connection.execSQL("UPDATE category SET adult = 1 WHERE id = $it") }
+        }
+    }
+
     companion object {
         const val NAME = "suprnova.db"
 
         /** Every change of the schema raises it. */
-        const val VERSION = 2
+        const val VERSION = 3
         private val log = LoggerFactory.getLogger("storage")
 
         /** [driver] is for tests on the computer, where the bundled SQLite of the app cannot load. */
         fun open(context: Context, driver: SQLiteDriver = BundledSQLiteDriver()): AppDatabase =
             Room.databaseBuilder<AppDatabase>(context, context.getDatabasePath(NAME).absolutePath)
                 .setDriver(driver)
-                // A database of an older version is deleted and starts empty. This ends with the first release: from then
-                // on every new version needs a migration, because users would lose their favorites.
+                // Only a database of a version without a migration is deleted and starts empty. From version 2 on every new
+                // version needs a migration, because users would lose their favorites.
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }

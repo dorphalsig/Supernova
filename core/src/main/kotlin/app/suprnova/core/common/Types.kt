@@ -9,6 +9,8 @@ import kotlinx.serialization.Serializable
 
 @JvmInline value class ListingId(val value: Long)
 
+@JvmInline value class MovieId(val value: Long)          // the ID of the movie's listing. A later story gives it another number. Never stored
+
 @JvmInline value class ProfileId(val value: Long)
 
 @JvmInline value class GuideChannelId(val value: Long)
@@ -61,6 +63,8 @@ data class SeriesTitle(val name: String, val genre: String?)
 data class CountryState(val code: String, val name: String)                // ISO 3166-2 and the name from subdivisions.csv
 
 data class LogoSource(val account: AccountId, val provider: String?, val iptvOrg: String?, val letters: String)
+
+data class PosterSource(val account: AccountId, val address: String?, val title: String)       // address with marks
 
 data class GuideEntry(val xmltvId: String, val start: Long, val stop: Long, val title: String, val description: String,
                       val categories: List<String>, val episodeNumbers: List<Pair<String, String>>, val date: String?, val age: Int?)

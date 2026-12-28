@@ -66,6 +66,8 @@ data class ProfileRow(
     @ColumnInfo(name = "evening_minutes") val eveningMinutes: Int? = null,
     @ColumnInfo(name = "audio_language") val audioLanguage: String? = null,
     @ColumnInfo(name = "subtitle_language") val subtitleLanguage: String? = null,
+    /** The language chosen last in Movies. Null: never chosen. Unused until the story of the languages. */
+    @ColumnInfo(name = "movie_language") val movieLanguage: String? = null,
 )
 
 @Entity(
@@ -193,6 +195,8 @@ data class TitleRow(
     indices = [
         Index(value = ["account_id", "type", "provider_id"], unique = true),
         Index(value = ["title_id"]),
+        Index(value = ["account_id", "type", "added", "id"]),
+        Index(value = ["account_id", "type", "language", "added", "id"]),
     ],
 )
 data class ListingRow(
@@ -224,6 +228,8 @@ data class ListingRow(
     val rating: Double? = null,
     val genre: String? = null,
     val extension: String? = null,
+    /** The language of a movie. Empty until the story of the languages fills it. */
+    @ColumnInfo(defaultValue = "''") val language: String = "",
 )
 
 @Entity(
@@ -500,4 +506,25 @@ data class PictureRow(
     @PrimaryKey val address: String,
     @ColumnInfo(name = "failed_at") val failedAt: Long? = null,
     @ColumnInfo(name = "dark_plate") val darkPlate: Boolean? = null,
+)
+
+/** What the app learned about one movie from the provider. Written by the story of the movie page. */
+@Entity(
+    tableName = "movie_details",
+    foreignKeys = [
+        ForeignKey(entity = ListingRow::class, parentColumns = ["id"], childColumns = ["listing_id"], onDelete = ForeignKey.CASCADE),
+    ],
+)
+data class MovieDetailsRow(
+    @PrimaryKey @ColumnInfo(name = "listing_id") val listingId: Long,
+    @ColumnInfo(name = "asked_at") val askedAt: Long,
+    val plot: String? = null,
+    @ColumnInfo(name = "cast_names") val castNames: String? = null,
+    val genre: String? = null,
+    val year: Int? = null,
+    val rating: Double? = null,
+    val seconds: Int? = null,
+    val picture: String? = null,
+    val backdrop: String? = null,
+    val extension: String? = null,
 )

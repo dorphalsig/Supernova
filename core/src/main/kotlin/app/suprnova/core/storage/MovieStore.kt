@@ -1,0 +1,59 @@
+package app.suprnova.core.storage
+
+import app.suprnova.core.catalog.MovieName
+import app.suprnova.core.catalog.MovieTitles
+import app.suprnova.core.common.AccountId
+import app.suprnova.core.common.MovieId
+import app.suprnova.core.common.PosterSource
+import app.suprnova.core.profiles.Filter
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+
+/** Reads the movies for the screens. A movie that the [Filter] hides is never given. */
+interface MovieStore {
+    /** One page, newest first. [after] is the key of the page before it, null for the first page. */
+    suspend fun newest(filter: Filter, account: AccountId, after: MovieKey?, limit: Int): MovieRows
+    suspend fun movie(filter: Filter, movie: MovieId): MovieCard?             // null: not visible or gone
+}
+
+/** The place of a movie in "newest first". */
+data class MovieKey(val added: Long, val movie: Long)
+data class MovieRows(val movies: List<MovieCard>, val next: MovieKey?)        // next null: the end of the list
+data class MovieCard(val movie: MovieId, val name: MovieName, val year: Int?, val genre: String?, val rating: Double?, val poster: PosterSource)
+
+/** Where a movie was left. [durationMs] 0: not known. */
+data class Place(val positionMs: Long, val durationMs: Long)
+data class MovieInProgress(val card: MovieCard, val place: Place)
+
+/**
+ * The movies in the table `listing`, with their names cut.
+ *
+ * @param display the thread for reads of the screens
+ */
+class RealMovieStore(
+    database: AppDatabase,
+    private val titles: MovieTitles,
+    private val display: CoroutineDispatcher,
+) : MovieStore {
+    private val dao = database.movieDao()
+
+    override suspend fun newest(filter: Filter, account: AccountId, after: MovieKey?, limit: Int): MovieRows = withContext(display) {
+        // One more than asked tells whether there is a next page.
+        val rows = dao.newest(account.value, after?.added ?: Long.MAX_VALUE, after?.movie ?: Long.MAX_VALUE, filter.showsAdult, limit + 1)
+        val page = rows.take(limit)
+        val next = page.lastOrNull()?.takeIf { rows.size > limit }?.let { MovieKey(it.added, it.id) }
+        MovieRows(page.map { card(it) }, next)
+    }
+
+    override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = withContext(display) {
+        dao.movie(movie.value, filter.showsAdult)?.let(::card)
+    }
+
+    private fun card(row: StoredMovie): MovieCard {
+        val name = titles.cut(row.rawName)
+        return MovieCard(
+            MovieId(row.id), name, row.year ?: name.year, row.genre, row.rating,
+            PosterSource(AccountId(row.accountId), row.picture, name.title),
+        )
+    }
+}
