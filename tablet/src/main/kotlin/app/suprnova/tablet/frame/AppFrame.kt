@@ -1,0 +1,216 @@
+package app.suprnova.tablet.frame
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import app.suprnova.core.common.Feature
+import app.suprnova.core.common.TitleId
+import app.suprnova.core.screens.FrameRules
+import app.suprnova.core.screens.LiveTvViewModel
+import app.suprnova.core.screens.LoadingViewModel
+import app.suprnova.core.screens.NavPages
+import app.suprnova.core.screens.Page
+import app.suprnova.core.screens.PinViewModel
+import app.suprnova.core.screens.PlayerViewModel
+import app.suprnova.core.screens.ScheduleViewModel
+import app.suprnova.core.screens.SettingsViewModel
+import app.suprnova.core.screens.SetupViewModel
+import app.suprnova.core.screens.ViewModels
+import app.suprnova.core.storage.OpenList
+import app.suprnova.tablet.live.LiveTvScreen
+import app.suprnova.tablet.pin.PinPrompt
+import app.suprnova.tablet.player.PlayerScreen
+import app.suprnova.tablet.schedule.ScheduleScreen
+import app.suprnova.tablet.settings.SettingsScreen
+import app.suprnova.tablet.setup.LoadingScreen
+import app.suprnova.tablet.setup.SetupScreen
+import kotlinx.coroutines.flow.map
+
+/** The screens that the frame connects. A test replaces them to call their callbacks. */
+internal class Screens(
+    val setup: @Composable (SetupViewModel, onFinished: () -> Unit) -> Unit = { model, done -> SetupScreen(model, done) },
+    val loading: @Composable (LoadingViewModel, onLiveTv: () -> Unit) -> Unit = { model, done -> LoadingScreen(model, done) },
+    val liveTv: @Composable (LiveTvViewModel, Set<Feature>, LiveTvEvents) -> Unit = { model, features, events ->
+        LiveTvScreen(
+            model, features, events.onFullScreen, events.onSchedule, events.onLoading, events.onMenu, events.onEditRegions,
+            events.onLeaveApp,
+        )
+    },
+    val schedule: @Composable (ScheduleViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
+        { model, player, back -> ScheduleScreen(model, player, back) },
+    val player: @Composable (PlayerViewModel, Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) -> Unit =
+        { model, features, schedule, back -> PlayerScreen(model, features, schedule, back) },
+    val pin: @Composable (PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) -> Unit =
+        { model, correct, cancel -> PinPrompt(model, correct, cancel) },
+    val settings: @Composable (SettingsViewModel, startAtRegions: Boolean, onLoading: () -> Unit, onBack: () -> Unit) -> Unit =
+        { model, atRegions, loading, back -> SettingsScreen(model, atRegions, loading, back) },
+)
+
+/** The callbacks of the Live TV screen. */
+internal class LiveTvEvents(
+    val onFullScreen: () -> Unit,
+    val onSchedule: (TitleId, OpenList) -> Unit,
+    val onLoading: () -> Unit,
+    val onMenu: () -> Unit,
+    val onEditRegions: () -> Unit,
+    val onLeaveApp: () -> Unit,
+)
+
+/** The frame of the tablet app: colors, every connection between the screens and the video. The activity calls only this. */
+@Composable
+fun AppFrame(models: ViewModels) {
+    AppFrame(models, remember { Screens() })
+}
+
+@Composable
+internal fun AppFrame(models: ViewModels, screens: Screens) {
+    AppTheme {
+        val context = LocalContext.current
+        // Not saved on purpose: in a new process the app begins at `start` again.
+        val pages = remember { NavPages(context) }
+        val nav = pages.controller
+        val rules = remember { FrameRules(pages, models.features) }
+        val app = models.app()
+        val current = nav.currentBackStackEntryAsState().value?.destination?.route
+
+        LaunchedEffect(app) { rules.openStart(app.start) }
+        LaunchedEffect(current) { rules.shown(current, app) }
+
+        val liveTv: LiveTvViewModel? = if (rules.hasAccount) models.liveTv() else null
+        if (liveTv != null) {
+            LaunchedEffect(liveTv) { liveTv.playerOpens.collect { rules.playerOpens() } }
+        }
+        val playing = liveTv?.state?.collectAsStateWithLifecycle()?.value?.playing
+        val video = rules.videoPlace(current, playing != null)
+
+        Box(Modifier.fillMaxSize().background(AppColors.Background)) {
+            NavHost(
+                navController = nav,
+                startDestination = Page.NOTHING,
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+                popEnterTransition = { EnterTransition.None },
+                popExitTransition = { ExitTransition.None },
+            ) {
+                composable(Page.NOTHING) { Box(Modifier.fillMaxSize()) }
+                composable(Page.SETUP) {
+                    PageBox(Page.SETUP) { screens.setup(models.setup()) { rules.setupFinished() } }
+                }
+                composable(Page.LOADING) {
+                    PageBox(Page.LOADING) { screens.loading(models.loading()) { rules.loadingFinished() } }
+                }
+                composable(Page.LIVE_TV) {
+                    val model = models.liveTv()
+                    val activity = LocalActivity.current
+                    PageBox(Page.LIVE_TV) {
+                        screens.liveTv(
+                            model,
+                            models.features,
+                            LiveTvEvents(
+                                onFullScreen = { rules.openPlayer() },
+                                onSchedule = rules::openSchedule,
+                                onLoading = { rules.reload() },
+                                // The tablet has no side menu.
+                                onMenu = {},
+                                onEditRegions = { rules.openSettings(liveTv, atRegions = true) },
+                                onLeaveApp = { activity?.finish() },
+                            ),
+                        )
+                    }
+                }
+                composable(Page.SCHEDULE) {
+                    val model = models.schedule()
+                    LaunchedEffect(model) { rules.loadSchedule(model) }
+                    PageBox(Page.SCHEDULE) {
+                        screens.schedule(model, { rules.watchFromSchedule() }, { rules.leaveSchedule() })
+                    }
+                }
+                // The player is drawn above the video, see below.
+                composable(Page.PLAYER) { Box(Modifier.fillMaxSize()) }
+                composable(Page.PIN) {
+                    val pin = models.pin()
+                    val settings = models.settings()
+                    // Before the prompt shows, so that it does not see the state of an earlier visit.
+                    var opened by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        rules.askForPin(pin)
+                        opened = true
+                    }
+                    PageBox(Page.PIN) {
+                        if (opened) {
+                            screens.pin(pin, { rules.pinAccepted(settings) }, { rules.pinCanceled() })
+                        }
+                    }
+                }
+                composable(Page.SETTINGS) { SettingsPage(models, screens, rules) }
+            }
+            VideoLayer(video)
+            if (current == Page.PLAYER) {
+                PlayerPage(models, screens, rules, onBack = { rules.closePlayer(liveTv) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageBox(name: String, content: @Composable () -> Unit) {
+    Box(Modifier.testTag("page:$name").fillMaxSize()) { content() }
+}
+
+@Composable
+private fun PlayerPage(models: ViewModels, screens: Screens, rules: FrameRules, onBack: () -> Unit) {
+    val model = models.player()
+    // Back without a handler of the screen.
+    BackHandler { onBack() }
+    LaunchedEffect(model) {
+        rules.awaitPlayerEnd(model.state.map { it.player })
+        onBack()
+    }
+    PageBox(Page.PLAYER) { screens.player(model, models.features, rules::openSchedule, onBack) }
+}
+
+@Composable
+private fun SettingsPage(models: ViewModels, screens: Screens, rules: FrameRules) {
+    val settings = models.settings()
+    val needsPin = settings.state.collectAsStateWithLifecycle().value.needsPin
+    var prompt by remember { mutableStateOf(false) }
+    val pin = if (needsPin) models.pin() else null
+    LaunchedEffect(needsPin) {
+        pin?.let(rules::askForPin)
+        prompt = needsPin
+    }
+    val leave = { rules.leaveSettings(settings) }
+    // Before the screen, so that its own handlers for Back come first.
+    BackHandler { leave() }
+    Box(Modifier.testTag("page:${Page.SETTINGS}").fillMaxSize()) {
+        screens.settings(settings, rules.startAtRegions, { rules.reloadFromSettings(settings) }, leave)
+    }
+    if (prompt && pin != null) {
+        // No touch reaches the settings below the prompt.
+        Box(
+            Modifier.testTag("page:${Page.PIN}").fillMaxSize().background(AppColors.Background)
+                .pointerInput(Unit) {},
+        ) {
+            screens.pin(pin, { rules.pinAcceptedAgain(settings) }, leave)
+        }
+    }
+}
