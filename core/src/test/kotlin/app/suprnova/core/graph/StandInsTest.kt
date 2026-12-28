@@ -27,17 +27,15 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** These parts have their own tasks, which run now. The exception goes with the last of them. */
-private val BEING_WRITTEN = listOf("RealAddresses", "RealTypedAddress", "RealProgramStore")
-
 /** Does the graph give an object for everything, and do the stand-ins do no harm? */
 @RunWith(AndroidJUnit4::class)
 class StandInsTest {
     private val graph = CoreGraph(ApplicationProvider.getApplicationContext<Context>(), emptySet())
+    private val models = mutableListOf<ViewModel>()
 
     @Before fun openDatabase() = graph.useComputerDatabase()
 
-    @After fun stop() = graph.stopWork()
+    @After fun stop() = graph.stopWork(models)
 
     @Test
     fun everyPartAndViewModelCanBeCreated() {
@@ -48,10 +46,9 @@ class StandInsTest {
             val made = try {
                 creator.invoke(graph)
             } catch (e: InvocationTargetException) {
-                val cause = e.cause
-                if (cause is NotImplementedError && BEING_WRITTEN.any { it in cause.message.orEmpty() }) continue
-                throw AssertionError("${creator.name} cannot be created", cause)
+                throw AssertionError("${creator.name} cannot be created", e.cause)
             }
+            if (made is ViewModel) models.add(made)
             assertNotNull(creator.name, made)
             // RealViewModels keeps them as ViewModel.
             if (creator.name.endsWith("ViewModel")) assertTrue(creator.name, made is ViewModel)

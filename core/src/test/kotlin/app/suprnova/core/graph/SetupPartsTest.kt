@@ -5,14 +5,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.DeviceType
 import app.suprnova.core.screens.RealAppViewModel
 import app.suprnova.core.screens.RealLoadingViewModel
 import app.suprnova.core.screens.RealSetupViewModel
-import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,10 +31,7 @@ class SetupPartsTest {
 
     @Before fun openTheDatabase() = graph.useComputerDatabase()
 
-    @After fun stopTheWork() {
-        models.forEach { it.viewModelScope.cancel() }
-        graph.stopWork()
-    }
+    @After fun stopTheWork() = graph.stopWork(models)
 
     @Test fun theGraphGivesTheRealDeviceFacts() = assertTrue(graph.deviceFacts is RealDeviceFacts)
 
