@@ -68,22 +68,26 @@ internal fun MainMenu(
     rail: MenuRail,
     open: Boolean,
     withSettings: Boolean,
+    onMoviesPage: Boolean,
     onLiveTv: () -> Unit,
+    onMovies: () -> Unit,
     onSettings: () -> Unit,
     onClose: () -> Unit,
 ) {
-    if (open || rail.requests > 0) SideMenu(open, withSettings, onLiveTv, onSettings, onClose)
+    if (open || rail.requests > 0) SideMenu(open, withSettings, onMoviesPage, onLiveTv, onMovies, onSettings, onClose)
 }
 
 /**
- * The side menu of Live TV: open with the focus, or closed as a rail that cannot take the focus. It has the tag `side_menu`, its entries
- * `menu_live_tv` and `menu_settings`, and the open menu also `screen:live_menu`.
+ * The side menu of Live TV and Movies: open with the focus on the entry of the page, or closed as a rail that cannot take the focus.
+ * It has the tag `side_menu`, its entries `menu_live_tv`, `menu_movies` and `menu_settings`, and the open menu also `screen:live_menu`.
  */
 @Composable
 internal fun SideMenu(
     open: Boolean,
     withSettings: Boolean,
+    onMoviesPage: Boolean,
     onLiveTv: () -> Unit,
+    onMovies: () -> Unit,
     onSettings: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -140,7 +144,8 @@ internal fun SideMenu(
         }
         // A box of its own for the tag of the screen: Compose keeps only the first tag of an element.
         Box(if (open) Modifier.testTag("screen:live_menu").fillMaxSize() else Modifier) {
-            Entry(true, onLiveTv, AppIcons.Broadcast, stringResource(R.string.common_live_tv), "menu_live_tv", Modifier.offset(y = 216.dp))
+            Entry(!onMoviesPage, onLiveTv, AppIcons.Broadcast, stringResource(R.string.common_live_tv), "menu_live_tv", Modifier.offset(y = 216.dp))
+            Entry(onMoviesPage, onMovies, AppIcons.Movie, stringResource(R.string.common_movies), "menu_movies", Modifier.offset(y = 264.dp))
             if (withSettings) {
                 Entry(false, onSettings, AppIcons.Settings, stringResource(R.string.common_settings), "menu_settings", Modifier.offset(y = 472.dp))
             }

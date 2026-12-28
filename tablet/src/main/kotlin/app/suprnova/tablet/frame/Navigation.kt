@@ -39,22 +39,36 @@ internal val RailWidth = 96.dp
 private val BarHeight = 88.dp
 
 /**
- * The main navigation around a page: the rail of frame 38:2519 sideways, a bar at the bottom upright. [content] keeps its
- * place in the tree when the tablet turns, so it loses nothing. Settings is there only with [withSettings].
+ * The main navigation around Live TV and Movies: the rail of frame 38:2519 sideways, a bar at the bottom upright. [content] keeps
+ * its place in the tree when the tablet turns, so it loses nothing. Settings is there only with [withSettings].
  */
 @Composable
-internal fun MainNavigation(withSettings: Boolean, onSettings: () -> Unit, content: @Composable () -> Unit) {
+internal fun MainNavigation(
+    onMoviesPage: Boolean,
+    withSettings: Boolean,
+    onLiveTv: () -> Unit,
+    onMovies: () -> Unit,
+    onSettings: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val sideways = maxWidth > maxHeight
         Box(Modifier.fillMaxSize().padding(start = if (sideways) RailWidth else 0.dp, bottom = if (sideways) 0.dp else BarHeight)) {
             content()
         }
         val liveTv = stringResource(R.string.common_live_tv)
+        val movies = stringResource(R.string.common_movies)
         val settings = stringResource(R.string.common_settings)
         if (sideways) {
             Box(Modifier.testTag("rail").width(RailWidth).fillMaxHeight()) {
-                // Live TV is the only page with the rail so far, so a tap on its entry stays.
-                Entry(AppIcons.LiveTv, liveTv, selected = true, {}, Modifier.padding(top = 136.dp).testTag("menu_live_tv").width(RailWidth))
+                Entry(
+                    AppIcons.LiveTv, liveTv, selected = !onMoviesPage, onLiveTv,
+                    Modifier.padding(top = 136.dp).testTag("menu_live_tv").width(RailWidth),
+                )
+                Entry(
+                    AppIcons.Movie, movies, selected = onMoviesPage, onMovies,
+                    Modifier.padding(top = 196.dp).testTag("menu_movies").width(RailWidth),
+                )
                 if (withSettings) {
                     Entry(
                         AppIcons.Settings, settings, selected = false, onSettings,
@@ -69,7 +83,8 @@ internal fun MainNavigation(withSettings: Boolean, onSettings: () -> Unit, conte
                     .padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Entry(AppIcons.LiveTv, liveTv, selected = true, {}, Modifier.testTag("menu_live_tv").weight(1f))
+                Entry(AppIcons.LiveTv, liveTv, selected = !onMoviesPage, onLiveTv, Modifier.testTag("menu_live_tv").weight(1f))
+                Entry(AppIcons.Movie, movies, selected = onMoviesPage, onMovies, Modifier.testTag("menu_movies").weight(1f))
                 if (withSettings) Entry(AppIcons.Settings, settings, selected = false, onSettings, Modifier.testTag("menu_settings").weight(1f))
             }
         }

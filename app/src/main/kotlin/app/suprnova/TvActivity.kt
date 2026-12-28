@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import app.suprnova.core.playback.Leaving
 import app.suprnova.core.screens.LocalChannelLogo
+import app.suprnova.core.screens.LocalPoster
 import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.tv.frame.AppFrame
 
@@ -21,7 +22,11 @@ class TvActivity : ComponentActivity() {
         // First, so that it follows the tuner from the start.
         leaving = parts.leaving
         setContent {
-            CompositionLocalProvider(LocalVideoArea provides parts.videoArea, LocalChannelLogo provides parts.channelLogo) {
+            CompositionLocalProvider(
+                LocalVideoArea provides parts.videoArea,
+                LocalChannelLogo provides parts.channelLogo,
+                LocalPoster provides parts.poster,
+            ) {
                 AppFrame(parts.viewModels)
             }
         }

@@ -37,6 +37,9 @@ object AppText {
     /** Title of a screen. */
     val Title = style(28, 34, FontWeight.Medium)
 
+    /** Heading of a page beside a button, and of a section. */
+    val Heading = style(20, 26, FontWeight.Medium)
+
     /** Running text, and the text of a field. */
     val Body = style(16, 24)
 

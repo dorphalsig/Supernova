@@ -32,6 +32,9 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
 
     private var scheduleRequest: Pair<TitleId, OpenList>? = null
 
+    /** True from the choice of Movies in the menu until its model has read the movies again. */
+    private var moviesChosen = false
+
     /** Waits until the start screen is known and opens it, once. */
     suspend fun openStart(start: Flow<StartScreen>) {
         if (startOpened) return
@@ -69,6 +72,27 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
 
     /** The catalog is loaded far enough: Live TV, as the only screen. */
     fun loadingFinished() = pages.only(Page.LIVE_TV)
+
+    /**
+     * Movies was chosen in the menu: the channel stops and the page stands directly on top of Live TV. While Movies stands,
+     * the same choice changes nothing.
+     */
+    fun openMovies(liveTv: LiveTvViewModel?) {
+        if (pages.current == Page.MOVIES) return
+        liveTv?.leave()
+        moviesChosen = true
+        pages.overLiveTv(Page.MOVIES)
+    }
+
+    /** Lets the model of Movies read again, once for each [openMovies], so not on the way back from a movie. */
+    fun loadMovies(model: MoviesViewModel) {
+        if (!moviesChosen) return
+        moviesChosen = false
+        model.open()
+    }
+
+    /** A movie was chosen on the wall. The story of the movie page hands the movie to its model. */
+    fun openMovie() = pages.open(Page.MOVIE_PAGE)
 
     /** `LiveTvViewModel.playerOpens`: the player, unless the user has left Live TV in the meantime. */
     fun playerOpens() {
@@ -113,7 +137,7 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
     /** Live TV needs the loading screen. */
     fun reload() = pages.only(Page.LOADING)
 
-    /** The way to Settings: the channel stops and the PIN prompt follows. */
+    /** The way to Settings: the channel stops and the PIN prompt follows. [liveTv] is null if it was left before, as on Movies. */
     fun openSettings(liveTv: LiveTvViewModel?, atRegions: Boolean) {
         startAtRegions = atRegions
         liveTv?.leave()

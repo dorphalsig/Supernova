@@ -15,6 +15,7 @@ import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import app.suprnova.core.graph.AppParts
 import app.suprnova.core.images.LetterLogo
+import app.suprnova.core.images.TitlePoster
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeAppParts
 import app.suprnova.core.parts.FakeDailyWork
@@ -53,6 +54,7 @@ class FakedApp : SuprnovaApp() {
             calls.set("dailyWork", FakeDailyWork(work))
             calls.set("videoArea", FakeVideoArea())
             calls.set("channelLogo", LetterLogo)
+            calls.set("poster", TitlePoster)
         }
     }
 }

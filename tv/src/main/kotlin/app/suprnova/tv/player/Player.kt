@@ -194,7 +194,7 @@ private fun channelOf(player: PlayerState): ChannelCard? = when (player) {
 }
 
 @Composable
-private fun ProgressRing(modifier: Modifier) {
+internal fun ProgressRing(modifier: Modifier) {
     val description = stringResource(R.string.common_loading)
     val turn by rememberInfiniteTransition(label = "ring").animateFloat(
         initialValue = 0f, targetValue = 360f, animationSpec = infiniteRepeatable(tween(1_000, easing = LinearEasing)), label = "turn",

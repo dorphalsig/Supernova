@@ -211,7 +211,7 @@ class ComponentsTest {
             NumberPad({}, {})
             PinBoxes(0, Modifier.offset(100.dp, 100.dp))
             ShortMessage(Message(R.string.common_loading))
-            MainMenu(MenuRail(), open = true, withSettings = true, {}, {}, {})
+            MainMenu(MenuRail(), open = true, withSettings = true, onMoviesPage = false, {}, {}, {}, {})
         }
         val texts = compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap {
             it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } +
@@ -230,10 +230,10 @@ class ComponentsTest {
             when (page) {
                 0 -> Form()
                 1 -> Pin(2, PadKey("Cancel", "key_cancel") {})
-                2 -> MainMenu(MenuRail(), open = true, withSettings = true, {}, {}, {})
+                2 -> MainMenu(MenuRail(), open = true, withSettings = true, onMoviesPage = false, {}, {}, {}, {})
                 else -> {
                     ShowMenuRail()
-                    MainMenu(LocalMenuRail.current, open = false, withSettings = true, {}, {}, {})
+                    MainMenu(LocalMenuRail.current, open = false, withSettings = true, onMoviesPage = false, {}, {}, {}, {})
                     ShortMessage(Message(R.string.live_still_loading))
                 }
             }
