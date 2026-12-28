@@ -49,7 +49,8 @@ internal class InventedLoad {
     val jobs = MemoryJobStore(clock)
     val log = RecordingLogger()
     val catalogFree = MutableStateFlow(true)
-    val connections = FakeConnections(Calls().apply { set("catalogFree", catalogFree) })
+    val playing = MutableStateFlow(false)
+    val connections = FakeConnections(Calls().apply { set("catalogFree", catalogFree); set("playbackActive", playing) })
     val settings = Calls().apply { set("get", "1") }
     val lists = Calls()
     val choices = Calls().apply { set("filesInUse", emptySet<String>()) }

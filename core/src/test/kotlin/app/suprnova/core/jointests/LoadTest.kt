@@ -1,0 +1,172 @@
+package app.suprnova.core.jointests
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.common.ListType
+import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.sync.CatalogPart
+import app.suprnova.core.sync.PartState
+import app.suprnova.core.sync.SyncQueue.Reason
+import app.suprnova.fakeprovider.Endpoint
+import app.suprnova.fakeprovider.Fault
+import kotlin.random.Random
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+private const val DAY = 86_400L
+private const val MOVIES = "get_vod_streams"
+private const val SERIES = "get_series"
+private const val LIVE = "get_live_streams"
+
+/** Does a channel keep playing while the catalog loads, over one connection? */
+@RunWith(AndroidJUnit4::class)
+class LoadTest {
+    private val rig = LoadRig()
+
+    @After fun close() = rig.close()
+
+    /** Makes the next request of each list so slow that a channel starts in the middle of it. */
+    private fun slowLists(vararg lists: Endpoint) = lists.forEach { rig.provider.fail(Fault.Slow(20_000), it, times = 1) }
+
+    /** Starts a round and stops when movies and series are on their way and the channels can be watched. */
+    private fun firstLoadUpToMovies() {
+        slowLists(Endpoint.MOVIES, Endpoint.SERIES)
+        rig.queue.start(rig.account, Reason.FIRST_LOAD)
+        rig.until("movies and series load") { rig.requests(MOVIES) == 1 && rig.requests(SERIES) == 1 }
+        assertEquals("the list can be opened", PartState.Done, rig.line(CatalogPart.CHANNELS))
+    }
+
+    @Test
+    fun ifCatalogRequestsCountTheChannelPlaysAtTheSecondTryAndTheLoadGoesOnAfterwards() {
+        firstLoadUpToMovies()
+        rig.provider.catalogCounts = true
+        rig.tune(rig.channels().first())
+        rig.untilPlaying()
+        assertEquals("one refused try and one that plays", 2, rig.streamRequests())
+        assertTrue(rig.catalogCounts())
+
+        rig.letRun(5_000)
+        assertTrue(rig.tuner.state.value is PlayerState.Playing)
+        assertEquals(PartState.WaitingForPlayback, rig.line(CatalogPart.MOVIES))
+        assertEquals(PartState.WaitingForPlayback, rig.line(CatalogPart.SERIES))
+        assertEquals("nothing loads beside the channel", 2, rig.requests(MOVIES) + rig.requests(SERIES))
+
+        rig.tuner.stop()
+        rig.untilLoaded()
+        assertEquals(PartState.Done, rig.line(CatalogPart.MOVIES))
+        assertEquals(PartState.Done, rig.line(CatalogPart.SERIES))
+        assertEquals("the same round", 1, rig.loginChecks())
+        assertTrue(rig.stored(ListType.MOVIE) > 0 && rig.stored(ListType.SERIES) > 0)
+    }
+
+    @Test
+    fun aChannelThatIsRefusedForAnotherReasonLeavesTheSettingOff() {
+        firstLoadUpToMovies()
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM)
+        rig.tune(rig.channels().first())
+        rig.until("the channel gives up") { rig.tuner.state.value is PlayerState.Stopped }
+        assertFalse(rig.catalogCounts())
+        rig.untilLoaded()
+        assertEquals("the lists that gave way load again", PartState.Done, rig.line(CatalogPart.MOVIES))
+        assertEquals(PartState.Done, rig.line(CatalogPart.SERIES))
+        assertFalse(rig.catalogCounts())
+    }
+
+    @Test
+    fun aFirstLoadAndAManualRefreshEndWhileAChannelPlays() {
+        firstLoadUpToMovies()
+        rig.tune(rig.channels().first())
+        rig.untilPlaying()
+        rig.untilLoaded()
+        assertEquals(PartState.Done, rig.line(CatalogPart.MOVIES))
+        assertEquals("not interrupted", 1, rig.requests(MOVIES))
+
+        rig.queue.start(rig.account, Reason.MANUAL)
+        rig.until("the refresh reads all lists") { rig.requests(LIVE) > 1 && rig.requests(MOVIES) > 1 && rig.requests(SERIES) > 1 }
+        rig.untilLoaded()
+        assertTrue(rig.tuner.state.value is PlayerState.Playing)
+        assertEquals("one try", 1, rig.streamRequests())
+        assertFalse(rig.catalogCounts())
+    }
+
+    @Test
+    fun aDailyListStopsForAChannelAndTwentyChannelChangesStartNothing() {
+        rig.loadOnce()
+        rig.later = 2 * DAY
+        rig.provider.requests.clear()
+        slowLists(Endpoint.MOVIES)
+        rig.queue.start(rig.account, Reason.TIMER)
+        rig.until("the daily movies load") { rig.requests(MOVIES) == 1 }
+
+        rig.tune(rig.channels().first())
+        rig.untilPlaying()
+        rig.until("the movies wait") { rig.line(CatalogPart.MOVIES) == PartState.WaitingForPlayback }
+        repeat(20) {
+            rig.tuner.step(up = true)
+            rig.letRun(100)
+        }
+        rig.untilPlaying("the last channel plays")
+        assertEquals("no list loads", listOf(1, 0), listOf(rig.requests(MOVIES), rig.requests(SERIES)))
+        assertEquals("one round", 1, rig.loginChecks())
+        assertEquals(PartState.WaitingForPlayback, rig.line(CatalogPart.MOVIES))
+
+        rig.tuner.stop()
+        rig.untilLoaded()
+        assertEquals("a new read after playback", listOf(2, 1), listOf(rig.requests(MOVIES), rig.requests(SERIES)))
+        assertEquals("the same round", 1, rig.loginChecks())
+        assertEquals(PartState.Done, rig.line(CatalogPart.MOVIES))
+    }
+
+    /** One hour of the player's time with a provider that counts every request and allows one connection. */
+    @Test
+    fun inOneHourOfBreaksAndChannelChangesThereIsNeverASecondStream() {
+        firstLoadUpToMovies()
+        rig.provider.catalogCounts = true
+        rig.tune(rig.channels().first())
+        rig.untilPlaying()
+        rig.connections.forgetPeak()
+
+        val random = Random(4)
+        var minutes = 0L
+        var breaks = 0
+        var changes = 0
+        while (minutes < 60) {
+            val pause = random.nextLong(1, 4)
+            rig.letRun(pause * 60_000, step = 1_000)
+            minutes += pause
+            when (random.nextInt(4)) {
+                0 -> {
+                    rig.connections.breakStream()
+                    breaks++
+                    rig.until("the stream is missed") { rig.tuner.state.value !is PlayerState.Playing }
+                }
+                1 -> repeat(random.nextInt(1, 6)) {
+                    rig.tuner.step(up = random.nextBoolean())
+                    rig.letRun(random.nextLong(10, 300))
+                    changes++
+                }
+                2 -> {
+                    rig.tuner.stop()
+                    rig.letRun(random.nextLong(10, 2_000))
+                    rig.tune(rig.channels().random(random))
+                }
+                3 -> {
+                    rig.later += DAY
+                    rig.queue.start(rig.account, if (random.nextBoolean()) Reason.MANUAL else Reason.TIMER)
+                }
+            }
+            rig.untilPlaying("a channel plays after $minutes minutes")
+        }
+        assertTrue("$breaks breaks, $changes changes", breaks > 2 && changes > 5)
+        assertEquals("streams at the same time", 1, rig.connections.mostStreams)
+        assertEquals("connections at the same time, with the load", 1, rig.connections.most)
+
+        rig.tuner.stop()
+        rig.untilLoaded()
+        assertEquals(PartState.Done, rig.line(CatalogPart.MOVIES))
+        assertEquals(PartState.Done, rig.line(CatalogPart.SERIES))
+    }
+}
