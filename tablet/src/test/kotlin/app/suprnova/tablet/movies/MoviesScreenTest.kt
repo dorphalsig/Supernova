@@ -1,0 +1,217 @@
+package app.suprnova.tablet.movies
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.AndroidComposeUiTest
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.WindowSize
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import app.suprnova.core.checks.ActionRow
+import app.suprnova.core.checks.AppUnderTest
+import app.suprnova.core.checks.Device
+import app.suprnova.core.checks.Hand
+import app.suprnova.core.checks.ScreenChecks
+import app.suprnova.core.checks.ScreenState
+import app.suprnova.core.checks.checkLayout
+import app.suprnova.core.checks.checkNavigation
+import app.suprnova.core.common.MovieId
+import app.suprnova.core.screens.ExampleStates
+import app.suprnova.core.screens.FakeVideoArea
+import app.suprnova.core.screens.FakeViewModels
+import app.suprnova.core.screens.LocalVideoArea
+import app.suprnova.core.screens.MoviesState
+import app.suprnova.core.screens.MoviesState.Content
+import app.suprnova.core.screens.StartScreen
+import app.suprnova.tablet.frame.AppFrame
+import app.suprnova.tablet.frame.AppTheme
+import app.suprnova.tablet.frame.MainNavigation
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** [count] movies, numbered from 1, built from the first of the example. */
+private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
+    val first = ExampleStates.movies.first()
+    val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
+    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore)
+}
+
+/** The screen inside the rail or the bar, as the frame shows it. */
+@Composable
+private fun Screen(models: FakeViewModels) = AppTheme {
+    MainNavigation(onMoviesPage = true, withSettings = true, {}, {}, {}) { MoviesScreen(models.moviesModel, {}, {}, {}) }
+}
+
+/** The whole app. */
+@Composable
+private fun Frame(models: FakeViewModels) {
+    CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models) }
+}
+
+/** Runs a layout check of which only the faults in [expected] may come out. */
+private fun expectOnly(vararg expected: Regex, check: () -> Unit) {
+    val message = try {
+        check()
+        return
+    } catch (e: AssertionError) {
+        e.message.orEmpty()
+    }
+    val faults = message.lines().drop(1)
+    assertEquals(message, emptyList<String>(), faults.filterNot { fault -> expected.any { it.containsMatchIn(fault) } })
+}
+
+@OptIn(ExperimentalTestApi::class)
+class MoviesScreenTest : ScreenChecks() {
+    private fun models(state: MoviesState) = FakeViewModels().also {
+        it.moviesModel.state.value = state
+        it.appModel.start.value = StartScreen.LIVE_TV
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.back() {
+        runOnUiThread { checkNotNull(activity).onBackPressedDispatcher.onBackPressed() }
+        waitForIdle()
+    }
+
+    private fun AndroidComposeUiTest<ComponentActivity>.tap(tag: String) {
+        onNodeWithTag(tag).performClick()
+        waitForIdle()
+    }
+
+    @Test
+    fun theLayoutIsThatOfTheFrame() {
+        val models = FakeViewModels().also { ExampleStates.frames.getValue("T9").setUp(it) }
+        // The rows of layout.csv do not fit the build spec in two places: the cards may not cut their texts, and upright
+        // sizes are compared with the rail and the margin of the sideways frame, while screens.md has a bar and 24 dp there.
+        expectOnly(
+            Regex("the text .* in `movie_\\d+` is cut off"),
+            Regex("(800x1252|600x932).*`rail` is missing"),
+            Regex("(800x1252|600x932).*`title`: distance to the left edge is 24.0 dp, not 120\\.\\d dp"),
+        ) {
+            checkLayout(Device.TABLET, "S05", states = listOf(ScreenState("T9", "movies", longNames = null) { Screen(models) }))
+        }
+    }
+
+    @Test
+    fun theActionsAreThoseOfTheTable() {
+        // N396 starts on the sections of Settings, which the tablet does not draw yet. N398 opens the model of the movie page (S06).
+        checkNavigation(Device.TABLET, "S05", only = { it.id !in setOf("N396", "N398") }) { AppOnMovies() }
+    }
+
+    @Test
+    fun theRailOpensMoviesStopsTheChannelAndComesBackToTheSamePlace() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(wall(300))
+        setContent { Frame(models) }
+        waitForIdle()
+        tap("menu_movies")
+        onNodeWithTag("menu_movies").assertIsSelected()
+        assertEquals(listOf("leave()"), models.liveTvModel.calls.filter { it == "leave()" })
+        onNodeWithTag("list:movies").performScrollToIndex(200)
+        waitForIdle()
+        tap("movie_201")
+        onNodeWithTag("page:movie_page").assertExists()
+        onNodeWithText("Not built yet").assertExists()
+        back()
+        onNodeWithTag("movie_201").assertIsDisplayed()
+        assertEquals(listOf("open()"), models.moviesModel.calls.filter { it == "open()" })
+
+        back()
+        onNodeWithTag("page:live_tv").assertExists()
+        // A new visit reads again and starts at the top.
+        tap("menu_movies")
+        assertEquals(listOf("open()", "open()"), models.moviesModel.calls.filter { it == "open()" })
+        onNodeWithTag("movie_1").assertIsDisplayed()
+    }
+
+    private fun columns(width: Int, height: Int, expected: Int, left: Int) = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(wall(60))
+        setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(width.dp, height.dp))) { Screen(models) }
+        }
+        waitForIdle()
+        val first = onNodeWithTag("movie_1").getBoundsInRoot()
+        val inFirstRow = (1..expected + 1).count { onNodeWithTag("movie_$it").getBoundsInRoot().top == first.top }
+        assertEquals(expected, inFirstRow)
+        assertTrue("starts at ${first.left}", kotlin.math.abs((first.left - left.dp).value) < 1)
+    }
+
+    @Test
+    fun eightColumnsSideways() = columns(1280, 772, 8, 120)
+
+    @Test
+    fun fiveColumnsUpright() = columns(800, 1252, 5, 24)
+
+    @Test
+    fun theNextPageIsAskedForNearTheEndOnly() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(wall(120, hasMore = true))
+        setContent { Screen(models) }
+        waitForIdle()
+        assertEquals(emptyList<String>(), models.moviesModel.calls)
+        onNodeWithTag("list:movies").performScrollToIndex(100)
+        waitForIdle()
+        assertEquals(listOf("showMore()"), models.moviesModel.calls)
+    }
+
+    private fun says(content: Content, message: String?) = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(MoviesState(content, emptyList(), emptyList(), hasMore = false))
+        setContent { Screen(models) }
+        waitForIdle()
+        onNodeWithTag("title").assertIsDisplayed()
+        if (message != null) onNodeWithText(message).assertIsDisplayed()
+        onNodeWithText("Recently added").assertDoesNotExist()
+    }
+
+    @Test
+    fun whileReadingOnlyTheTitleShows() = says(Content.READING, null)
+
+    @Test
+    fun loadingIsSaid() = says(Content.LOADING, "Your movies are still loading. This can take a few minutes.")
+
+    @Test
+    fun failureIsSaid() = says(Content.FAILED, "Your movies could not be loaded. The app tries again by itself.")
+
+    @Test
+    fun noMoviesIsSaid() = says(Content.NONE, "Your provider has no movies.")
+}
+
+private class AppOnMovies : AppUnderTest {
+    private val models = FakeViewModels().also {
+        ExampleStates.frames.getValue("T9").setUp(it)
+        it.appModel.start.value = StartScreen.LIVE_TV
+    }
+
+    override val content: @Composable () -> Unit = { Frame(models) }
+
+    override fun arrange(row: ActionRow, hand: Hand) {
+        if (row.screen == "live_grid") return
+        hand.choose("menu_movies")
+        hand.compose.waitForIdle()
+    }
+
+    /** The calls of all models in the order in which they were first seen: each model adds to the end. */
+    private val seen = mutableListOf<String>()
+    private val taken = IntArray(3)
+
+    override fun calls(): List<String> {
+        val sources = listOf(
+            models.liveTvModel.calls, models.moviesModel.calls.map { "MoviesViewModel.$it" }, models.pinModel.calls.map { "PinViewModel.$it" },
+        )
+        sources.forEachIndexed { index, calls ->
+            seen += calls.drop(taken[index])
+            taken[index] = calls.size
+        }
+        return seen.toList()
+    }
+
+    override fun answer(row: ActionRow) = Unit
+}

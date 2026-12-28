@@ -2,6 +2,7 @@ package app.suprnova.tablet.frame
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -61,14 +62,11 @@ internal fun MainNavigation(
         val settings = stringResource(R.string.common_settings)
         if (sideways) {
             Box(Modifier.testTag("rail").width(RailWidth).fillMaxHeight()) {
-                Entry(
-                    AppIcons.LiveTv, liveTv, selected = !onMoviesPage, onLiveTv,
-                    Modifier.padding(top = 136.dp).testTag("menu_live_tv").width(RailWidth),
-                )
-                Entry(
-                    AppIcons.Movie, movies, selected = onMoviesPage, onMovies,
-                    Modifier.padding(top = 196.dp).testTag("menu_movies").width(RailWidth),
-                )
+                // A column, so that a name of two lines moves the next entry down.
+                Column(Modifier.padding(top = 136.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Entry(AppIcons.LiveTv, liveTv, selected = !onMoviesPage, onLiveTv, Modifier.testTag("menu_live_tv").width(RailWidth))
+                    Entry(AppIcons.Movie, movies, selected = onMoviesPage, onMovies, Modifier.testTag("menu_movies").width(RailWidth))
+                }
                 if (withSettings) {
                     Entry(
                         AppIcons.Settings, settings, selected = false, onSettings,
