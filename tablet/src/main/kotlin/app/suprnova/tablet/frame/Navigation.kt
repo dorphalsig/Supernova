@@ -35,7 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.suprnova.core.R
 
-private val RailWidth = 96.dp
+internal val RailWidth = 96.dp
 private val BarHeight = 88.dp
 
 /**
@@ -64,7 +64,9 @@ internal fun MainNavigation(withSettings: Boolean, onSettings: () -> Unit, conte
             }
         } else {
             Row(
-                Modifier.align(Alignment.BottomStart).testTag("bottom_bar").fillMaxWidth().height(BarHeight).background(AppColors.Raised),
+                Modifier.align(Alignment.BottomStart).testTag("bottom_bar").fillMaxWidth().height(BarHeight).background(AppColors.Raised)
+                    // The entries of frame P1 stand a little above the middle.
+                    .padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Entry(AppIcons.LiveTv, liveTv, selected = true, {}, Modifier.testTag("menu_live_tv").weight(1f))

@@ -46,7 +46,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,9 +60,14 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.suprnova.core.R
 import app.suprnova.core.common.Scope
-import app.suprnova.core.common.Topic
 import app.suprnova.core.screens.LiveTvState
 import app.suprnova.core.screens.ScopeChoice
+import app.suprnova.core.screens.group
+import app.suprnova.core.screens.listName
+import app.suprnova.core.screens.regionsInOrder
+import app.suprnova.core.screens.scopeKind
+import app.suprnova.core.screens.scopeName
+import app.suprnova.core.screens.shortName
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.tv.frame.AppButton
 import app.suprnova.tv.frame.AppColors
@@ -71,11 +75,6 @@ import app.suprnova.tv.frame.AppIcons
 import app.suprnova.tv.frame.AppText
 import app.suprnova.tv.frame.ShowMenuRail
 import app.suprnova.tv.frame.keepsFocus
-import java.text.Collator
-import java.util.Locale
-
-/** These areas are named after a language, not after a part of the world. */
-private val LANGUAGE_AREAS = setOf("Arabic", "Kurdish")
 
 /** The test tag of the button for the region. */
 private const val REGION = "region"
@@ -147,9 +146,7 @@ internal fun Topics(state: LiveTvState, regionsOpen: Boolean, onOpen: (ChannelLi
  */
 @Composable
 internal fun Regions(state: LiveTvState, onChoose: (ScopeChoice) -> Unit, onEdit: (() -> Unit)?, onClose: () -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
-    val named = state.scopes.map { it.scope }.filter { it != Scope.Everything }.map { it to scopeName(ScopeChoice.One(it)) }
-    val scopes = remember(named, locale) { named.sortedWith(compareBy(Collator.getInstance(locale)) { it.second }).map { it.first } + Scope.Everything }
+    val scopes = regionsInOrder(state.scopes)
     val inUse = scopes.indexOfFirst { ScopeChoice.One(it) == state.scope }
     // Where the focus begins. The rows may change below it later.
     val start = remember { inUse.coerceAtLeast(0) }
@@ -246,75 +243,4 @@ private fun KeepsNextRowInSight(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec, content)
-}
-
-/** The parts of the menu between the two lines of the frame. */
-private val ChannelList.group: Int get() = when {
-    this !is ChannelList.InTopic -> 0
-    topic.number < Topic.LOCAL.number -> 1
-    else -> 2
-}
-
-/** The name for the test tag. It is the same for each region and chip of a topic. */
-internal val ChannelList.shortName: String get() = when (this) {
-    is ChannelList.Favorites -> "favorites"
-    is ChannelList.Recent -> "recent"
-    is ChannelList.All -> "all"
-    is ChannelList.InTopic -> topic.name.lowercase(Locale.ROOT)
-}
-
-/** The name of a list, as in the menu. */
-@Composable
-internal fun listName(list: ChannelList): String = stringResource(
-    when (list) {
-        is ChannelList.Favorites -> R.string.common_favorites
-        is ChannelList.Recent -> R.string.common_recently_watched
-        is ChannelList.All -> R.string.common_all_topics
-        is ChannelList.InTopic -> when (list.topic) {
-            Topic.ENTERTAINMENT -> R.string.common_topic_entertainment
-            Topic.MOVIES -> R.string.common_topic_movies
-            Topic.SPORTS -> R.string.common_topic_sports
-            Topic.NEWS -> R.string.common_topic_news
-            Topic.KIDS -> R.string.common_topic_kids
-            Topic.DOCUMENTARY -> R.string.common_topic_documentary
-            Topic.LIFESTYLE -> R.string.common_topic_lifestyle
-            Topic.MUSIC -> R.string.common_topic_music
-            Topic.RELIGION -> R.string.common_topic_religion
-            Topic.SHOPPING -> R.string.common_topic_shopping
-            Topic.LOCAL -> R.string.common_topic_local
-            Topic.ALWAYS_ON -> R.string.common_topic_always_on
-            Topic.RADIO -> R.string.common_topic_radio
-            // Slots are no list of their own.
-            Topic.OTHER, Topic.EVENT_SLOT, Topic.UNNAMED_SLOT -> R.string.common_topic_other
-        }
-    },
-)
-
-@Composable
-private fun scopeName(choice: ScopeChoice): String = when (choice) {
-    ScopeChoice.MyRegions -> stringResource(R.string.common_all_my_regions)
-    is ScopeChoice.One -> when (val scope = choice.scope) {
-        Scope.Everything -> stringResource(R.string.common_everything)
-        is Scope.Country -> countryName(scope.code)
-        is Scope.Area -> when (scope.name) {
-            "Arabic" -> stringResource(R.string.common_area_arabic)
-            "South Asia" -> stringResource(R.string.common_area_south_asia)
-            "Ex-Yugoslavia" -> stringResource(R.string.common_area_ex_yugoslavia)
-            "Latin America" -> stringResource(R.string.common_area_latin_america)
-            "Africa" -> stringResource(R.string.common_area_africa)
-            "Kurdish" -> stringResource(R.string.common_area_kurdish)
-            "Caribbean" -> stringResource(R.string.common_area_caribbean)
-            else -> scope.name
-        }
-    }
-}
-
-@Composable
-internal fun countryName(code: String): String = Locale("", code).getDisplayCountry(LocalConfiguration.current.locales[0])
-
-@Composable
-private fun scopeKind(scope: Scope): String? = when (scope) {
-    Scope.Everything -> null
-    is Scope.Country -> stringResource(R.string.live_region)
-    is Scope.Area -> stringResource(if (scope.name in LANGUAGE_AREAS) R.string.live_language else R.string.live_region)
 }
