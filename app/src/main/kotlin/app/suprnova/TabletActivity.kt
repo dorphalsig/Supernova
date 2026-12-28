@@ -35,12 +35,9 @@ class TabletActivity : ComponentActivity() {
         }
     }
 
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        // There is no floating window yet (S39), so it is not allowed and the answer is never to open one.
-        leaving?.leave(pipAllowed = false)
-    }
-
+    // onUserLeaveHint does not call Leaving.leave until the floating window exists (S39). On Android 36 that event also comes
+    // when another app opens beside this one. The app stays visible then, and the video must go on. When the app is really
+    // left, onStop follows and stops the video.
     override fun onStop() {
         super.onStop()
         leaving?.run {

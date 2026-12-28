@@ -6,15 +6,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.WindowSize
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
@@ -28,12 +31,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.then
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import app.suprnova.core.R
 import app.suprnova.core.checks.ActionRow
 import app.suprnova.core.checks.AppUnderTest
@@ -162,6 +170,69 @@ class SetupScreensTest : ScreenChecks() {
         input("password").assert(
             SemanticsMatcher("six hidden letters") { it.config[SemanticsProperties.EditableText].length == 6 },
         )
+    }
+
+    /**
+     * Insets stand for the on-screen keyboard. It slides in over several frames, as on a device, or is there at once.
+     * All sizes are drawn into the same window, so the keyboard is a share of its height and the places are pixels.
+     */
+    @Test
+    fun theWholeFieldStaysAboveTheKeyboard() = runComposeUiTest {
+        val sideways = DpSize(1280.dp, 772.dp)
+        val upright = DpSize(800.dp, 1252.dp)
+        val fields = listOf("server_address_1", "server_address_2", "username", "password", "account_name")
+        val models = models(form(addresses = listOf(field(), field())))
+        var size by mutableStateOf(sideways)
+        var keyboard by mutableFloatStateOf(0f)
+        var window = 0
+        setContent {
+            window = LocalWindowInfo.current.containerSize.height
+            val insets = WindowInsetsCompat.Builder()
+                .setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, (keyboard * window).toInt())).build()
+            DeviceConfigurationOverride(
+                DeviceConfigurationOverride.WindowInsets(insets) then DeviceConfigurationOverride.WindowSize(size),
+            ) { Setup(models) }
+        }
+        fun open(share: Float, frames: Int) {
+            for (frame in 1..frames) {
+                keyboard = share * frame / frames
+                mainClock.advanceTimeByFrame()
+            }
+            waitForIdle()
+        }
+        fun close() = open(0f, frames = 1)
+        fun tap(tag: String) = input(tag).performScrollTo().performTouchInput { click() }
+        val covered = mutableListOf<String>()
+        fun check(tag: String, how: String) {
+            input(tag).assertIsFocused()
+            val node = input(tag).fetchSemanticsNode()
+            val top = node.positionInRoot.y
+            val bottom = top + node.size.height
+            val limit = window * (1 - keyboard)
+            if (top < 0 || bottom > limit + 1) covered += "$tag, $size, $how: $top to $bottom, keyboard from $limit"
+        }
+
+        // Upright, a keyboard of usual height covers no field. The higher one makes the form scroll there too.
+        for ((screen, share) in listOf(sideways to 0.56f, upright to 0.35f, upright to 0.65f)) {
+            size = screen
+            for (frames in listOf(1, 15)) {
+                for (tag in fields) {
+                    close()
+                    tap(tag)
+                    open(share, frames)
+                    check(tag, "opened in $frames frames")
+                }
+            }
+            close()
+            tap(fields.first())
+            open(share, frames = 15)
+            for ((from, to) in fields.zipWithNext()) {
+                input(from).performImeAction()
+                waitForIdle()
+                check(to, "from the field before")
+            }
+        }
+        assertEquals("", covered.joinToString("\n"))
     }
 
     @Test

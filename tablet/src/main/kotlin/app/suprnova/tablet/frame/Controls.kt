@@ -35,7 +35,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusProperties
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -130,7 +132,10 @@ fun AppTextField(
         red -> Modifier.border(2.dp, AppColors.Error, shape)
         else -> Modifier
     }
-    val field = Modifier.fillMaxWidth().heightIn(min = 56.dp).then(outline).focusRequester(focus).semantics {
+    // When the keyboard makes the form smaller, Compose scrolls the focused area back into view. A text field names only its
+    // cursor as that area, so the keyboard covered the lower edge of the box. Unset, the area is the whole field.
+    val wholeField = Modifier.focusProperties { focusRect = FocusProperties.UnsetFocusRect }
+    val field = Modifier.fillMaxWidth().heightIn(min = 56.dp).then(outline).focusRequester(focus).then(wholeField).semantics {
         contentDescription = label
         if (error != null) error(error)
     }

@@ -84,26 +84,15 @@ class SuprnovaAppTest {
     }
 
     @Test
-    fun leavingAndStoppingTheTabletActivityTellsLeaving() {
+    fun onlyStoppingTheTabletActivityTellsLeaving() {
         useDevice(Configuration.UI_MODE_TYPE_NORMAL)
         val activity = Robolectric.buildActivity(TabletActivity::class.java).setup()
         waitForPage("live_tv")
+
+        // Also comes when another app opens beside this one.
+        activity.userLeaving().pause()
         assertEquals(emptyList<String>(), app.leave.names())
-
-        activity.userLeaving()
-        assertEquals(listOf("leave" to listOf<Any?>(false)), app.leave.made)
-        activity.pause().stop()
-
-        assertEquals(listOf("leave", "hidden", "windowClosed"), app.leave.names())
-    }
-
-    @Test
-    fun aScreenThatGoesOffOnlyHidesTheTabletActivity() {
-        useDevice(Configuration.UI_MODE_TYPE_NORMAL)
-        val activity = Robolectric.buildActivity(TabletActivity::class.java).setup()
-        waitForPage("live_tv")
-
-        activity.pause().stop()
+        activity.stop()
 
         assertEquals(listOf("hidden", "windowClosed"), app.leave.names())
     }

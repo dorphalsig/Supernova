@@ -100,6 +100,7 @@ class TabletLoginTest {
         )
         val typed = "sample"
         for (upright in listOf(false, true)) {
+            hideKeyboard()
             hold(upright)
             // A tap into each field while the keyboard is closed.
             for (label in labels) {
@@ -116,10 +117,8 @@ class TabletLoginTest {
             }
         }
 
-        // What is typed stays when the tablet is turned.
-        hideKeyboard()
-        tap(field(text(R.string.common_username)))
-        instrumentation.sendStringSync(typed)
+        // What is typed stays when the tablet is turned, here with the open keyboard.
+        type(text(R.string.common_username), typed)
         hold(upright = false)
         waitFor("the typed name after turning") { typed in field(text(R.string.common_username))()?.texts().orEmpty() }
 
@@ -155,8 +154,7 @@ class TabletLoginTest {
     private fun tap(node: () -> AccessibilityNodeInfo?) {
         waitFor("something to tap") { node() != null }
         node()?.performAction(AccessibilityAction.ACTION_SHOW_ON_SCREEN.id)
-        SystemClock.sleep(500)
-        val bounds = Rect().also { checkNotNull(node()).getBoundsInScreen(it) }
+        val bounds = checkNotNull(steady { node()?.bounds() }) { "What was to be tapped went away" }
         val start = SystemClock.uptimeMillis()
         for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
             val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, bounds.exactCenterX(), bounds.exactCenterY(), 0)
@@ -171,14 +169,13 @@ class TabletLoginTest {
 
     /** Turns the tablet and waits for the window to follow. */
     private fun hold(upright: Boolean) {
-        hideKeyboard()
         if (isUpright() != upright) {
             automation.setRotation(UiAutomation.ROTATION_FREEZE_0)
             SystemClock.sleep(2_000)
             if (isUpright() != upright) automation.setRotation(UiAutomation.ROTATION_FREEZE_90)
         }
         waitFor(if (upright) "the upright screen" else "the sideways screen") { isUpright() == upright }
-        SystemClock.sleep(1_000)
+        steady { nodes().map { it.bounds() } }
     }
 
     private fun isUpright(): Boolean = window { view -> view.height > view.width }
@@ -186,7 +183,7 @@ class TabletLoginTest {
     private fun hideKeyboard() {
         window { view -> view.windowInsetsController?.hide(WindowInsets.Type.ime()) }
         waitFor("the keyboard to close") { keyboardTop() == null }
-        SystemClock.sleep(300)
+        steady { nodes().map { it.bounds() } }
     }
 
     /** The upper edge of the on-screen keyboard, or null if it is closed. */
@@ -200,12 +197,12 @@ class TabletLoginTest {
     private fun assertAboveKeyboard(label: String, upright: Boolean) {
         waitFor("the keyboard and the focus on $label") { keyboardTop() != null && focusedField()?.texts()?.contains(label) == true }
         // The keyboard slides in, and then the form scrolls.
-        SystemClock.sleep(1_500)
-        val top = checkNotNull(keyboardTop())
-        val bounds = Rect().also { checkNotNull(focusedField()).getBoundsInScreen(it) }
+        val (top, bounds) = steady { keyboardTop() to focusedField()?.bounds() }
+        if (top == null || bounds == null) throw AssertionError("The keyboard or the focus on \"$label\" went away")
         val whole = 55 * texts.displayMetrics.density
         Log.i("TestResult", "${if (upright) "upright" else "sideways"}, $label: field $bounds, keyboard from $top")
-        // The bounds end where the form is cut off, so a field that is partly hidden is lower than a whole one.
+        // Android hears only the visible part of a field. If that is lower than a touch target, Compose reports 48 dp
+        // from the upper edge instead, which can reach below the keyboard. So a whole field also has its full height.
         if (bounds.bottom > top || bounds.height() < whole) {
             throw AssertionError("The keyboard covers \"$label\": field $bounds, keyboard from $top")
         }
@@ -239,6 +236,25 @@ class TabletLoginTest {
     private fun AccessibilityNodeInfo.ownTexts(): List<String> = listOfNotNull(text, contentDescription).map { it.toString() }
 
     private fun AccessibilityNodeInfo.texts(): List<String> = andBelow().flatMap { it.ownTexts() }
+
+    private fun AccessibilityNodeInfo.bounds() = Rect().also(::getBoundsInScreen)
+
+    /** What [read] returns once it has been the same for a second, so that nothing slides or scrolls any more. */
+    private fun <T> steady(read: () -> T): T {
+        var last = read()
+        var since = SystemClock.uptimeMillis()
+        val end = since + PATIENCE
+        while (SystemClock.uptimeMillis() - since < 1_000) {
+            if (SystemClock.uptimeMillis() > end) throw AssertionError("The screen does not come to rest: $last")
+            SystemClock.sleep(100)
+            val now = read()
+            if (now != last) {
+                last = now
+                since = SystemClock.uptimeMillis()
+            }
+        }
+        return last
+    }
 
     private fun waitFor(what: String, isThere: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + PATIENCE
