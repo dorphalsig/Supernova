@@ -136,8 +136,10 @@ class PlayerScreenTest : ScreenChecks() {
 
         // The app is left and comes back.
         runOnUiThread { app.lifecycle.currentState = Lifecycle.State.CREATED }
+        waitForIdle()
         assertEquals(listOf(true, true), visible())
         runOnUiThread { app.lifecycle.currentState = Lifecycle.State.RESUMED }
+        waitForIdle()
         assertEquals(listOf(false, false), visible())
 
         shown = false
