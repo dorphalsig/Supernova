@@ -138,6 +138,8 @@
     <string name="common_quality_4k">4K</string>
     <string name="common_quality_8k">8K</string>
     <string name="common_not_built">Not built yet</string>
+    <!-- Same as common_topic_movies: the page of the movies and its menu entry, not a topic of channels. -->
+    <string name="common_movies">Movies</string>
 
     <!-- setup -->
     <string name="setup_low_memory_title">This device has little memory</string>
@@ -195,6 +197,12 @@
         <item quantity="one">%1$s program so far</item>
         <item quantity="other">%1$s programs so far</item>
     </plurals>
+
+    <!-- movies -->
+    <string name="movies_recently_added">Recently added</string>
+    <string name="movies_loading">Your movies are still loading. This can take a few minutes.</string>
+    <string name="movies_failed">Your movies could not be loaded. The app tries again by itself.</string>
+    <string name="movies_none">Your provider has no movies.</string>
 
     <!-- live -->
     <string name="live_now">Now</string>

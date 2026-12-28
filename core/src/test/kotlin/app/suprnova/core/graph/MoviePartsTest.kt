@@ -1,0 +1,37 @@
+package app.suprnova.core.graph
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.RealMovieTitles
+import app.suprnova.core.images.RealPoster
+import app.suprnova.core.screens.RealMoviesViewModel
+import app.suprnova.core.storage.RealMovieStore
+import org.junit.After
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Does the app build its movies from the real objects? */
+@RunWith(AndroidJUnit4::class)
+class MoviePartsTest {
+    private val graph = CoreGraph(ApplicationProvider.getApplicationContext<Context>(), emptySet())
+
+    @Before
+    fun database() = graph.useComputerDatabase()
+
+    @After
+    fun stop() = graph.stopWork()
+
+    @Test
+    fun theGraphGivesTheRealParts() {
+        assertTrue(graph.movieTitles is RealMovieTitles)
+        assertTrue(graph.movieStore is RealMovieStore)
+        assertTrue(graph.moviesViewModel() is RealMoviesViewModel)
+        assertTrue(graph.poster is RealPoster)
+        assertSame(graph.pictureLoader, graph.pictureLoader)
+        emptyPictureCache(graph)
+    }
+}

@@ -11,7 +11,7 @@ import org.w3c.dom.Node
 class TextsTest {
     private class Text(val name: String, val value: String, val hasReason: Boolean)
 
-    private val blocks = listOf("common", "setup", "loading", "live", "schedule", "player", "pin", "settings")
+    private val blocks = listOf("common", "setup", "loading", "movies", "live", "schedule", "player", "pin", "settings")
 
     private val texts: List<Text> = DocumentBuilderFactory.newInstance().newDocumentBuilder()
         .parse(File("src/main/res/values/strings.xml")).documentElement.let { root ->

@@ -1,0 +1,125 @@
+package app.suprnova.core.screens
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import app.suprnova.core.common.AccountId
+import app.suprnova.core.common.ListType
+import app.suprnova.core.common.ProfileId
+import app.suprnova.core.common.SettingName
+import app.suprnova.core.common.SyncStep
+import app.suprnova.core.common.Tunables
+import app.suprnova.core.profiles.Filter
+import app.suprnova.core.profiles.Gate
+import app.suprnova.core.screens.MoviesState.Content
+import app.suprnova.core.storage.CatalogStore
+import app.suprnova.core.storage.JobStore
+import app.suprnova.core.storage.MovieKey
+import app.suprnova.core.storage.MovieStore
+import app.suprnova.core.storage.Settings
+import app.suprnova.core.sync.CatalogPart
+import app.suprnova.core.sync.SyncQueue
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.slf4j.LoggerFactory
+
+private val log = LoggerFactory.getLogger("screens")
+
+/**
+ * The movie wall: pages of the stored movies, newest first.
+ *
+ * While the list is still being read for the first time, the first page is read again whenever the load moves on, until the
+ * user asks for a further page. Afterwards the list only changes at the next [open], so it does not move under the user.
+ */
+class RealMoviesViewModel(
+    private val gate: Gate,
+    private val settings: Settings,
+    private val movies: MovieStore,
+    private val catalog: CatalogStore,
+    private val jobs: JobStore,
+    private val sync: SyncQueue,
+) : ViewModel(), MoviesViewModel {
+    private val shown = MutableStateFlow(MoviesState(Content.READING, emptyList(), emptyList(), hasMore = false))
+    override val state: StateFlow<MoviesState> get() = shown
+
+    private class Session(val filter: Filter, val account: AccountId)
+
+    private var session: Session? = null
+    private var following: Job? = null
+    private var more: Job? = null
+
+    /** One read at a time, so that a first page never replaces a further one that came in between. */
+    private val oneRead = Mutex()
+    private var next: MovieKey? = null
+    private var furtherPages = false
+    private var listWasRead = false
+
+    override fun open() {
+        following?.cancel()
+        more?.cancel()
+        next = null
+        furtherPages = false
+        following = viewModelScope.launch { follow() }
+    }
+
+    private suspend fun follow() {
+        val profile = settings.get(SettingName.PROFILE_IN_USE)?.toLongOrNull()?.let(::ProfileId)
+        val account = settings.get(SettingName.ACCOUNT_IN_USE)?.toLongOrNull()?.let(::AccountId)
+        if (profile == null || account == null) {
+            log.error("Movies has no account or no profile")
+            return
+        }
+        val opened = Session(gate.filter(profile), account).also { session = it }
+        readFirst(opened)
+        val load = sync.status.map { it.parts[CatalogPart.MOVIES] }
+        val job = jobs.jobs(account).map { rows -> rows.firstOrNull { it.step.step == SyncStep.MOVIES } }
+        combine(load, job, ::Pair).distinctUntilChanged().conflate().collect {
+            val empty = shown.value.content.let { it == Content.LOADING || it == Content.FAILED }
+            if (!furtherPages && (empty || !listWasRead)) readFirst(opened)
+        }
+    }
+
+    private suspend fun readFirst(session: Session) = oneRead.withLock {
+        // Asked before the movies: a list that ends in between is then read once more.
+        val complete = catalog.listState(session.account, ListType.MOVIE).lastComplete != null
+        val rows = movies.newest(session.filter, session.account, after = null, Tunables.PAGE_MOVIES)
+        val content = when {
+            rows.movies.isNotEmpty() -> Content.MOVIES
+            complete -> Content.NONE
+            lastTryFailed(session.account) -> Content.FAILED
+            else -> Content.LOADING
+        }
+        // A further page may have been asked for during the read.
+        if (furtherPages) return@withLock
+        listWasRead = complete
+        next = rows.next
+        shown.update { it.copy(content = content, movies = rows.movies, hasMore = rows.next != null) }
+    }
+
+    private suspend fun lastTryFailed(account: AccountId): Boolean =
+        jobs.jobs(account).first().any { it.step.step == SyncStep.MOVIES && it.lastProblem != null }
+
+    override fun showMore() {
+        val session = session ?: return
+        if (next == null || more?.isActive == true) return
+        furtherPages = true
+        more = viewModelScope.launch {
+            oneRead.withLock {
+                val after = next ?: return@withLock
+                val rows = movies.newest(session.filter, session.account, after, Tunables.PAGE_MOVIES)
+                next = rows.next
+                // A movie that got an older time since the page before would come twice.
+                shown.update { it.copy(movies = (it.movies + rows.movies).distinctBy { card -> card.movie }, hasMore = rows.next != null) }
+            }
+        }
+    }
+}

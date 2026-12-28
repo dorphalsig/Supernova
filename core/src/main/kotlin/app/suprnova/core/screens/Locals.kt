@@ -3,6 +3,8 @@ package app.suprnova.core.screens
 import androidx.compose.runtime.staticCompositionLocalOf
 import app.suprnova.core.images.ChannelLogo
 import app.suprnova.core.images.LetterLogo
+import app.suprnova.core.images.Poster
+import app.suprnova.core.images.TitlePoster
 import app.suprnova.core.playback.VideoArea
 
 /** The activity sets it from CoreGraph, a test sets a fake. */
@@ -10,3 +12,6 @@ val LocalVideoArea = staticCompositionLocalOf<VideoArea> { error("No VideoArea i
 
 /** The activity sets it from CoreGraph. Without a value it draws the two letters. */
 val LocalChannelLogo = staticCompositionLocalOf<ChannelLogo> { LetterLogo }
+
+/** The activity sets it from CoreGraph, a test sets a fake. Without a value it draws the title. */
+val LocalPoster = staticCompositionLocalOf<Poster> { TitlePoster }

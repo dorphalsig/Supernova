@@ -1,5 +1,7 @@
 package app.suprnova.core.parts
 
+import app.suprnova.core.catalog.MovieName
+import app.suprnova.core.catalog.MovieTitles
 import app.suprnova.core.catalog.ChannelReference
 import app.suprnova.core.catalog.ChannelRules
 import app.suprnova.core.catalog.ChannelRulesMaker
@@ -53,4 +55,9 @@ class FakeNameIndexMaker(val calls: Calls = Calls()) : NameIndexMaker {
 class FakeSportRules(val calls: Calls = Calls()) : SportRules {
     override fun find(title: String, genres: List<String>, channel: String, country: String?, description: String): Sport? =
         calls.answer("find", title, genres, channel, country, description)
+}
+
+class FakeMovieTitles(val calls: Calls = Calls()) : MovieTitles {
+    override fun cut(rawName: String): MovieName = calls.answer("cut", rawName)
+    override fun isAdultCategory(name: String): Boolean = calls.answer("isAdultCategory", name)
 }

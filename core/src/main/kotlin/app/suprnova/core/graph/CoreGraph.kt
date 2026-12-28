@@ -16,6 +16,8 @@ import app.suprnova.core.guide.GuideRulesMaker
 import app.suprnova.core.hosts.Clients
 import app.suprnova.core.hosts.HostList
 import app.suprnova.core.images.ChannelLogo
+import app.suprnova.core.images.Poster
+import app.suprnova.core.images.pictureLoader
 import app.suprnova.core.log.LogFile
 import app.suprnova.core.playback.Leaving
 import app.suprnova.core.playback.PlayerHolder
@@ -28,6 +30,7 @@ import app.suprnova.core.publicfiles.XmltvReader
 import app.suprnova.core.screens.AppViewModel
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LoadingViewModel
+import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.core.screens.PassHolder
 import app.suprnova.core.screens.PinViewModel
 import app.suprnova.core.screens.PlayerViewModel
@@ -61,6 +64,7 @@ import app.suprnova.core.xc.Addresses
 import app.suprnova.core.xc.ServerMemory
 import app.suprnova.core.xc.Servers
 import app.suprnova.core.xc.XcApi
+import coil3.ImageLoader
 import java.time.ZoneId
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineDispatcher
@@ -78,6 +82,7 @@ interface AppParts {
     val dailyWork: DailyWork
     val videoArea: VideoArea
     val channelLogo: ChannelLogo
+    val poster: Poster
 }
 
 /**
@@ -156,6 +161,10 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     override val dailyWork: DailyWork by lazy { dailyWorkPart(this) }
     override val videoArea: VideoArea by lazy { videoAreaPart(this) }
     override val channelLogo: ChannelLogo by lazy { channelLogoPart(this) }
+    override val poster: Poster by lazy { posterPart(this) }
+
+    /** Holds the caches of the pictures. */
+    val pictureLoader: ImageLoader by lazy { pictureLoader(context) }
 
     val listSteps: List<StepRunner> by lazy { listStepsPart(this) }
     val sortSteps: List<StepRunner> by lazy { sortStepsPart(this) }
@@ -166,6 +175,7 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     fun setupViewModel(): SetupViewModel = setupViewModelPart(this)
     fun loadingViewModel(): LoadingViewModel = loadingViewModelPart(this)
     fun liveTvViewModel(): LiveTvViewModel = liveTvViewModelPart(this)
+    fun moviesViewModel(): MoviesViewModel = moviesViewModelPart(this)
     fun scheduleViewModel(): ScheduleViewModel = scheduleViewModelPart(this)
     fun playerViewModel(): PlayerViewModel = playerViewModelPart(this)
     fun pinViewModel(): PinViewModel = pinViewModelPart(this)
