@@ -17,6 +17,7 @@ import app.suprnova.core.parts.FakeConnections
 import app.suprnova.core.parts.FakeGuideChoiceStore
 import app.suprnova.core.parts.FakeSettings
 import app.suprnova.core.storage.Account
+import app.suprnova.core.storage.AccountStore
 import app.suprnova.core.storage.DueStep
 import app.suprnova.core.storage.JobState
 import app.suprnova.core.storage.JobStore
@@ -27,7 +28,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.slf4j.event.Level
 import org.slf4j.Marker
@@ -49,11 +49,13 @@ internal class InventedLoad {
     val jobs = MemoryJobStore(clock)
     val log = RecordingLogger()
     val catalogFree = MutableStateFlow(true)
-    val connections = FakeConnections(Calls().apply { set("catalogFree", catalogFree) })
+    val playing = MutableStateFlow(false)
+    val connections = FakeConnections(Calls().apply { set("catalogFree", catalogFree); set("playbackActive", playing) })
     val settings = Calls().apply { set("get", "1") }
     val lists = Calls()
     val choices = Calls().apply { set("filesInUse", emptySet<String>()) }
-    val accounts = Calls().apply { set("account", flowOf(account())) }
+    val account = MutableStateFlow(account())
+    val accounts = Calls().apply { set("account", account) }
 
     /** "+STEP part" for each start, "-STEP part" for each end, also of a stopped step. */
     val events = mutableListOf<String>()
@@ -108,7 +110,7 @@ internal class InventedLoad {
 
     fun queue(
         scope: CoroutineScope, features: Set<Feature> = setOf(Feature.GUIDE), daily: DailyRules = DailyRules(),
-        waiting: (Connections) -> WaitingRules = ::WaitingRules,
+        waiting: (Connections, AccountStore) -> WaitingRules = ::WaitingRules,
     ) = RealSyncQueue(
         {
             SyncParts(

@@ -53,14 +53,14 @@ class RealSyncQueue internal constructor(
     private val features: Set<Feature>,
     private val scope: CoroutineScope,
     private val daily: DailyRules,
-    private val makeWaiting: (Connections) -> WaitingRules,
+    private val makeWaiting: (Connections, AccountStore) -> WaitingRules,
     private val log: Logger = LoggerFactory.getLogger("sync"),
 ) : SyncQueue {
     constructor(makeParts: () -> SyncParts, features: Set<Feature>, scope: CoroutineScope) : this(makeParts, features, scope, DailyRules(), ::WaitingRules)
 
     private val parts by lazy(makeParts)
     private val runners by lazy { parts.runners + if (Feature.GUIDE in features) parts.guideRunners() else emptyList() }
-    private val waiting by lazy { makeWaiting(parts.connections) }
+    private val waiting by lazy { makeWaiting(parts.connections, parts.accounts) }
     private val book by lazy { JobBook(parts.jobs, parts.now) }
 
     /** Every part is [PartState.Waiting] until the stored results are read. */
