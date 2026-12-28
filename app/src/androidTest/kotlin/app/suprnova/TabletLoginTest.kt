@@ -244,7 +244,19 @@ class TabletLoginTest {
             if (SystemClock.uptimeMillis() > end) {
                 throw AssertionError("Waited in vain for $what. On the screen: ${nodes().flatMap { it.ownTexts() }}")
             }
+            closeSystemUiDialog()
             SystemClock.sleep(200)
         }
+    }
+
+    /**
+     * A freshly started emulator of the check can be so slow that Android says its System UI does not respond, and
+     * that dialog lies over the app. It is told to wait, as a person would. A dialog about the app itself stays.
+     */
+    private fun closeSystemUiDialog() {
+        val shown = nodes()
+        if (shown.none { node -> node.ownTexts().any { it.startsWith("System UI isn") } }) return
+        Log.i("TestResult", "The System UI of the emulator does not respond")
+        shown.firstOrNull { "Wait" in it.ownTexts() && it.isClickable }?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
     }
 }
