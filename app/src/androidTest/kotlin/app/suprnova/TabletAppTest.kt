@@ -40,15 +40,18 @@ private const val PATIENCE = 60_000L
 /**
  * A test of the real app on a tablet: the real CoreGraph and a fake provider, worked by touch. It begins with a new
  * install, and it reads the screen as a screen reader does.
+ *
+ * @param installedPort null for a new install. For an app that is set up already, the port of the fake provider that it knows.
+ * Its data stays then, and the test runs on the parts that the app itself made.
  */
 // The on-screen keyboard is hidden with calls of Android 11. The tablet check runs on a newer one.
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.R)
-abstract class TabletAppTest {
+abstract class TabletAppTest(private val installedPort: Int? = null) {
     protected val instrumentation = InstrumentationRegistry.getInstrumentation()
     protected val automation = instrumentation.uiAutomation
     private val app = ApplicationProvider.getApplicationContext<Context>() as SuprnovaApp
     protected val texts: Resources = app.resources
-    protected val provider = FakeProvider()
+    protected val provider = FakeProvider(installedPort ?: 0)
     private var activity: ActivityScenario<Activity>? = null
 
     /** Says where the app stood when a test failed. scripts/device-test.sh prints this tag. */
@@ -63,20 +66,25 @@ abstract class TabletAppTest {
     }
 
     @Before
-    fun newInstall() {
+    fun prepare() {
         assumeFalse("needs a tablet", app.isTelevision())
-        app.deleteDatabase(AppDatabase.NAME)
-        listOf(app.filesDir, app.noBackupFilesDir).flatMap { it.listFiles().orEmpty().toList() }
-            // The database of WorkManager may be open, from another test.
-            .filterNot { "workdb" in it.name }.forEach { it.deleteRecursively() }
-        val graph = CoreGraph(app, publicHosts(app.assets)).also { it.logFile }
-        SuprnovaApp::class.java.getDeclaredField("parts\$delegate").apply { isAccessible = true }.set(app, lazyOf(graph))
+        if (installedPort == null) newInstall()
         // An emulator can have a hardware keyboard, which would keep the on-screen keyboard away.
         automation.executeShellCommand("settings put secure show_ime_with_hard_keyboard 1").close()
         // No further dialogs about apps of the slow emulator that do not respond.
         automation.executeShellCommand("settings put global hide_error_dialogs 1").close()
         // Android explains full screen the first time, in a window that lies over the app.
         automation.executeShellCommand("settings put secure immersive_mode_confirmations confirmed").close()
+    }
+
+    /** Deletes the data of the app and gives it new parts. */
+    private fun newInstall() {
+        app.deleteDatabase(AppDatabase.NAME)
+        listOf(app.filesDir, app.noBackupFilesDir).flatMap { it.listFiles().orEmpty().toList() }
+            // The database of WorkManager may be open, from another test.
+            .filterNot { "workdb" in it.name }.forEach { it.deleteRecursively() }
+        val graph = CoreGraph(app, publicHosts(app.assets)).also { it.logFile }
+        SuprnovaApp::class.java.getDeclaredField("parts\$delegate").apply { isAccessible = true }.set(app, lazyOf(graph))
     }
 
     @After
@@ -102,10 +110,15 @@ abstract class TabletAppTest {
      * the notice about little memory if the device shows it.
      */
     protected fun start() {
-        val icon = checkNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName)) { "The app has no launcher icon" }
-        activity = ActivityScenario.launch<Activity>(icon).also { it.onActivity { shown -> assertTrue("$shown", shown is TabletActivity) } }
+        open()
         waitFor("the login or the notice about memory") { sees(R.string.setup_welcome) || sees(R.string.setup_low_memory_title) }
         if (sees(R.string.setup_low_memory_title)) tap(button(R.string.common_continue))
+    }
+
+    /** Opens the app with the intent of its launcher icon and waits for nothing. */
+    protected fun open() {
+        val icon = checkNotNull(app.packageManager.getLaunchIntentForPackage(app.packageName)) { "The app has no launcher icon" }
+        activity = ActivityScenario.launch<Activity>(icon).also { it.onActivity { shown -> assertTrue("$shown", shown is TabletActivity) } }
     }
 
     /** From the login over the PIN and the first load to the channels of Live TV. */
