@@ -3,7 +3,17 @@ package app.suprnova.core.playback
 import app.suprnova.core.common.DeviceType
 import app.suprnova.core.common.ProfileType
 
-fun onLeave(device: DeviceType, profile: ProfileType, item: LeavingItem, pipAllowed: Boolean): LeaveAction = TODO("rule")
+/**
+ * What happens to [item] when the user leaves the app (DEC-65). An ADULT profile leaves nothing behind.
+ *
+ * @param pipAllowed whether the device has a floating window and Android's setting for the app allows it
+ */
+fun onLeave(device: DeviceType, profile: ProfileType, item: LeavingItem, pipAllowed: Boolean): LeaveAction = when {
+    profile == ProfileType.ADULT -> LeaveAction.STOP
+    item == LeavingItem.RADIO -> LeaveAction.KEEP_SOUND
+    device == DeviceType.TABLET && pipAllowed -> LeaveAction.FLOATING_WINDOW
+    else -> LeaveAction.STOP
+}
 
 enum class LeavingItem { RADIO, VIDEO }
 

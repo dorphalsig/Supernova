@@ -293,6 +293,8 @@
     <string name="player_gone_text">The provider removed it from its list.</string>
     <string name="player_unreadable_title">The stored login can’t be read</string>
     <string name="player_unreadable_text">Restart the device and try again.</string>
+    <!-- Button of the media notification while a radio channel plays. -->
+    <string name="player_stop">Stop</string>
 
     <!-- pin -->
     <string name="pin_enter_title">Enter PIN</string>

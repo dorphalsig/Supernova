@@ -84,6 +84,20 @@ class SuprnovaAppTest {
     }
 
     @Test
+    fun onlyStoppingTheTabletActivityTellsLeaving() {
+        useDevice(Configuration.UI_MODE_TYPE_NORMAL)
+        val activity = Robolectric.buildActivity(TabletActivity::class.java).setup()
+        waitForPage("live_tv")
+
+        // Also comes when another app opens beside this one.
+        activity.userLeaving().pause()
+        assertEquals(emptyList<String>(), app.leave.names())
+        activity.stop()
+
+        assertEquals(listOf("hidden", "windowClosed"), app.leave.names())
+    }
+
+    @Test
     fun theDailyWorkIsScheduledOnceForEachProcess() {
         Robolectric.buildActivity(TvActivity::class.java).setup().pause().stop().destroy()
         Robolectric.buildActivity(TvActivity::class.java).setup()

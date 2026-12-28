@@ -1,20 +1,20 @@
 package app.suprnova.core.graph
 
-import app.suprnova.core.playback.LeaveAction
+import androidx.lifecycle.ProcessLifecycleOwner
 import app.suprnova.core.playback.Leaving
+import app.suprnova.core.playback.RealLeaving
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.plus
 
-/**
- * Stops whatever plays until the task of leaving writes the rule, so that no stream keeps the connection of the account
- * while the app is not to be seen. There is no sound in the background and no floating window yet.
- */
-internal fun leavingPart(graph: CoreGraph): Leaving = object : Leaving {
-    override fun leave(pipAllowed: Boolean): LeaveAction {
-        graph.tuner.stop()
-        return LeaveAction.STOP
-    }
-
-    // The passes of the PIN end as with the real object.
-    override fun hidden() = graph.gate.hidden()
-
-    override fun windowClosed() = graph.tuner.stop()
-}
+internal fun leavingPart(graph: CoreGraph): Leaving = RealLeaving(
+    context = graph.context,
+    tuner = graph.tuner,
+    holder = graph.playerHolder,
+    gate = graph.gate,
+    users = graph.userStore,
+    settings = graph.settings,
+    device = graph.deviceFacts,
+    appState = ProcessLifecycleOwner.get().lifecycle.currentStateFlow,
+    // immediate: the service follows a channel before the next event of the activity.
+    scope = graph.scope + Dispatchers.Main.immediate,
+)
