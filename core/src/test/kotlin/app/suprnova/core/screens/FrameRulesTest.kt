@@ -26,7 +26,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class FrameRulesTest {
     /** A back stack as a list, with the meaning that [Pages] describes. */
-    private class Stack(vararg pages: String) : Pages {
+    internal class Stack(vararg pages: String) : Pages {
         val pages = pages.toMutableList()
         override val current get() = pages.lastOrNull()
         override fun open(page: String) {

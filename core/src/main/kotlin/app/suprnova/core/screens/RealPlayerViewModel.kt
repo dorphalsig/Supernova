@@ -62,7 +62,8 @@ class RealPlayerViewModel(
     /** Who watches. */
     private class Session(val filter: Filter, val account: AccountId, val profile: ProfileId, val windows: ListWindows)
 
-    private val shown = MutableStateFlow(emptyPlayerState())
+    /** Begins with the state of the tuner. The player page closes at Idle only if it has seen another state before. */
+    private val shown = MutableStateFlow(emptyPlayerState().copy(player = tuner.state.value))
     override val state: StateFlow<PlayerScreenState> get() = shown
 
     private var session: Session? = null

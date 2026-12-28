@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
@@ -114,6 +115,9 @@ class RealLiveTvViewModel(
     private val changed = Channel<Unit>(Channel.CONFLATED)
 
     private var numberEntry: Job? = null
+
+    /** Opens the player as soon as the tuner has a channel. */
+    private var opening: Job? = null
     private var messageTime: Job? = null
     private val favorites = MoveFavorites()
 
@@ -348,7 +352,12 @@ class RealLiveTvViewModel(
     private fun tune(title: TitleId, list: OpenList, listing: ListingId?) {
         val session = session ?: return
         tuner.tune(session.filter, title, list, listing)
-        opens.tryEmit(Unit)
+        opening?.cancel()
+        opening = viewModelScope.launch {
+            // Until the channel is read, the player has nothing to show. If the user leaves the app before, it stays closed.
+            tuner.state.first { it != PlayerState.Idle }
+            opens.emit(Unit)
+        }
     }
 
     override fun digit(value: Int) {
@@ -372,6 +381,7 @@ class RealLiveTvViewModel(
     override fun leave() {
         // A number that is still being typed must not start a channel on the next screen.
         numberEntry?.cancel()
+        opening?.cancel()
         shown.update { it.copy(typedNumber = null) }
         tuner.stop()
     }

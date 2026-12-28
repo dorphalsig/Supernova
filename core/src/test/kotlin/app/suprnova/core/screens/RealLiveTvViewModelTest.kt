@@ -435,6 +435,33 @@ class RealLiveTvViewModelTest {
         model.watch(TitleId(9))
         runCurrent()
         assertEquals(listOf(filter, TitleId(9), OpenList(ALL_GERMANY, false), null), calls.made.single { it.first == "tune" }.second)
+        assertEquals("the channel is still read", 0, opened.size)
+        play(ALL_GERMANY, 9)
+        runCurrent()
+        assertEquals(1, opened.size)
+        // Another channel, while this one plays.
+        model.watch(TitleId(10))
+        runCurrent()
+        assertEquals(2, opened.size)
+    }
+
+    @Test fun afterLeavingAnEarlierTapOpensNoPlayer() = test { model ->
+        val opened = opened(model)
+        model.watch(TitleId(9))
+        runCurrent()
+        model.leave()
+        play(ALL_GERMANY, 9)
+        runCurrent()
+        assertEquals(0, opened.size)
+    }
+
+    @Test fun twoTapsOpenThePlayerOnce() = test { model ->
+        val opened = opened(model)
+        model.watch(TitleId(9))
+        model.watch(TitleId(10))
+        runCurrent()
+        play(ALL_GERMANY, 10)
+        runCurrent()
         assertEquals(1, opened.size)
     }
 
@@ -460,6 +487,8 @@ class RealLiveTvViewModelTest {
         val everything = OpenList(ChannelList.All(listOf(Scope.Everything)), false)
         assertEquals(listOf(filter, TitleId(77), everything, null), calls.made.single { it.first == "tune" }.second)
         assertNull(model.now.typedNumber)
+        play(everything.list, 77)
+        runCurrent()
         assertEquals(1, opened.size)
     }
 
