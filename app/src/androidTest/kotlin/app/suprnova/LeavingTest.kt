@@ -27,6 +27,14 @@ class LeavingTest : TvAppTest() {
 
         InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
 
+        SystemClock.sleep(15 * SECOND)
+        for (command in listOf("dumpsys activity activities", "dumpsys window windows", "cmd package query-activities -a android.intent.action.MAIN -c android.intent.category.HOME")) {
+            android.os.ParcelFileDescriptor.AutoCloseInputStream(
+                InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command),
+            ).bufferedReader().readLines().filter { l -> listOf("Hist #", "state=", "mResumed", "mFocused", "fullscreen=", "Stack #", "name=", "Window #", "visible").any { it in l } }
+                .take(90).forEach { android.util.Log.i("TestResult", "DIAG $it") }
+        }
+
         // Only Tuner.stop leads to Idle. A channel that ends by itself is Stopped.
         waitFor("the end of the channel") { tuner.state.value == PlayerState.Idle }
         waitFor("the closed connection") { "streaming: 0" in provider.state() }

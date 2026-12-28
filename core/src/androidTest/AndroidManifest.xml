@@ -11,11 +11,11 @@
         </provider>
         <!-- LeavingDeviceTest. The same configChanges as the activities of the app. -->
         <activity
-            android:name=".playback.LeavingActivity"
+            android:name="app.suprnova.core.playback.LeavingActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation"
             android:exported="false" />
         <activity
-            android:name=".playback.NeighborActivity"
+            android:name="app.suprnova.core.playback.NeighborActivity"
             android:exported="false"
             android:taskAffinity="app.suprnova.neighbor" />
     </application>
