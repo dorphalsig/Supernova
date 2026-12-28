@@ -3,6 +3,7 @@ package app.suprnova.core.jointests
 import android.content.Context
 import android.os.Looper
 import android.os.SystemClock
+import androidx.lifecycle.ViewModel
 import androidx.test.core.app.ApplicationProvider
 import app.suprnova.core.catalog.ChannelReference
 import app.suprnova.core.common.AccountFacts
@@ -37,6 +38,8 @@ import app.suprnova.core.playback.Tracks
 import app.suprnova.core.playback.Tuner
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.publicfiles.FileResult
+import app.suprnova.core.screens.LiveTvViewModel
+import app.suprnova.core.screens.PlayerViewModel
 import app.suprnova.core.secrets.SecretReader
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
@@ -77,6 +80,7 @@ internal class LoadRig : AutoCloseable {
     val tuner: Tuner get() = graph.tuner
     val queue: SyncQueue get() = graph.syncQueue
     val account: AccountId
+    private val models = mutableListOf<ViewModel>()
 
     init {
         graph.useComputerDatabase()
@@ -95,6 +99,7 @@ internal class LoadRig : AutoCloseable {
             val facts = AccountFacts(null, 1, 0, allowsTs = true, allowsHls = false)
             val made = graph.accountStore.create("", listOf(provider.address), ServerNumber(1), facts)
             graph.settings.set(SettingName.ACCOUNT_IN_USE, (made as Written.Ok).value.value.toString())
+            graph.settings.set(SettingName.PROFILE_IN_USE, FILTER.profile.value.toString())
             graph.settings.set(SettingName.SETUP_FINISHED, "1")
             made.value
         }
@@ -155,6 +160,12 @@ internal class LoadRig : AutoCloseable {
     /** How often the provider was asked for a stream. */
     fun streamRequests() = provider.requests.count { it.startsWith("live/") }
 
+    // The screens
+
+    /** The models of the screens, as the graph makes them. */
+    fun liveTv(): LiveTvViewModel = graph.liveTvViewModel().also { models += it as ViewModel }
+    fun player(): PlayerViewModel = graph.playerViewModel().also { models += it as ViewModel }
+
     // Time
 
     /** Works until [condition] is true. The clock of the player runs about as fast as the network needs. */
@@ -189,7 +200,7 @@ internal class LoadRig : AutoCloseable {
     override fun close() {
         graph.tuner.stop()
         graph.playerHolder.player?.release()
-        graph.stopWork()
+        graph.stopWork(models)
         graph.database.close()
         provider.close()
     }

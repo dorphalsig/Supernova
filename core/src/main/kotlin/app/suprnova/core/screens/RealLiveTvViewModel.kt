@@ -40,10 +40,9 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
@@ -93,14 +92,19 @@ class RealLiveTvViewModel(
     /** The region that was saved or chosen last. [region] differs from it while it has no channels. */
     private var asked: Region? = null
 
-    /** Null until the region is known. */
-    private val region = MutableStateFlow<Region?>(null)
+    /** Null until the region is known. It changes in [enter] only. */
+    private var region: Region? = null
 
-    /** The region that the list was opened for. */
-    private var listRegion: Region? = null
+    /** Reads the topics of [region]. */
+    private var topicsWork: Job? = null
+
+    /** Whether the topics of [region] are there. Before that no list opens, because it could be one of the old region. */
+    private var isRegionRead = false
 
     /** The list that was asked for last. Its rows may still be loading. */
     private var wanted: OpenList? = null
+
+    /** The rows of the open list. Null until the first list is read, and from the choice of a region until its list is read. */
     private var window: ListWindow? = null
     private var topicsKnown = false
     private var channelsDone = false
@@ -114,6 +118,9 @@ class RealLiveTvViewModel(
     private val changed = Channel<Unit>(Channel.CONFLATED)
 
     private var numberEntry: Job? = null
+
+    /** Opens the player as soon as the tuner has a channel. */
+    private var opening: Job? = null
     private var messageTime: Job? = null
     private val favorites = MoveFavorites()
 
@@ -140,11 +147,6 @@ class RealLiveTvViewModel(
             }
         }
         viewModelScope.launch { combine(users.profile(profile), live.scopes(filter, account), ::Pair).collect { (who, offered) -> showRegions(who, offered) } }
-        viewModelScope.launch {
-            region.filterNotNull().collectLatest { chosen ->
-                live.topics(filter, account, chosen.scopes).collect { showTopics(chosen, it) }
-            }
-        }
         viewModelScope.launch { live.changes.collect { changed.send(Unit) } }
         viewModelScope.launch { for (change in changed) listWork.launch { readAgain(session) }.join() }
         log.info("Live TV started")
@@ -162,7 +164,7 @@ class RealLiveTvViewModel(
         val (saved, others) = offered.partition { it.scope in savedRegions }
         shown.update { it.copy(scopes = saved.sortedBy { row -> savedRegions.indexOf(row.scope) } + others) }
         // Without a region there are no channels, so the topics are known to be empty.
-        if (region.value == null) topicsKnown = true
+        if (region == null) topicsKnown = true
         showStatus()
     }
 
@@ -170,12 +172,30 @@ class RealLiveTvViewModel(
     private fun showRegion() {
         val who = profile ?: return
         val wanted = asked
-        region.value = if (wanted == null || !channelsDone || wanted.scopes.any(::hasChannels)) {
+        val next = if (wanted == null || !channelsDone || wanted.scopes.any(::hasChannels)) {
             wanted
         } else {
             startRegion(who.copy(lastScope = null), offered, device.country) ?: wanted
         }
-        shown.update { it.copy(scope = region.value?.choice ?: it.scope) }
+        if (next != null) enter(next)
+    }
+
+    /**
+     * Shows the name of [next] and takes the rows of the old region away in the same step, so nobody sees or taps them under the
+     * new name. [showTopics] opens the list of the new region.
+     */
+    private fun enter(next: Region) {
+        val session = session ?: return
+        if (next == region) return
+        region = next
+        isRegionRead = false
+        window = null
+        listWork.coroutineContext.cancelChildren()
+        shown.update { it.copy(scope = next.choice, rows = emptyList(), firstRow = 0, focused = null, chips = emptyList(), chip = null) }
+        topicsWork?.cancel()
+        topicsWork = viewModelScope.launch {
+            live.topics(session.filter, session.account, next.scopes).collect { showTopics(next, it) }
+        }
     }
 
     private fun hasChannels(scope: Scope) = scope == Scope.Everything || offered.any { it.scope == scope && it.channels > 0 }
@@ -185,14 +205,15 @@ class RealLiveTvViewModel(
         topicsKnown = true
         shown.update { it.copy(topics = topics) }
         val last = wanted
+        val isNewRegion = !isRegionRead
+        if (topics.isNotEmpty()) isRegionRead = true
         when {
             topics.isEmpty() -> Unit
             last == null -> openList(tuner.list.value ?: OpenList(firstList(chosen, topics), onlyWithGuide = false))
-            chosen != listRegion -> openList(OpenList(last.list.inRegion(chosen, topics), onlyWithGuide = false))
+            isNewRegion -> openList(OpenList(last.list.inRegion(chosen, topics), onlyWithGuide = false))
             // LiveStore.changes does not cover favorites and history. The topics follow them.
             last.list is ChannelList.Favorites || last.list is ChannelList.Recent -> changed.trySend(Unit)
         }
-        if (topics.isNotEmpty()) listRegion = chosen
         showStatus()
     }
 
@@ -204,9 +225,9 @@ class RealLiveTvViewModel(
     override fun chooseScope(scope: ScopeChoice) {
         val session = session ?: return
         log.debug("Another region was chosen")
-        asked = regionOf(scope, savedRegions)
-        region.value = asked
-        shown.update { it.copy(scope = scope) }
+        val chosen = regionOf(scope, savedRegions)
+        asked = chosen
+        enter(chosen)
         viewModelScope.launch {
             if (users.saveLastScope(session.profile, scope.stored) == Written.StorageFull) say(Message(R.string.common_storage_full))
             sync.start(session.account, SyncQueue.Reason.OPENED)
@@ -223,7 +244,8 @@ class RealLiveTvViewModel(
                     offered.any { row -> row.channels > 0 } -> ScreenStatus.LOADING
                     else -> ScreenStatus.EMPTY
                 }
-                window == null -> ScreenStatus.LOADING
+                // Between two regions the screen stays without rows, so the TV keeps its focus.
+                window == null && it.status != ScreenStatus.READY -> ScreenStatus.LOADING
                 else -> ScreenStatus.READY
             },
         )
@@ -241,10 +263,14 @@ class RealLiveTvViewModel(
         }
     }
 
-    /** The old list stays in [state] until the first page of [list] is there, so list and rows always belong together. */
+    /**
+     * The old list stays in [state] until the first page of [list] is there, so list and rows always belong together. While a new
+     * region is read, [list] is only noted, and [showTopics] opens the one of the new region in its place.
+     */
     private fun openList(list: OpenList) {
         val session = session ?: return
         wanted = list
+        if (!isRegionRead) return
         listWork.coroutineContext.cancelChildren()
         listWork.launch {
             oneAtATime.withLock {
@@ -339,6 +365,8 @@ class RealLiveTvViewModel(
     }
 
     override fun watch(title: TitleId, listing: ListingId?) {
+        // The tap was on a row of the old region that the screen has not taken away yet.
+        if (window == null) return
         val state = shown.value
         // A favorite that is gone has nothing to play.
         if (state.rows.any { it.channel.title == title && it.channel.isGone }) return
@@ -348,7 +376,12 @@ class RealLiveTvViewModel(
     private fun tune(title: TitleId, list: OpenList, listing: ListingId?) {
         val session = session ?: return
         tuner.tune(session.filter, title, list, listing)
-        opens.tryEmit(Unit)
+        opening?.cancel()
+        opening = viewModelScope.launch {
+            // Until the channel is read, the player has nothing to show. If the user leaves the app before, it stays closed.
+            tuner.state.first { it != PlayerState.Idle }
+            opens.emit(Unit)
+        }
     }
 
     override fun digit(value: Int) {
@@ -372,6 +405,7 @@ class RealLiveTvViewModel(
     override fun leave() {
         // A number that is still being typed must not start a channel on the next screen.
         numberEntry?.cancel()
+        opening?.cancel()
         shown.update { it.copy(typedNumber = null) }
         tuner.stop()
     }

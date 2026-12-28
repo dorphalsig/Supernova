@@ -245,6 +245,33 @@ class MenuTest : ScreenChecks() {
     }
 
     @Test
+    fun theFocusStaysOnTheButtonWhileTheChosenRegionIsRead() = runComposeUiTest {
+        use("02d")
+        setContent { App() }
+        waitForIdle()
+        press(Key.DirectionLeft)
+        walk(Key.DirectionUp)
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        val row = live.state.value.rows.first()
+        // What the real view model does: the name at once and no rows, then the list of the new region.
+        val everything = Scope.Everything
+        live.state.value = live.state.value.copy(scope = ScopeChoice.One(everything), rows = emptyList(), focused = null)
+        waitForIdle()
+        assertEquals("region", focus())
+        onNodeWithTag("row_1").assertDoesNotExist()
+        onNodeWithTag("screen:live_empty").assertDoesNotExist()
+        // A topic that is chosen meanwhile keeps the focus until its rows are there.
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        assertEquals("topic_favorites", focus())
+        live.state.value = live.state.value.copy(list = ChannelList.All(listOf(everything)), rows = listOf(row), focused = null)
+        waitForIdle()
+        assertEquals("row_1", focus())
+    }
+
+    @Test
     fun aListWithoutRowsShowsTheTopics() = runComposeUiTest {
         use("02d")
         live.state.value = live.state.value.copy(rows = emptyList())

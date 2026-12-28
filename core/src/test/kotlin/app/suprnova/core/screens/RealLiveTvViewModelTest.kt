@@ -201,6 +201,71 @@ class RealLiveTvViewModelTest {
         }
     }
 
+    @Test fun underTheNewRegionTheRowsOfTheOldOneAreGoneAtOnce() = testSlowRegions { model ->
+        play(NEWS_GERMANY, 3)
+        runCurrent()
+        advanceTimeBy(101)
+        val shown = states(model)
+        model.chooseScope(ScopeChoice.One(FRANCE))
+        // A tap on a row that the screen has not taken away yet.
+        model.watch(TitleId(1))
+        advanceTimeBy(150)
+        // The topics are read, the page is not.
+        model.watch(TitleId(1))
+        advanceTimeBy(100)
+        val inFrance = shown.filter { it.scope == ScopeChoice.One(FRANCE) }
+        assertEquals(listOf(emptyList(), listOf(51L, 52L)), inFrance.map { it.ids }.distinct())
+        assertEquals("no message, and the TV keeps its focus", setOf(ScreenStatus.READY), inFrance.map { it.status }.toSet())
+        assertEquals("the channel goes on", setOf(TitleId(3)), inFrance.map { it.playing }.toSet())
+        assertEquals(NEWS_FRANCE, model.now.list)
+        assertFalse("tune" in calls.names() || "stop" in calls.names())
+    }
+
+    @Test fun aTopicChosenBeforeTheNewRegionIsReadOpensThere() = testSlowRegions { model ->
+        model.chooseScope(ScopeChoice.One(FRANCE))
+        advanceTimeBy(50)
+        // The menu still has the topics of Germany.
+        model.open(ALL_GERMANY)
+        advanceTimeBy(40)
+        assertEquals(emptyList<Long>(), model.now.ids)
+        advanceTimeBy(200)
+        assertEquals(ChannelList.All(listOf(FRANCE)), model.now.list)
+        assertEquals(listOf(51L, 52L, 53L), model.now.ids)
+    }
+
+    @Test fun nothingBringsTheOldRowsBackWhileTheNewRegionIsRead() = testSlowRegions { model ->
+        model.showMore(true)
+        runCurrent()
+        val shown = states(model)
+        model.chooseScope(ScopeChoice.One(FRANCE))
+        advanceTimeBy(50)
+        model.showMore(true)
+        store.change(this)
+        status.value = status(PartState.Loading(5))
+        // A channel of Germany that was tapped before.
+        play(ALL_GERMANY, 1)
+        advanceTimeBy(500)
+        val inFrance = shown.filter { it.scope == ScopeChoice.One(FRANCE) }
+        assertEquals(listOf(emptyList(), listOf(51L, 52L, 53L)), inFrance.map { it.ids }.distinct())
+        assertEquals(setOf(ScreenStatus.READY), inFrance.map { it.status }.toSet())
+    }
+
+    @Test fun backToTheOldRegionBeforeTheNewOneIsReadShowsItsRowsAgain() {
+        for (pause in listOf(0L, 50L, 150L)) testSlowRegions { model ->
+            model.chooseScope(ScopeChoice.One(FRANCE))
+            advanceTimeBy(pause)
+            model.chooseScope(ScopeChoice.One(GERMANY))
+            advanceTimeBy(500)
+            assertEquals(NEWS_GERMANY, model.now.list)
+            assertEquals((1L..30L).toList(), model.now.ids)
+        }
+    }
+
+    @Test fun theRegionInUseChosenAgainKeepsItsRows() = testSlowRegions { model ->
+        model.chooseScope(ScopeChoice.One(GERMANY))
+        assertEquals((1L..30L).toList(), model.now.ids)
+    }
+
     @Test fun myRegionsStandForTheSavedOnes() {
         val mine = listOf(FRANCE, GERMANY)
         profile.value = profile(lastScope = "mine", scopes = mine)
@@ -356,6 +421,14 @@ class RealLiveTvViewModelTest {
         assertEquals(LiveTvState.Layout.GRID, model.now.layout)
     }
 
+    @Test fun theNameOfAnotherTopicComesWithItsRows() = testSlowRegions { model ->
+        store.lists[ALL_GERMANY] = (101L..200L).toList()
+        val shown = states(model)
+        model.open(ALL_GERMANY)
+        advanceTimeBy(500)
+        assertEquals(listOf(NEWS_GERMANY to 1L, ALL_GERMANY to 101L), shown.map { it.list to it.ids.first() }.distinct())
+    }
+
     @Test fun topicsWithoutChannelsAreHidden() {
         menu(listOf(GERMANY), FAVORITES to 0, ALL_GERMANY to 100)
         test { model -> assertEquals(listOf(ALL_GERMANY), model.now.topics.map { it.list }) }
@@ -435,6 +508,33 @@ class RealLiveTvViewModelTest {
         model.watch(TitleId(9))
         runCurrent()
         assertEquals(listOf(filter, TitleId(9), OpenList(ALL_GERMANY, false), null), calls.made.single { it.first == "tune" }.second)
+        assertEquals("the channel is still read", 0, opened.size)
+        play(ALL_GERMANY, 9)
+        runCurrent()
+        assertEquals(1, opened.size)
+        // Another channel, while this one plays.
+        model.watch(TitleId(10))
+        runCurrent()
+        assertEquals(2, opened.size)
+    }
+
+    @Test fun afterLeavingAnEarlierTapOpensNoPlayer() = test { model ->
+        val opened = opened(model)
+        model.watch(TitleId(9))
+        runCurrent()
+        model.leave()
+        play(ALL_GERMANY, 9)
+        runCurrent()
+        assertEquals(0, opened.size)
+    }
+
+    @Test fun twoTapsOpenThePlayerOnce() = test { model ->
+        val opened = opened(model)
+        model.watch(TitleId(9))
+        model.watch(TitleId(10))
+        runCurrent()
+        play(ALL_GERMANY, 10)
+        runCurrent()
         assertEquals(1, opened.size)
     }
 
@@ -460,6 +560,8 @@ class RealLiveTvViewModelTest {
         val everything = OpenList(ChannelList.All(listOf(Scope.Everything)), false)
         assertEquals(listOf(filter, TitleId(77), everything, null), calls.made.single { it.first == "tune" }.second)
         assertNull(model.now.typedNumber)
+        play(everything.list, 77)
+        runCurrent()
         assertEquals(1, opened.size)
     }
 
@@ -495,6 +597,30 @@ class RealLiveTvViewModelTest {
         ) { 4_000 }
         runCurrent()
         block(model)
+    }
+
+    /** News of Germany is open, and France can be chosen. The topics of a region and each page take 100 ms. */
+    private fun testSlowRegions(block: suspend TestScope.(RealLiveTvViewModel) -> Unit) {
+        val allFrance = ChannelList.All(listOf(FRANCE))
+        menu(listOf(GERMANY), ALL_GERMANY to 100, NEWS_GERMANY to 40)
+        menu(listOf(FRANCE), allFrance to 3, NEWS_FRANCE to 2)
+        store.lists[allFrance] = listOf(51, 52, 53)
+        store.lists[NEWS_FRANCE] = listOf(51, 52)
+        store.topicsTime = 100
+        store.pageTime = 100
+        test { model ->
+            advanceTimeBy(500)
+            assertEquals(NEWS_GERMANY, model.now.list)
+            block(model)
+        }
+    }
+
+    /** Every state from now on that a screen can draw. As there, two changes in one step count as one. */
+    private fun TestScope.states(model: LiveTvViewModel): List<LiveTvState> {
+        val seen = mutableListOf<LiveTvState>()
+        backgroundScope.launch { model.state.collect { seen += it } }
+        runCurrent()
+        return seen
     }
 
     private val LiveTvViewModel.now get() = state.value
@@ -538,6 +664,7 @@ class RealLiveTvViewModelTest {
         val FRANCE = Scope.Country("FR")
         val ALL_GERMANY = ChannelList.All(listOf(GERMANY))
         val NEWS_GERMANY = ChannelList.InTopic(listOf(GERMANY), Topic.NEWS)
+        val NEWS_FRANCE = ChannelList.InTopic(listOf(FRANCE), Topic.NEWS)
         val FAVORITES = ChannelList.Favorites(ProfileId(1))
         val RECENT = ChannelList.Recent(ProfileId(1))
 

@@ -140,6 +140,16 @@ class RealPlayerViewModelTest {
         assertEquals(facts, model.now.stream)
     }
 
+    @Test fun aNewModelBeginsWithTheStateOfTheTuner() = runTest(main) {
+        tunerState.value = PlayerState.Loading(channel(5))
+        val model = newModel()
+        assertEquals(tunerState.value, model.now.player)
+        // The user leaves before the model has read its settings.
+        tunerState.value = PlayerState.Idle
+        runCurrent()
+        assertEquals(PlayerState.Idle, model.now.player)
+    }
+
     // Channel list
 
     @Test fun theChannelListOpensAtThePlayingChannelAndPages() = test { model ->
@@ -352,10 +362,12 @@ class RealPlayerViewModelTest {
         assertFalse("tune" in calls.names())
     }
 
+    private fun newModel() = RealPlayerViewModel(
+        FakeGate(calls), FakeSettings(calls), FakeUserStore(calls), store, FakeProgramStore(calls), FakeDeviceFacts(calls), FakeTuner(calls),
+    ) { 3_700 }
+
     private fun test(body: suspend TestScope.(RealPlayerViewModel) -> Unit) = runTest(main) {
-        val model = RealPlayerViewModel(
-            FakeGate(calls), FakeSettings(calls), FakeUserStore(calls), store, FakeProgramStore(calls), FakeDeviceFacts(calls), FakeTuner(calls),
-        ) { 3_700 }
+        val model = newModel()
         val watching = backgroundScope.launch { model.state.collect {} }
         runCurrent()
         body(model)
