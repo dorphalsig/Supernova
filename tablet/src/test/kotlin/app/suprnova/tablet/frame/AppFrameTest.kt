@@ -1,6 +1,18 @@
 package app.suprnova.tablet.frame
 
 import androidx.activity.ComponentActivity
+import app.suprnova.core.playback.VideoArea
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.test.WindowSize
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.Modifier
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -192,8 +204,42 @@ class AppFrameTest {
 
     @Test
     fun theScreensOfLaterStoriesSayThatTheyAreNotBuilt() {
-        show(screens = Screens())
+        show(screens = Screens(liveTv = screens.liveTv))
+        run { live.onSchedule(TitleId(1), list) }
         compose.onNodeWithText("Not built yet").assertExists()
+    }
+
+    /** A new surface would stop the picture. The size of the window changes, as it does when the tablet is turned or the screen shared. */
+    @Test
+    fun theVideoSurfaceStaysWhenTheScreenIsTurnedOrShared() {
+        var made = 0
+        var dropped = 0
+        val area = object : VideoArea {
+            @Composable
+            override fun Show(modifier: Modifier) {
+                DisposableEffect(Unit) {
+                    made++
+                    onDispose { dropped++ }
+                }
+                Box(modifier)
+            }
+        }
+        var size by mutableStateOf(DpSize(1280.dp, 772.dp))
+        models.appModel.start.value = StartScreen.LIVE_TV
+        compose.setContent {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) {
+                CompositionLocalProvider(LocalVideoArea provides area) { AppFrame(models, screens) }
+            }
+        }
+        compose.waitForIdle()
+        run(live.onFullScreen)
+        // Upright, then beside another app in both directions.
+        for (next in listOf(DpSize(800.dp, 1252.dp), DpSize(640.dp, 772.dp), DpSize(800.dp, 600.dp), DpSize(1280.dp, 772.dp))) {
+            run { size = next }
+            assertPage("player")
+        }
+        assertEquals(1, made)
+        assertEquals(0, dropped)
     }
 
     @Test

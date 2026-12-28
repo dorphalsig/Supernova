@@ -76,10 +76,19 @@ abstract class TabletAppTest {
     fun end() {
         activity?.close()
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
-        val graph = app.parts as CoreGraph
-        instrumentation.runOnMainSync { graph.scope.cancel() }
+        instrumentation.runOnMainSync {
+            graph.tuner.stop()
+            graph.playerHolder.player?.release()
+            graph.scope.cancel()
+        }
         graph.database.close()
     }
+
+    /** The real parts of the app under test. */
+    protected val graph get() = app.parts as CoreGraph
+
+    /** A row of Live TV. Every channel of the fake provider has "Sample" in its name. */
+    protected fun channel(): () -> AccessibilityNodeInfo? = { nodes().firstOrNull { it.isClickable && it.texts().any { text -> "Sample" in text } } }
 
     /** Starts the app as the launcher does, and continues past the notice about little memory if the device shows it. */
     protected fun start() {
@@ -174,8 +183,8 @@ abstract class TabletAppTest {
         return last
     }
 
-    protected fun waitFor(what: String, isThere: () -> Boolean) {
-        val end = SystemClock.uptimeMillis() + PATIENCE
+    protected fun waitFor(what: String, time: Long = PATIENCE, isThere: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + time
         while (!isThere()) {
             if (SystemClock.uptimeMillis() > end) {
                 throw AssertionError("Waited in vain for $what. On the screen: ${nodes().flatMap { it.ownTexts() }}")

@@ -1,14 +1,244 @@
 package app.suprnova.tablet.player
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.suprnova.core.R
 import app.suprnova.core.common.Feature
+import app.suprnova.core.common.Quality
 import app.suprnova.core.common.TitleId
+import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.StopCause
+import app.suprnova.core.screens.LocalChannelLogo
+import app.suprnova.core.screens.PlayerProblem
 import app.suprnova.core.screens.PlayerViewModel
+import app.suprnova.core.screens.ProblemButton
+import app.suprnova.core.screens.numberText
+import app.suprnova.core.screens.problemOf
+import app.suprnova.core.screens.textOf
+import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.OpenList
-import app.suprnova.tablet.frame.NotBuilt
+import app.suprnova.tablet.frame.AppButton
+import app.suprnova.tablet.frame.AppColors
+import app.suprnova.tablet.frame.AppIcons
+import app.suprnova.tablet.frame.AppText
+import kotlin.math.abs
 
-/** The player, a later story. */
+/**
+ * The full screen player. The picture is drawn by the frame below this screen, so this draws only what lies over it: the
+ * progress ring, and without the feature PLAYER_PANELS also a problem with its buttons. A swipe up or down changes the
+ * channel.
+ */
 @Composable
 fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
-    NotBuilt()
+    val player = model.state.collectAsStateWithLifecycle().value.player
+    val panels = Feature.PLAYER_PANELS in features
+    // The state does not hold the name of the account, so the text of an expired account says "Your account".
+    val account = stringResource(R.string.player_expired_account)
+    val problem = if (panels) null else problemOf(player, account)
+    // Back does what "Stop trying" does. Otherwise the frame leaves the player.
+    BackHandler(enabled = !panels && player is PlayerState.Reconnecting) { model.stopTrying() }
+
+    Box(
+        Modifier.testTag("screen:player").fillMaxSize().pointerInput(model) {
+            var dragged = 0f
+            detectVerticalDragGestures(
+                onDragStart = { dragged = 0f },
+                // Up leads to the next channel, as the key Up does on the TV.
+                onDragEnd = { if (abs(dragged) >= viewConfiguration.minimumTouchTargetSize.height.toPx()) model.step(dragged < 0) },
+            ) { _, amount -> dragged += amount }
+        },
+    ) {
+        when (player) {
+            is PlayerState.Loading -> ProgressRing(Modifier.align(Alignment.Center))
+            // The picture stays visible behind a reconnect. A locked program must not show.
+            is PlayerState.Reconnecting -> Box(Modifier.fillMaxSize().background(AppColors.Background.copy(alpha = 0.84f)))
+            is PlayerState.Stopped, is PlayerState.Locked -> Box(Modifier.fillMaxSize().background(AppColors.Background))
+            PlayerState.Idle, is PlayerState.Playing -> Unit
+        }
+        if (problem != null) Problem(problem, player, model, onBack)
+        if (panels) PlayerPanels(model, onSchedule, onBack)
+    }
+}
+
+/** The channel, the texts and the buttons of a problem, at the places of the frames T16 to T17b. */
+@Composable
+private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onBack: () -> Unit) {
+    val screen = when (player) {
+        is PlayerState.Reconnecting -> "player_reconnecting"
+        is PlayerState.Locked -> "player_locked"
+        else -> "player_problem"
+    }
+    Box(Modifier.testTag("screen:$screen").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        channelOf(player)?.let { Channel(it) }
+        Column(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
+            val (icon, tint) = iconOf(player)
+            Icon(icon, contentDescription = null, Modifier.size(40.dp), tint = tint)
+            Spacer(Modifier.height(16.dp))
+            Text(textOf(problem.title), Modifier.testTag("title").widthIn(max = 700.dp), style = AppText.Title, color = AppColors.Text)
+            problem.text?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    textOf(it), Modifier.testTag("text").widthIn(max = 560.dp).fillMaxWidth().heightIn(min = 48.dp),
+                    style = AppText.Body, color = AppColors.SecondText,
+                )
+            }
+            if (player is PlayerState.Reconnecting) {
+                ActivityBar()
+                Spacer(Modifier.height(34.dp))
+            } else {
+                Spacer(Modifier.height(38.dp))
+            }
+            Buttons(problem, player, model, onBack)
+        }
+    }
+}
+
+@Composable
+private fun iconOf(player: PlayerState): Pair<ImageVector, Color> = when (player) {
+    is PlayerState.Reconnecting -> AppIcons.Replay to AppColors.Text
+    is PlayerState.Locked -> AppIcons.Lock to AppColors.Text
+    else -> when ((player as? PlayerState.Stopped)?.cause) {
+        is StopCause.AllConnectionsInUse -> AppIcons.Connections
+        is StopCause.AccountExpired -> AppIcons.Clock
+        StopCause.ChannelNotResponding, StopCause.UserStopped, StopCause.ProviderUnreachable, StopCause.NoNetwork -> AppIcons.Offline
+        // No frame shows these causes.
+        else -> AppIcons.Warning
+    } to AppColors.Error
+}
+
+/** The buttons of the problem. Retry is the white one. */
+@Composable
+private fun Buttons(problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onBack: () -> Unit) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        for (button in problem.buttons) {
+            when (button) {
+                ProblemButton.STOP_TRYING -> AppButton(
+                    stringResource(R.string.player_stop_trying), model::stopTrying, Modifier.testTag("stop_trying"), AppIcons.Back,
+                )
+                ProblemButton.RETRY -> AppButton(
+                    stringResource(R.string.common_retry), model::retry, Modifier.testTag("retry"), AppIcons.Retry, primary = true,
+                )
+                ProblemButton.OTHER_LISTING -> (player as? PlayerState.Stopped)?.otherListing?.let {
+                    val name = when (it.quality) {
+                        Quality.NONE -> null
+                        Quality.SD -> R.string.common_quality_sd
+                        Quality.HD -> R.string.common_quality_hd
+                        Quality.FHD -> R.string.common_quality_fhd
+                        Quality.UHD_4K -> R.string.common_quality_4k
+                        Quality.UHD_8K -> R.string.common_quality_8k
+                    }
+                    AppButton(
+                        if (name == null) stringResource(R.string.player_try_other)
+                        else stringResource(R.string.player_try_quality, stringResource(name)),
+                        model::otherListing, Modifier.testTag("other_listing"), AppIcons.OtherListing,
+                    )
+                }
+                ProblemButton.BROWSE_CATALOG -> AppButton(
+                    stringResource(R.string.common_browse_catalog), onBack, Modifier.testTag("browse"), AppIcons.Browse,
+                )
+                ProblemButton.BACK -> AppButton(stringResource(R.string.common_back), onBack, Modifier.testTag("back"), AppIcons.Back)
+            }
+        }
+    }
+}
+
+/** Logo, number and name of the channel of the problem, at the upper left. */
+@Composable
+private fun Channel(card: ChannelCard) {
+    Row(Modifier.padding(start = 24.dp, top = 10.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        LocalChannelLogo.current.Show(card.logo, Modifier.size(48.dp, 36.dp))
+        card.number?.let { Text(numberText(it), Modifier.padding(start = 12.dp), style = AppText.Row, color = AppColors.Text) }
+        Text(card.name, Modifier.padding(start = 8.dp), style = AppText.Row, color = AppColors.Text)
+    }
+}
+
+private fun channelOf(player: PlayerState): ChannelCard? = when (player) {
+    is PlayerState.Reconnecting -> player.channel.card
+    is PlayerState.Locked -> player.channel.card
+    is PlayerState.Stopped -> player.channel?.card
+    else -> null
+}
+
+@Composable
+private fun ProgressRing(modifier: Modifier) {
+    val description = stringResource(R.string.common_loading)
+    val turn by rememberInfiniteTransition(label = "ring").animateFloat(
+        initialValue = 0f, targetValue = 360f, animationSpec = infiniteRepeatable(tween(1_000, easing = LinearEasing)), label = "turn",
+    )
+    Canvas(
+        modifier.testTag("progress").size(48.dp).graphicsLayer { rotationZ = turn }.semantics {
+            contentDescription = description
+            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+        },
+    ) {
+        drawArc(AppColors.Accent, startAngle = -90f, sweepAngle = 270f, useCenter = false, style = Stroke(4.dp.toPx()))
+    }
+}
+
+/** The moving bar of frame T16 below the text of a reconnect. */
+@Composable
+private fun ActivityBar() {
+    val description = stringResource(R.string.common_loading)
+    val place by rememberInfiniteTransition(label = "bar").animateFloat(
+        initialValue = 0f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(1_500, easing = LinearEasing)), label = "place",
+    )
+    Canvas(
+        Modifier.size(280.dp, 4.dp).semantics {
+            contentDescription = description
+            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
+        },
+    ) {
+        val round = CornerRadius(2.dp.toPx())
+        val part = 96.dp.toPx()
+        drawRoundRect(Color.White.copy(alpha = 0.3f), cornerRadius = round)
+        drawRoundRect(AppColors.Text, Offset(place * (size.width - part), 0f), Size(part, size.height), round)
+    }
 }

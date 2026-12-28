@@ -22,6 +22,7 @@ object AppColors {
     val OnFocus = Color(0xFF141218)
     val Error = Color(0xFFFFB4AB)
     val Border = Color(0xFF938F99)
+    val Live = Color(0xFF03DAC6)
 }
 
 /** The text styles of the frames. All use Roboto, the font of the device. */
@@ -44,6 +45,9 @@ object AppText {
 
     /** Label of a button or field. */
     val Label = style(14, 20, FontWeight.Medium, 0.1f)
+
+    /** Name of an entry of the rail or the bottom bar. */
+    val Navigation = style(12, 16, FontWeight.Medium, 0.3f)
 
     /** Second line, such as a note or an error. */
     val Small = style(14, 20)
