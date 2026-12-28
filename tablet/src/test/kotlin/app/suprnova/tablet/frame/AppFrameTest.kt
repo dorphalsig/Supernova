@@ -1,0 +1,209 @@
+package app.suprnova.tablet.frame
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.common.AccountId
+import app.suprnova.core.common.Feature
+import app.suprnova.core.common.LogoSource
+import app.suprnova.core.common.ProfileId
+import app.suprnova.core.common.Quality
+import app.suprnova.core.common.StreamFormat
+import app.suprnova.core.common.TitleId
+import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.screens.FakeVideoArea
+import app.suprnova.core.screens.FakeViewModels
+import app.suprnova.core.screens.LocalVideoArea
+import app.suprnova.core.screens.SetupState
+import app.suprnova.core.screens.StartScreen
+import app.suprnova.core.storage.ChannelCard
+import app.suprnova.core.storage.ChannelList
+import app.suprnova.core.storage.OpenList
+import app.suprnova.core.storage.PlayableChannel
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** One test for each way of the table "Screen functions and navigation". The screens are stand-ins that keep their callbacks. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w1280dp-h772dp-land-xhdpi")
+@OptIn(ExperimentalTestApi::class)
+class AppFrameTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val models = FakeViewModels()
+    private var setupDone: () -> Unit = {}
+    private var loadingDone: () -> Unit = {}
+    private lateinit var live: LiveTvEvents
+    private var onPlayer: () -> Unit = {}
+    private var scheduleBack: () -> Unit = {}
+    private var playerSchedule: (TitleId, OpenList) -> Unit = { _, _ -> }
+    private var playerBack: () -> Unit = {}
+    private var pinCorrect: () -> Unit = {}
+    private var pinCancel: () -> Unit = {}
+    private var startAtRegions: Boolean? = null
+    private var settingsLoading: () -> Unit = {}
+    private var settingsBack: () -> Unit = {}
+
+    private val screens = Screens(
+        setup = { _, done -> setupDone = done },
+        loading = { _, done -> loadingDone = done },
+        liveTv = { _, _, events -> live = events },
+        schedule = { _, player, back -> onPlayer = player; scheduleBack = back },
+        player = { _, _, schedule, back -> playerSchedule = schedule; playerBack = back },
+        pin = { _, correct, cancel -> pinCorrect = correct; pinCancel = cancel },
+        settings = { _, atRegions, loading, back -> startAtRegions = atRegions; settingsLoading = loading; settingsBack = back },
+    )
+
+    private val list = OpenList(ChannelList.Favorites(ProfileId(1)), onlyWithGuide = false)
+
+    private fun show(start: StartScreen = StartScreen.LIVE_TV, screens: Screens = this.screens) {
+        models.appModel.start.value = start
+        compose.setContent { CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models, screens) } }
+        compose.waitForIdle()
+    }
+
+    private fun run(event: () -> Unit) {
+        compose.runOnUiThread(event)
+        compose.waitForIdle()
+    }
+
+    private fun back() = run { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    private fun assertPage(page: String) = compose.onNodeWithTag("page:$page").assertExists()
+
+    private fun player(state: PlayerState) = run { models.playerModel.state.value = models.playerModel.state.value.copy(player = state) }
+
+    private fun channel() = PlayerState.Loading(
+        PlayableChannel(
+            ChannelCard(
+                TitleId(1), 1, "Norda News", LogoSource(AccountId(1), null, null, "NN"), Quality.HD, "News",
+                isFavorite = false, isGone = false, savedEntry = null, listings = emptyList(),
+            ),
+            AccountId(1), StreamFormat.HLS, null, lockedNow = false, isRadio = false,
+        ),
+    )
+
+    @Test
+    fun theSetupLeadsToTheLoadingScreenAndThenToLiveTv() {
+        show(StartScreen.SETUP)
+        assertPage("setup")
+        run(setupDone)
+        assertPage("loading")
+        run(loadingDone)
+        assertPage("live_tv")
+        assertEquals(listOf("firstContentShown()"), models.appModel.calls)
+    }
+
+    @Test
+    fun liveTvLeadsToThePlayerAndTheScheduleAndBack() {
+        show()
+        run(live.onFullScreen)
+        assertPage("player")
+        run { playerSchedule(TitleId(1), list) }
+        assertPage("schedule")
+        run(scheduleBack)
+        assertPage("player")
+        run(playerBack)
+        assertPage("live_tv")
+        run { live.onSchedule(TitleId(2), list) }
+        assertPage("schedule")
+        assertTrue(models.scheduleModel.calls.any { it.startsWith("open(") })
+        run(onPlayer)
+        assertPage("player")
+        back()
+        assertPage("live_tv")
+    }
+
+    @Test
+    fun aChannelThatStartsOpensThePlayerWhichClosesWhenItEnds() {
+        show()
+        run { models.liveTvModel.playerOpens.tryEmit(Unit) }
+        assertPage("player")
+        player(channel())
+        player(PlayerState.Idle)
+        assertPage("live_tv")
+    }
+
+    @Test
+    fun theLastRowOfTheRegionsLeadsToSettingsAfterThePin() {
+        show()
+        run(live.onEditRegions)
+        assertPage("pin")
+        assertEquals(listOf("leave()"), models.liveTvModel.calls)
+        run(pinCancel)
+        assertPage("live_tv")
+        run(live.onEditRegions)
+        run(pinCorrect)
+        assertPage("settings")
+        assertEquals(true, startAtRegions)
+        run(settingsBack)
+        assertPage("live_tv")
+        run(live.onEditRegions)
+        run(pinCorrect)
+        run(settingsLoading)
+        assertPage("loading")
+        back()
+        assertPage("live_tv")
+    }
+
+    @Test
+    fun settingsAsksForThePinAgainAboveItsScreen() {
+        show()
+        run(live.onEditRegions)
+        run(pinCorrect)
+        run { models.settingsModel.state.value = models.settingsModel.state.value.copy(needsPin = true) }
+        assertPage("settings")
+        assertPage("pin")
+        run(pinCorrect)
+        assertTrue(models.settingsModel.calls.count { it == "open()" } == 2)
+    }
+
+    @Test
+    fun liveTvReloadsAndLeavesTheApp() {
+        show()
+        run(live.onMenu)
+        assertPage("live_tv")
+        run(live.onLoading)
+        assertPage("loading")
+        run(loadingDone)
+        // Without waiting for the screen afterwards: a finishing activity has none.
+        compose.runOnUiThread(live.onLeaveApp)
+        assertTrue(compose.activity.isFinishing)
+    }
+
+    @Test
+    fun theVideoIsSmallBesideLiveTvWhileAChannelPlaysAndFillsThePlayer() {
+        models.liveTvModel.state.value = models.liveTvModel.state.value.copy(playing = TitleId(1))
+        show()
+        compose.onNodeWithTag("fake_video").assertExists()
+        val small = compose.onNodeWithTag("fake_video").fetchSemanticsNode().size
+        run(live.onFullScreen)
+        assertTrue(compose.onNodeWithTag("fake_video").fetchSemanticsNode().size.width > small.width)
+    }
+
+    @Test
+    fun theScreensOfLaterStoriesSayThatTheyAreNotBuilt() {
+        show(screens = Screens())
+        compose.onNodeWithText("Not built yet").assertExists()
+    }
+
+    @Test
+    fun withoutPanelsThePlayerStopsTheChannelWhenItCloses() {
+        val plain = FakeViewModels(features = Feature.entries.toSet() - Feature.PLAYER_PANELS)
+        plain.appModel.start.value = StartScreen.LIVE_TV
+        compose.setContent { CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(plain, screens) } }
+        compose.waitForIdle()
+        run(live.onFullScreen)
+        run(playerBack)
+        assertEquals(listOf("leave()"), plain.liveTvModel.calls)
+    }
+}
