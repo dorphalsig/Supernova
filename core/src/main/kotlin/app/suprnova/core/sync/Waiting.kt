@@ -1,14 +1,17 @@
 package app.suprnova.core.sync
 
+import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.SyncStep
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.connections.Connections
+import app.suprnova.core.storage.AccountStore
 import app.suprnova.core.storage.DueStep
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** Whether a stopped step may start again. */
 internal enum class Hold {
@@ -31,7 +34,7 @@ private val PAUSED_WHILE_PLAYING = LIST_STEPS + SyncStep.SORT_CHANNELS
  *
  * The facts of the round are a flow, because a manual refresh that is added during a pause ends it.
  */
-internal open class WaitingRules(protected val connections: Connections) {
+internal open class WaitingRules(private val connections: Connections, private val accounts: AccountStore) {
 
     /**
      * True: [step] must stop, or must not start. The round reads the first value before each start and follows the flow while
@@ -45,12 +48,18 @@ internal open class WaitingRules(protected val connections: Connections) {
 
     /** The round follows this flow for each stopped step, also for the login check, until it says [Hold.GO]. */
     open fun hold(step: DueStep, round: StateFlow<RoundFacts>): Flow<Hold> =
-        combine(mustPause(step, round), connections.catalogFree(round.value.account), connections.playbackActive) { paused, free, playing ->
+        combine(
+            mustPause(step, round), connections.catalogFree(round.value.account), connections.playbackActive, catalogCounts(round.value.account),
+        ) { paused, free, playing, counts ->
             when {
                 paused -> Hold.WAIT_FOR_PLAYBACK
                 free || step.step !in PROVIDER_STEPS -> Hold.GO
-                playing -> Hold.WAIT_FOR_PLAYBACK
+                // While requests don't count, only the second try of a refused stream stops them, and that is over soon.
+                playing && counts -> Hold.WAIT_FOR_PLAYBACK
                 else -> Hold.WAIT
             }
         }.distinctUntilChanged()
+
+    private fun catalogCounts(account: AccountId): Flow<Boolean> =
+        accounts.account(account).map { it?.catalogCounts ?: false }.distinctUntilChanged()
 }

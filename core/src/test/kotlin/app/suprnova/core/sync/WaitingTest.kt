@@ -87,6 +87,7 @@ class WaitingTest {
         load.answers[step(SyncStep.MOVIES)] = {
             load.playing.value = true
             load.catalogFree.value = false
+            load.account.value = load.account.value.copy(catalogCounts = true)
             StepResult.Failed(SyncProblem.INTERRUPTED)
         }
         load.answers[step(SyncStep.SERIES)] = { StepResult.Failed(SyncProblem.NOT_NOW) }
@@ -102,6 +103,21 @@ class WaitingTest {
         runCurrent()
         assertEquals(PartState.Done, queue.line(CatalogPart.MOVIES))
         assertEquals(PartState.Done, queue.line(CatalogPart.SERIES))
+    }
+
+    @Test
+    fun duringTheSecondTryOfARefusedStreamALoadShowsNoWait() = runTest {
+        load.answers[step(SyncStep.MOVIES)] = {
+            load.playing.value = true
+            load.catalogFree.value = false
+            StepResult.Failed(SyncProblem.INTERRUPTED)
+        }
+        val queue = startRound(Reason.FIRST_LOAD)
+        assertEquals(PartState.Loading(0), queue.line(CatalogPart.MOVIES))
+
+        load.account.value = load.account.value.copy(catalogCounts = true)
+        runCurrent()
+        assertEquals("the stream plays", PartState.WaitingForPlayback, queue.line(CatalogPart.MOVIES))
     }
 
     @Test

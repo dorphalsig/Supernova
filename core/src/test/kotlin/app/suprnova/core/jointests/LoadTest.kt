@@ -135,6 +135,24 @@ class LoadTest {
         assertEquals(PartState.Done, rig.line(CatalogPart.MOVIES))
     }
 
+    @Test
+    fun theLinesStayLoadingDuringASlowSecondTry() {
+        firstLoadUpToMovies()
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM)
+        // The fault that was switched on last comes first: refused, then no answer, then refused for good.
+        rig.provider.fail(Fault.Silence, Endpoint.STREAM, times = 1)
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM, times = 1)
+        rig.tune(rig.channels().first())
+        val lines = mutableSetOf<PartState?>()
+        rig.until("the third try") {
+            lines += rig.line(CatalogPart.MOVIES)
+            lines += rig.line(CatalogPart.SERIES)
+            rig.streamRequests() == 3
+        }
+        assertFalse("$lines", PartState.WaitingForPlayback in lines)
+        assertTrue("$lines", lines.any { it is PartState.Loading })
+    }
+
     /** One hour of the player's time with a provider that counts every request and allows one connection. */
     @Test
     fun inOneHourOfBreaksAndChannelChangesThereIsNeverASecondStream() {
