@@ -3,9 +3,11 @@ package app.suprnova
 import android.app.UiModeManager
 import android.content.res.Configuration
 import android.os.Bundle
+import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.work.ListenableWorker
@@ -22,12 +24,14 @@ import app.suprnova.core.screens.FakeVideoArea
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.StartScreen
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
@@ -95,6 +99,39 @@ class SuprnovaAppTest {
         activity.stop()
 
         assertEquals(listOf("hidden", "windowClosed"), app.leave.names())
+    }
+
+    @Test
+    fun darkModeDisplaySizeAndFontSizeChangeTheTvActivityWithoutARestart() = changesWithoutARestart(TvActivity::class.java)
+
+    @Test
+    fun darkModeDisplaySizeAndFontSizeChangeTheTabletActivityWithoutARestart() {
+        useDevice(Configuration.UI_MODE_TYPE_NORMAL)
+        changesWithoutARestart(TabletActivity::class.java)
+    }
+
+    /** Robolectric restarts an activity, as Android does, for a change that its entry in the manifest does not name. */
+    private fun changesWithoutARestart(kind: Class<out ComponentActivity>) {
+        val controller = Robolectric.buildActivity(kind).setup()
+        val activity = controller.get()
+        waitForPage("live_tv")
+        fun density() = compose.onNodeWithTag("page:live_tv").fetchSemanticsNode().layoutInfo.density
+        val before = density()
+
+        for (change in listOf("+night", "+xxhdpi")) {
+            RuntimeEnvironment.setQualifiers(change)
+            controller.configurationChange()
+            assertSame(change, activity, controller.get())
+        }
+        RuntimeEnvironment.setFontScale(1.3f)
+        controller.configurationChange()
+        assertSame("font size", activity, controller.get())
+
+        // The open screen follows the new values.
+        compose.waitForIdle()
+        assertEquals(3f, density().density)
+        assertEquals(1.3f, density().fontScale)
+        assertNotEquals(before.density, density().density)
     }
 
     @Test
