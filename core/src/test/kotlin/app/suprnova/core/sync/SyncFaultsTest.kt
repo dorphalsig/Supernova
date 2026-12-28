@@ -3,6 +3,7 @@ package app.suprnova.core.sync
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.SyncStep
 import app.suprnova.core.connections.Connections
+import app.suprnova.core.storage.AccountStore
 import app.suprnova.core.storage.DueStep
 import app.suprnova.core.sync.SyncQueue.Reason
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -268,8 +269,8 @@ class SyncFaultsTest {
     fun aPauseStopsAStepAndShowsThatItWaitsForPlayback() = runTest {
         val playing = MutableStateFlow(false)
         val hold = MutableStateFlow(Hold.WAIT_FOR_PLAYBACK)
-        val waiting = { connections: Connections ->
-            object : WaitingRules(connections) {
+        val waiting = { connections: Connections, accounts: AccountStore ->
+            object : WaitingRules(connections, accounts) {
                 override fun mustPause(step: DueStep, round: StateFlow<RoundFacts>): Flow<Boolean> =
                     if (step.step in LIST_STEPS) playing else super.mustPause(step, round)
                 override fun hold(step: DueStep, round: StateFlow<RoundFacts>): Flow<Hold> = hold
@@ -296,7 +297,7 @@ class SyncFaultsTest {
     }
 
     /** Pauses the lists while a channel plays, unless the user refreshes by hand. */
-    private class ManualGoesOn(connections: Connections, private val playing: StateFlow<Boolean>) : WaitingRules(connections) {
+    private class ManualGoesOn(connections: Connections, accounts: AccountStore, private val playing: StateFlow<Boolean>) : WaitingRules(connections, accounts) {
         override fun mustPause(step: DueStep, round: StateFlow<RoundFacts>): Flow<Boolean> =
             combine(playing, round) { plays, facts -> plays && step.step in LIST_STEPS && Reason.MANUAL !in facts.reasons }
         override fun hold(step: DueStep, round: StateFlow<RoundFacts>): Flow<Hold> =
@@ -305,7 +306,7 @@ class SyncFaultsTest {
 
     @Test
     fun aManualRefreshEndsAPause() = runTest {
-        val queue = load.queue(backgroundScope, waiting = { ManualGoesOn(it, MutableStateFlow(true)) })
+        val queue = load.queue(backgroundScope, waiting = { connections, accounts -> ManualGoesOn(connections, accounts, MutableStateFlow(true)) })
         queue.start(ACCOUNT, Reason.TIMER)
         runCurrent()
         assertFalse(ran("CHANNELS"))
@@ -320,7 +321,7 @@ class SyncFaultsTest {
     fun aManualRefreshKeepsARunningListFromAPause() = runTest {
         val playing = MutableStateFlow(false)
         load.hang(step(SyncStep.CHANNELS))
-        val queue = load.queue(backgroundScope, waiting = { ManualGoesOn(it, playing) })
+        val queue = load.queue(backgroundScope, waiting = { connections, accounts -> ManualGoesOn(connections, accounts, playing) })
         queue.start(ACCOUNT, Reason.TIMER)
         runCurrent()
         queue.start(ACCOUNT, Reason.MANUAL)
