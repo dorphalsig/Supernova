@@ -280,16 +280,16 @@ object ExampleStates {
         FrameExample("T3", "movie_page") { setMoviePage(it, moviePage()) },
         FrameExample("P2", "movie_page") { setMoviePage(it, moviePage()) },
         // Loading
-        FrameExample("16", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, pictureHosts = pictureHosts, waitsForPlayback = false)) },
+        FrameExample("16", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, waitsForPlayback = false)) },
         FrameExample("16b", "loading") { setLoading(it, LoadingState(
             mapOf(CatalogPart.CHANNELS to PartState.Done, CatalogPart.MOVIES to PartState.WaitingForPlayback,
                 CatalogPart.SERIES to PartState.WaitingForPlayback, CatalogPart.GUIDE to PartState.WaitingForPlayback),
-            canStart = true, pictureHosts = emptyList(), waitsForPlayback = true)) },
-        FrameExample("T14", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, pictureHosts = pictureHosts, waitsForPlayback = false)) },
+            canStart = true, waitsForPlayback = true)) },
+        FrameExample("T14", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, waitsForPlayback = false)) },
         FrameExample("T14b", "loading") { setLoading(it, LoadingState(
             mapOf(CatalogPart.CHANNELS to PartState.Done, CatalogPart.MOVIES to PartState.WaitingForPlayback,
                 CatalogPart.SERIES to PartState.WaitingForPlayback, CatalogPart.GUIDE to PartState.WaitingForPlayback),
-            canStart = true, pictureHosts = emptyList(), waitsForPlayback = true)) },
+            canStart = true, waitsForPlayback = true)) },
         // PIN prompt and Forgot PIN, tv
         FrameExample("09b", "pin") { setPin(it, pinEnter()) },
         FrameExample("09h", "pin") { setPin(it, pinEnter(wrong = true)) },

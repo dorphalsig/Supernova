@@ -1,6 +1,5 @@
 package app.suprnova.tablet.setup
 
-import android.icu.text.ListFormatter
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -62,7 +60,7 @@ private val Live by lazy {
         "M9.83 13.31L13.98 10.66C14.4 10.38 14.4 9.79 13.98 9.51L9.83 6.85C9.4 6.6 8.78 6.83 8.78 7.45V12.72C8.78 13.34 9.4 13.6 9.83 13.31Z")
 }
 
-/** The first load, frames T14 and T14b: a line for each part of the catalog, the way to Live TV and the notice about pictures. */
+/** The first load, frames T14 and T14b: a line for each part of the catalog and the way to Live TV. */
 @Composable
 fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -84,15 +82,11 @@ fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
                     Spacer(Modifier.height(48.dp))
                     AppButton(
                         stringResource(R.string.loading_start),
-                        onClick = {
-                            model.startLiveTv()
-                            onLiveTv()
-                        },
+                        onClick = onLiveTv,
                         modifier = Modifier.testTag("start_live_tv"), icon = Live, primary = true,
                     )
                     Note(state)
                 }
-                if (state.pictureHosts.isNotEmpty()) PictureNotice(state.pictureHosts)
             }
         }
     }
@@ -175,16 +169,4 @@ private fun Note(state: LoadingState) {
         stringResource(if (state.waitsForPlayback) R.string.loading_playback_note else R.string.loading_start_note),
         style = AppText.Small, color = AppColors.SecondText,
     )
-}
-
-@Composable
-private fun PictureNotice(hosts: List<String>) {
-    val names = ListFormatter.getInstance(LocalConfiguration.current.locales[0]).format(hosts)
-    Spacer(Modifier.height(24.dp))
-    Box(
-        Modifier.testTag("picture_notice").fillMaxWidth().background(AppColors.Raised, RoundedCornerShape(8.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Text(pluralStringResource(R.plurals.loading_picture_notice, hosts.size, names), style = AppText.Small, color = AppColors.Text)
-    }
 }

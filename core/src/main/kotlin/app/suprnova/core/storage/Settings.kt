@@ -55,7 +55,7 @@ class RealSettings(
         SettingName.PUBLIC_GUIDES, SettingName.CHANNEL_REFERENCE, SettingName.PROVIDER_PICTURES -> ON
         SettingName.DEBUG_LOG -> if (testBuild()) ON else OFF
         SettingName.SETUP_FINISHED, SettingName.PRIVACY_NOTICE_SEEN, SettingName.LOW_MEMORY_NOTICE_SEEN,
-        SettingName.PICTURE_NOTICE_SEEN, SettingName.ONLY_WITH_GUIDE, SettingName.PIN_FAILURES,
+        SettingName.ONLY_WITH_GUIDE, SettingName.PIN_FAILURES,
         -> OFF
         SettingName.ACCOUNT_IN_USE, SettingName.PROFILE_IN_USE, SettingName.PIN_WAIT_STARTED, SettingName.PIN_WAIT_BOOT -> null
     }

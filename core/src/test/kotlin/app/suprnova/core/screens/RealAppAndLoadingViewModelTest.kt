@@ -9,7 +9,6 @@ import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeAccountStore
 import app.suprnova.core.parts.FakeConnections
 import app.suprnova.core.parts.FakeGate
-import app.suprnova.core.parts.FakeHostList
 import app.suprnova.core.parts.FakeLiveStore
 import app.suprnova.core.parts.FakeLogFile
 import app.suprnova.core.parts.FakeSyncQueue
@@ -42,8 +41,6 @@ import org.junit.Test
 class RealAppAndLoadingViewModelTest {
     private val calls = Calls()
     private val settings = SettingsInMemory(calls)
-    private val noticeNeeded = MutableStateFlow<Boolean?>(null)
-    private val pictureHosts = MutableStateFlow(listOf("pictures.example"))
     private val status = MutableStateFlow(status(emptyMap()))
     private val topics = MutableStateFlow(emptyList<TopicRow>())
     private var created = 0
@@ -54,8 +51,6 @@ class RealAppAndLoadingViewModelTest {
         settings.values[SettingName.SETUP_FINISHED] = "1"
         settings.values[SettingName.ACCOUNT_IN_USE] = "5"
         settings.values[SettingName.PROFILE_IN_USE] = "2"
-        calls.set("pictureNoticeNeeded", noticeNeeded)
-        calls.set("pictureHosts", pictureHosts)
         calls.set("status", status)
         calls.set("topics", topics)
         calls.set("filter", Filter(ProfileId(2), showsAdult = false, kidsOnly = false, ageLimit = null))
@@ -74,29 +69,13 @@ class RealAppAndLoadingViewModelTest {
         }
     }
 
-    @Test fun aSeenNoticeOpensLiveTv() {
-        settings.values[SettingName.PICTURE_NOTICE_SEEN] = "1"
-        app { model ->
-            assertEquals(StartScreen.LIVE_TV, model.start.value)
-            assertFalse("deleteUnfinished" in calls.names() || "pictureNoticeNeeded" in calls.names())
-        }
-    }
-
-    @Test fun nothingShowsUntilItIsKnownWhetherTheNoticeIsNeeded() = app { model ->
-        assertEquals(StartScreen.NOTHING, model.start.value)
-        noticeNeeded.value = false
-        runCurrent()
+    // An app that was updated keeps its old row about the notice, also with 0: the notice was never seen.
+    @Test fun afterTheSetupLiveTvOpensAndTheLoadGoesOn() = app { model ->
         assertEquals(StartScreen.LIVE_TV, model.start.value)
-    }
-
-    @Test fun anUnseenNoticeOpensTheLoadingScreenAndTheLoadGoesOn() {
-        noticeNeeded.value = true
-        app { model ->
-            assertEquals(StartScreen.LOADING, model.start.value)
-            model.firstContentShown()
-            runCurrent()
-            assertEquals(listOf<Any?>(AccountId(5), SyncQueue.Reason.OPENED), calls.made.single { it.first == "start" }.second)
-        }
+        assertFalse("deleteUnfinished" in calls.names())
+        model.firstContentShown()
+        runCurrent()
+        assertEquals(listOf<Any?>(AccountId(5), SyncQueue.Reason.OPENED), calls.made.single { it.first == "start" }.second)
     }
 
     @Test fun theStoredDebugSettingReachesTheLog() {
@@ -154,22 +133,6 @@ class RealAppAndLoadingViewModelTest {
         assertFalse(model.state.value.canStart)
     }
 
-    @Test fun pictureHostsShowOnlyWhileTheNoticeIsNeeded() = loading { model ->
-        assertTrue(model.state.value.pictureHosts.isEmpty())
-        noticeNeeded.value = true
-        runCurrent()
-        assertEquals(listOf("pictures.example"), model.state.value.pictureHosts)
-        noticeNeeded.value = false
-        runCurrent()
-        assertTrue(model.state.value.pictureHosts.isEmpty())
-    }
-
-    @Test fun startingLiveTvCountsAsHavingSeenTheNotice() = loading { model ->
-        model.startLiveTv()
-        runCurrent()
-        assertTrue("pictureNoticeSeen" in calls.names())
-    }
-
     @Test fun retryLoadsThePartAgain() = loading { model ->
         model.retry(CatalogPart.SERIES)
         assertEquals(listOf<Any?>(AccountId(5), CatalogPart.SERIES), calls.made.single { it.first == "retry" }.second)
@@ -181,7 +144,7 @@ class RealAppAndLoadingViewModelTest {
 
     private fun app(block: suspend TestScope.(AppViewModel) -> Unit) = runTest(main) {
         val model = RealAppViewModel(
-            settings, FakeLogFile(calls), FakeAccountStore(calls), { FakeHostList(calls) }, FakeConnections(calls),
+            settings, FakeLogFile(calls), FakeAccountStore(calls), FakeConnections(calls),
             FakeSyncQueue(calls),
         ) { created++ }
         runCurrent()
@@ -190,7 +153,7 @@ class RealAppAndLoadingViewModelTest {
 
     private fun loading(block: suspend TestScope.(LoadingViewModel) -> Unit) = runTest(main) {
         val model = RealLoadingViewModel(
-            FakeGate(calls), settings, FakeLiveStore(calls), FakeSyncQueue(calls), FakeHostList(calls), backgroundScope,
+            FakeGate(calls), settings, FakeLiveStore(calls), FakeSyncQueue(calls),
         )
         runCurrent()
         block(model)

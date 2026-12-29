@@ -6,17 +6,14 @@ import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Scope
 import app.suprnova.core.common.SettingName
-import app.suprnova.core.hosts.HostList
 import app.suprnova.core.profiles.Gate
 import app.suprnova.core.storage.LiveStore
 import app.suprnova.core.storage.Settings
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
 import app.suprnova.core.sync.SyncQueue
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -25,20 +22,15 @@ import org.slf4j.LoggerFactory
 private val log = LoggerFactory.getLogger("screens")
 
 /**
- * The logic of the loading screen: the state of each part of the catalog, when Live TV can start, and the notice about
- * pictures.
- *
- * @param background outlives this screen, so that the seen notice is saved after the screen is left
+ * The logic of the loading screen: the state of each part of the catalog, and when Live TV can start.
  */
 class RealLoadingViewModel(
     private val gate: Gate,
     private val settings: Settings,
     private val live: LiveStore,
     private val sync: SyncQueue,
-    private val hosts: HostList,
-    private val background: CoroutineScope,
 ) : ViewModel(), LoadingViewModel {
-    private val shown = MutableStateFlow(LoadingState(emptyMap(), canStart = false, pictureHosts = emptyList(), waitsForPlayback = false))
+    private val shown = MutableStateFlow(LoadingState(emptyMap(), canStart = false, waitsForPlayback = false))
     override val state: StateFlow<LoadingState> get() = shown
 
     private var account: AccountId? = null
@@ -49,10 +41,6 @@ class RealLoadingViewModel(
                 val waits = PartState.WaitingForPlayback in status.parts.values
                 shown.update { it.copy(parts = status.parts, waitsForPlayback = waits) }
             }
-        }
-        viewModelScope.launch {
-            combine(hosts.pictureNoticeNeeded, hosts.pictureHosts) { needed, names -> if (needed == true) names else emptyList() }
-                .collect { names -> shown.update { it.copy(pictureHosts = names) } }
         }
         viewModelScope.launch { followChannels() }
     }
@@ -73,9 +61,5 @@ class RealLoadingViewModel(
 
     override fun retry(part: CatalogPart) {
         account?.let { sync.retry(it, part) }
-    }
-
-    override fun startLiveTv() {
-        background.launch { hosts.pictureNoticeSeen() }
     }
 }
