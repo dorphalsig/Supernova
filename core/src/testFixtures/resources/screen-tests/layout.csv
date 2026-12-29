@@ -137,9 +137,11 @@ frame,node,path,screen,part,area,x,y,width,height,horizontal,vertical,over,may_c
 18,9:1268,tv,player_problem,title,960x540,0.0500,0.4185,0.7292,0.0630,begin,start,,,,T65
 18,9:1268,tv,player_problem,retry,960x540,0.0500,0.6333,0.0933,0.0741,begin,start,,,,T65
 18,9:1268,tv,player_problem,browse,960x540,0.1641,0.6333,0.2073,0.0741,row,start,,,,T65
+18,9:1268,tv,player_problem,check_login,960x540,0.3923,0.6333,0.2208,0.0741,row,start,,,,S42
 18b,9:1290,tv,player_problem,title,960x540,0.0500,0.4185,0.7292,0.0630,begin,start,,,,T65
 18b,9:1290,tv,player_problem,retry,960x540,0.0500,0.6333,0.0933,0.0741,row,start,,,,T65
 18b,9:1290,tv,player_problem,browse,960x540,0.1641,0.6333,0.2073,0.0741,row,start,,,,T65
+18b,9:1290,tv,player_problem,check_login,960x540,0.3923,0.6333,0.2208,0.0741,row,start,,,,S42
 09b,5:533,tv,pin,title,960x540,0.1125,0.4889,0.3750,0.0630,begin,start,,,,T70
 09b,5:533,tv,pin,digit_1,960x540,0.1125,0.6704,0.0583,0.1185,start,start,,,,T70
 09b,5:533,tv,pin,digit_4,960x540,0.3250,0.6704,0.0583,0.1185,start,start,,,,T70
@@ -488,10 +490,12 @@ T17,68:2562,tablet,player_problem,title,1280x772,0.0187,0.7202,0.5469,0.0440,beg
 T17,68:2562,tablet,player_problem,text,1280x772,0.0187,0.7746,0.4375,0.0622,begin,end,,,800x1252 600x932 960x572,T50
 T17,68:2562,tablet,player_problem,retry,1280x772,0.0187,0.8860,0.0703,0.0518,begin,end,,,800x1252 600x932 960x572,T50
 T17,68:2562,tablet,player_problem,browse,1280x772,0.0984,0.8860,0.1555,0.0518,row,end,,,800x1252 600x932 960x572,T50
+T17,68:2562,tablet,player_problem,check_login,1280x772,0.2633,0.8860,0.1656,0.0518,row,end,,,800x1252 600x932 960x572,S42
 T17b,68:2583,tablet,player_problem,title,1280x772,0.0187,0.7202,0.5469,0.0440,begin,end,,,800x1252 600x932 960x572,T50
 T17b,68:2583,tablet,player_problem,text,1280x772,0.0187,0.7746,0.4375,0.0622,begin,end,,,800x1252 600x932 960x572,T50
 T17b,68:2583,tablet,player_problem,retry,1280x772,0.0187,0.8860,0.0703,0.0518,begin,end,,,800x1252 600x932 960x572,T50
 T17b,68:2583,tablet,player_problem,browse,1280x772,0.0984,0.8860,0.1555,0.0518,row,end,,,800x1252 600x932 960x572,T50
+T17b,68:2583,tablet,player_problem,check_login,1280x772,0.2633,0.8860,0.1656,0.0518,row,end,,,800x1252 600x932 960x572,S42
 T16d,82:3105,tablet,player_locked,title,1280x772,0.0187,0.7927,0.5469,0.0440,begin,end,,,800x1252 600x932 960x572,T50
 T16d,82:3105,tablet,player_locked,back,1280x772,0.0187,0.8860,0.0688,0.0518,begin,end,,,800x1252 600x932 960x572,T50
 T20,72:2639,tablet,settings_account,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,960x572,T71
