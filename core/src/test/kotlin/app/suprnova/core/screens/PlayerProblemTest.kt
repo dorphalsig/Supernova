@@ -107,7 +107,7 @@ class PlayerProblemTest {
     )
 
     @Test fun loginUnreadable() =
-        check(stopped(StopCause.LoginUnreadable), R.string.player_unreadable_title, R.string.player_unreadable_text, RETRY, BACK)
+        check(stopped(StopCause.LoginUnreadable), R.string.player_unreadable_title, R.string.player_unreadable_text, RETRY, BACK, CHECK_LOGIN)
 
     // Movies
 

@@ -89,7 +89,7 @@ class PinAndSettingsViewModelTest {
         LogOutput.detach()
     }
 
-    private fun pinModel() = RealPinViewModel(gate, passes)
+    private fun pinModel() = RealPinViewModel(gate, passes, preferences, FakeAccountStore(calls), FakeSyncQueue(calls))
 
     private fun settingsModel() = RealSettingsViewModel(
         gate, passes, preferences, FakeAccountStore(calls), FakeVault(calls), FakeSyncQueue(calls), FakeServers(calls),
