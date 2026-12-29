@@ -38,6 +38,8 @@
     <string name="common_time_range">%1$s – %2$s</string>
     <string name="common_name_count">%1$s (%2$s)</string>
     <string name="common_minutes">%1$s min</string>
+    <string name="common_hours">%1$s h</string>
+    <string name="common_hours_minutes">%1$s h %2$s min</string>
 
     <!-- common: problems with the provider and the login -->
     <string name="common_provider_not_answering">Your provider isn’t answering</string>
@@ -208,6 +210,11 @@
     <string name="movies_loading">Your movies are still loading. This can take a few minutes.</string>
     <string name="movies_failed">Your movies could not be loaded. The app tries again by itself.</string>
     <string name="movies_none">Your provider has no movies.</string>
+
+    <!-- movie page -->
+    <string name="movie_page_cast">With %1$s</string>
+    <string name="movie_page_failed">The description could not be loaded.</string>
+    <string name="movie_page_gone">This movie is no longer available.</string>
 
     <!-- live -->
     <string name="live_now">Now</string>

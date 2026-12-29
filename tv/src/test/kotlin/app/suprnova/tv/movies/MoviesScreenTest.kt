@@ -119,8 +119,7 @@ class MoviesScreenTest : ScreenChecks() {
 
     @Test
     fun theActionsAreThoseOfTheTable() {
-        // N397 opens the model of the movie page, which S06 writes.
-        checkNavigation(Device.TV, "S05", only = { it.id != "N397" }) { AppOnMovies() }
+        checkNavigation(Device.TV, "S05") { AppOnMovies() }
         checkNavigation(Device.TV, "S09") { AppOnMovies() }
     }
 
@@ -354,11 +353,12 @@ private class AppOnMovies : AppUnderTest {
 
     /** The calls of all models in the order in which they were first seen: each model adds to the end. */
     private val seen = mutableListOf<String>()
-    private val taken = IntArray(3)
+    private val taken = IntArray(4)
 
     override fun calls(): List<String> {
         val sources = listOf(
-            models.liveTvModel.calls, models.moviesModel.calls.map { "MoviesViewModel.$it" }, models.pinModel.calls.map { "PinViewModel.$it" },
+            models.liveTvModel.calls, models.moviesModel.calls.map { "MoviesViewModel.$it" },
+            models.moviePageModel.calls.map { "MoviePageViewModel.$it" }, models.pinModel.calls.map { "PinViewModel.$it" },
         )
         sources.forEachIndexed { index, calls ->
             seen += calls.drop(taken[index])

@@ -61,7 +61,12 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
         "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false, null, emptyList(), emptyList())),
     )
 
+    private val moviePage = model<MoviePageViewModel>(
+        "moviePage", "getState" to MutableStateFlow(MoviePageState(null, null, reading = true, problem = null)),
+    )
+
     @Composable override fun app() = app
+    @Composable override fun moviePage() = moviePage
     @Composable override fun movies() = movies
     @Composable override fun setup() = setup
     @Composable override fun loading() = loading

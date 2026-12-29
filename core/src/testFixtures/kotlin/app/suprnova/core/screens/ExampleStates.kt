@@ -4,6 +4,7 @@ import app.suprnova.core.R
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AccountStatus
 import app.suprnova.core.common.LogoSource
+import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.PosterSource
 import app.suprnova.core.catalog.MovieName
@@ -216,6 +217,24 @@ object ExampleStates {
         language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"),
     )
 
+    private const val PLOT = "After her father’s funeral, a shipping clerk inherits a warehouse full of folded paper boats, " +
+        "each one dated and addressed to someone still living in the city."
+
+    /** Longer than three lines on the TV, so that its plot can take the focus, as before the buttons of the player. */
+    private const val LONG_PLOT = "$PLOT She sets out to deliver them one by one, and learns that every boat is an answer to a " +
+        "question that somebody in the harbor stopped asking long ago."
+
+    /** The page of an invented movie with every fact, without pictures. */
+    fun moviePage(plot: String? = PLOT): MoviePageState = MoviePageState(
+        MovieCard(MovieId(1), MovieName("Paper Harbor", null, 2024, null), 2024, "Drama", 7.0, PosterSource(ACCOUNT, null, "Paper Harbor")),
+        MovieDetails(
+            plot, cast = "Ilse Marant, Teo Vance and Noor Adeyi", genre = "Drama, Mystery", year = 2024, rating = 7.4,
+            seconds = 6600, picture = null, backdrop = null, extension = "mkv",
+        ),
+        reading = false, problem = null,
+    )
+
+    private fun setMoviePage(m: FakeViewModels, state: MoviePageState) { m.moviePageModel.state.value = state }
     private fun setMovies(m: FakeViewModels, state: MoviesState) { m.moviesModel.state.value = state }
     private fun setLive(m: FakeViewModels, state: LiveTvState) { m.liveTvModel.state.value = state }
     private fun setPlayer(m: FakeViewModels, state: PlayerScreenState) { m.playerModel.state.value = state }
@@ -256,6 +275,10 @@ object ExampleStates {
         // Movies
         FrameExample("10", "movies") { setMovies(it, movieWall) },
         FrameExample("T9", "movies") { setMovies(it, movieWall) },
+        // Movie page
+        FrameExample("04", "movie_page") { setMoviePage(it, moviePage(LONG_PLOT)) },
+        FrameExample("T3", "movie_page") { setMoviePage(it, moviePage()) },
+        FrameExample("P2", "movie_page") { setMoviePage(it, moviePage()) },
         // Loading
         FrameExample("16", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, pictureHosts = pictureHosts, waitsForPlayback = false)) },
         FrameExample("16b", "loading") { setLoading(it, LoadingState(

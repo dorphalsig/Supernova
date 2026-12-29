@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import app.suprnova.core.common.Feature
+import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.Scope
 import app.suprnova.core.playback.VideoArea
 import app.suprnova.core.profiles.Purpose
@@ -87,6 +88,12 @@ class FakeMoviesViewModel(initial: MoviesState = MoviesState(
     override fun open() = call("open()")
     override fun showMore() = call("showMore()")
     override fun chooseLanguage(language: String?) = call("chooseLanguage($language)")
+}
+
+class FakeMoviePageViewModel(initial: MoviePageState = MoviePageState(null, null, reading = true, problem = null)) :
+    MoviePageViewModel, CallRecorder() {
+    override val state = MutableStateFlow(initial)
+    override fun open(movie: MovieId) = call("open($movie)")
 }
 
 class FakeScheduleViewModel(initial: ScheduleState? = null) : ScheduleViewModel, CallRecorder() {
@@ -171,6 +178,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     val loadingModel = FakeLoadingViewModel()
     val liveTvModel = FakeLiveTvViewModel(ExampleStates.placeholderLiveTv)
     val moviesModel = FakeMoviesViewModel()
+    val moviePageModel = FakeMoviePageViewModel()
     val scheduleModel = FakeScheduleViewModel()
     val playerModel = FakePlayerViewModel(ExampleStates.placeholderPlayer)
     val pinModel = FakePinViewModel()
@@ -181,6 +189,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     @Composable override fun loading(): LoadingViewModel = loadingModel
     @Composable override fun liveTv(): LiveTvViewModel = liveTvModel
     @Composable override fun movies(): MoviesViewModel = moviesModel
+    @Composable override fun moviePage(): MoviePageViewModel = moviePageModel
     @Composable override fun schedule(): ScheduleViewModel = scheduleModel
     @Composable override fun player(): PlayerViewModel = playerModel
     @Composable override fun pin(): PinViewModel = pinModel

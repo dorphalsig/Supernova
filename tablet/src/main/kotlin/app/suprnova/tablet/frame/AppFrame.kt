@@ -163,7 +163,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                             onSettings = { rules.openSettings(null, atRegions = false) },
                         ) {
                             // The tablet has no side menu.
-                            screens.movies(model, { rules.openMovie() }, {}, { pages.backToLiveTv() })
+                            screens.movies(model, { rules.openMovie(it) }, {}, { pages.backToLiveTv() })
                         }
                     }
                 }
