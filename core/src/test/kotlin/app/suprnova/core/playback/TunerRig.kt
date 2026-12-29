@@ -95,6 +95,9 @@ internal class TunerRig(
     /** How far the clock goes with each step of work. */
     var stepMillis = STEP_MILLIS
 
+    /** How long [until] waits, in real time. */
+    var limitSeconds = REAL_LIMIT_SECONDS
+
     /** Every state in order. */
     val states = mutableListOf<PlayerState>()
 
@@ -173,7 +176,7 @@ internal class TunerRig(
 
     /** Lets the player and the tuner work until [condition] is true. Their clock runs faster than the real one. */
     fun until(what: String, condition: () -> Boolean) {
-        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(REAL_LIMIT_SECONDS)
+        val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(limitSeconds)
         while (!condition()) {
             if (System.nanoTime() > end) fail("waited in vain for: $what. State: ${tuner.state.value}, movie: ${movies.state.value}, ${movies.progress.value}, provider: ${provider.requests}")
             work()

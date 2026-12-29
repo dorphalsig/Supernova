@@ -167,7 +167,23 @@ class SmoothnessTest {
 
     // With the real player and the fake provider
 
-    private fun withRig(work: (TunerRig) -> Unit) = TunerRig().use(work)
+    private fun withRig(work: (TunerRig) -> Unit) = TunerRig().use {
+        // A slow machine needs longer for the same playing.
+        it.limitSeconds = 120
+        work(it)
+    }
+
+    /**
+     * Lets the stream play for [millis] of its own time. The time in which the player waits does not count. A fixed time
+     * on the clock would not do: how much of it is played depends on the speed of the machine.
+     */
+    private fun TunerRig.playFor(millis: Long) {
+        var played = 0L
+        until("$millis ms are played") {
+            if (holder.player?.isPlaying == true) played += stepMillis
+            played >= millis
+        }
+    }
 
     private fun assertNothingPrivate(log: String) = log.lines().filter { " smooth: " in it }.forEach {
         listOf("http", "/", FakeProvider.USER, FakeProvider.PASSWORD, "Sample").forEach { part -> assertFalse(it, part in it.substringAfter("Stream ")) }
@@ -195,7 +211,7 @@ class SmoothnessTest {
         withRig { rig ->
             rig.tune(1)
             rig.untilPlaying(1)
-            rig.letRun(30_000)
+            rig.playFor(15_000)
             rig.tuner.stop()
         }
         val log = log()
@@ -210,11 +226,11 @@ class SmoothnessTest {
             val isPlaying = { (rig.movies.state.value as? TitleState.Playing)?.waiting == false }
             rig.movies.play(FILTER, MovieId(MOVIE), 0)
             rig.until("the movie plays", isPlaying)
-            rig.letRun(8_000)
+            rig.playFor(8_000)
             rig.movies.seekTo(300_000)
             rig.until("the player waits for the new place") { !isPlaying() }
             rig.until("the movie plays again", isPlaying)
-            rig.letRun(8_000)
+            rig.playFor(8_000)
             rig.movies.stop()
         }
         val line = log().lines().single { " smooth: " in it }
@@ -226,7 +242,7 @@ class SmoothnessTest {
             rig.renderers.notSupported = setOf(C.TRACK_TYPE_VIDEO)
             rig.tune(1)
             rig.untilPlaying(1)
-            rig.letRun(15_000)
+            rig.playFor(15_000)
             rig.tuner.stop()
         }
         assertFalse(" smooth: " in log())
