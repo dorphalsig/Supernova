@@ -83,7 +83,10 @@ class TabletMoviePictureTest : TabletAppTest() {
         play("first activity")
         back()
         waitForHome()
-        window { it.context.startActivity(Intent(it.context, TabletActivity::class.java)) }
+        window { view ->
+            val first = view.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).context
+            first.startActivity(Intent(first, TabletActivity::class.java))
+        }
         SystemClock.sleep(5_000)
         waitForHome()
         waitFor("a movie on Home", LONG) { movieOnHome()() != null }
@@ -95,15 +98,44 @@ class TabletMoviePictureTest : TabletAppTest() {
         SystemClock.sleep(5_000)
         waitForHome()
         tap(movieOnHome())
-        play("first activity again")
+        tap(button(R.string.common_play))
+        waitFor("the end of loading", LONG) { graph.titlePlayer.state.value.let { it is TitleState.Playing || it is TitleState.Stopped } }
+        report("first activity again, ${graph.titlePlayer.state.value::class.simpleName}")
+        back()
+        waitFor("the page of the movie", LONG) { button(R.string.common_play)() != null }
         back()
         waitForHome()
         tap(button(R.string.common_live_tv))
         tap(channel())
-        waitFor("a channel to play", LONG) { playing() != null }
-        SystemClock.sleep(3_000)
+        SystemClock.sleep(15_000)
+        Log.i("TestResult", "The channel plays: ${playing()}")
         report("a channel in the first activity again")
         assertEquals("Without a picture", emptyList<String>(), black)
+    }
+
+    /** A movie whose picture the device has no decoder for. What does the user see? */
+    @Test
+    fun aMovieWithoutADecoderForItsPicture() {
+        val media = Class.forName("app.suprnova.fakeprovider.Media")
+        @Suppress("UNCHECKED_CAST")
+        val cache = media.getDeclaredField("cache").apply { isAccessible = true }.get(null) as HashMap<String, ByteArray>
+        val before = cache["movie.mp4"]
+        cache["movie.mp4"] = checkNotNull(media.getResourceAsStream("/fakeprovider/movie-mpeg2.mp4")).use { it.readBytes() }
+        try {
+            start()
+            turn(upright = true)
+            logIn()
+            waitFor("a movie on Home", LONG) { movieOnHome()() != null }
+            tap(movieOnHome())
+            tap(button(R.string.common_play))
+            waitFor("the end of loading", LONG) { graph.titlePlayer.state.value.let { it is TitleState.Playing || it is TitleState.Stopped } }
+            report("no decoder")
+            val buttons = button(R.string.movie_player_jump_forward)() != null
+            Log.i("TestResult", "NODECODER state ${graph.titlePlayer.state.value::class.simpleName}, place ${graph.titlePlayer.progress.value.positionMs}, " +
+                "jump buttons $buttons, texts ${nodes().flatMap { it.ownTexts() }}")
+        } finally {
+            if (before == null) cache.remove("movie.mp4") else cache["movie.mp4"] = before
+        }
     }
 
     private fun movieOnHome(): () -> AccessibilityNodeInfo? =

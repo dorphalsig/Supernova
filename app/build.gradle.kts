@@ -63,6 +63,7 @@ dependencies {
     testImplementation(project(":fakeprovider"))
     // For the start test, which opens the database with Android's SQLite.
     testImplementation(libs.room.runtime)
+    testImplementation(libs.media3.exoplayer)
     debugImplementation(libs.compose.ui.test.manifest)
 
     androidTestImplementation(libs.bundles.device.test)
