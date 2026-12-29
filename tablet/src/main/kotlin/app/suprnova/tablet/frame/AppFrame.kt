@@ -23,6 +23,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import app.suprnova.core.common.Feature
+import app.suprnova.core.common.MovieId
+import app.suprnova.core.screens.MoviesViewModel
+import app.suprnova.tablet.movies.MoviesScreen
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.screens.FrameRules
 import app.suprnova.core.screens.LiveTvViewModel
@@ -55,6 +58,8 @@ internal class Screens(
             events.onLeaveApp,
         )
     },
+    val movies: @Composable (MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) -> Unit =
+        { model, movie, menu, back -> MoviesScreen(model, movie, menu, back) },
     val schedule: @Composable (ScheduleViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> ScheduleScreen(model, player, back) },
     val player: @Composable (PlayerViewModel, Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) -> Unit =
@@ -123,7 +128,10 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                     val activity = LocalActivity.current
                     PageBox(Page.LIVE_TV) {
                         MainNavigation(
+                            onMoviesPage = false,
                             withSettings = Feature.SETTINGS in models.features,
+                            onLiveTv = {},
+                            onMovies = { rules.openMovies(liveTv) },
                             onSettings = { rules.openSettings(liveTv, atRegions = false) },
                         ) {
                             screens.liveTv(
@@ -142,6 +150,24 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         }
                     }
                 }
+                composable(Page.MOVIES) {
+                    val model = models.movies()
+                    LaunchedEffect(model) { rules.loadMovies(model) }
+                    PageBox(Page.MOVIES) {
+                        MainNavigation(
+                            onMoviesPage = true,
+                            withSettings = Feature.SETTINGS in models.features,
+                            onLiveTv = { pages.backToLiveTv() },
+                            onMovies = {},
+                            // Live TV was left on the way to Movies.
+                            onSettings = { rules.openSettings(null, atRegions = false) },
+                        ) {
+                            // The tablet has no side menu.
+                            screens.movies(model, { rules.openMovie() }, {}, { pages.backToLiveTv() })
+                        }
+                    }
+                }
+                composable(Page.MOVIE_PAGE) { PageBox(Page.MOVIE_PAGE) { NotBuilt() } }
                 composable(Page.SCHEDULE) {
                     val model = models.schedule()
                     LaunchedEffect(model) { rules.loadSchedule(model) }

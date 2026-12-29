@@ -625,3 +625,55 @@ P4g,72:5535,tablet,settings_servers,menu_live_tv,800x1252,0.0000,0.9393,0.5000,0
 P4g,72:5535,tablet,settings_servers,menu_settings,800x1252,0.5000,0.9393,0.5000,0.0447,end_half,end,,,600x932,T71
 P4g,72:5535,tablet,settings_servers,host_1,800x1252,0.0300,0.0799,0.9400,0.0511,fill,start,,yes,600x932,T71
 P4g,72:5535,tablet,settings_servers,host_2,800x1252,0.0300,0.1310,0.9400,0.0511,fill,start,,yes,600x932,T71
+10,7:777,tv,movies,side_menu,960x540,0.0000,0.0000,0.1000,1.0000,start,fill,,,,S05
+10,7:777,tv,movies,title,960x540,0.1125,0.0630,0.0677,0.0481,begin,start,,,,S05
+10,7:777,tv,movies,language,960x540,0.1969,0.0519,0.1073,0.0741,row,start,,,,S09
+10,7:777,tv,movies,movie_1,960x540,0.1125,0.8778,0.1292,0.4333,row,row,,,,S05
+10,7:777,tv,movies,movie_2,960x540,0.2625,0.8778,0.1292,0.4333,row,row,,,,S05
+10,7:777,tv,movies,continue_title,960x540,0.1125,0.4296,0.1740,0.0481,begin,row,,,,S08
+10,7:777,tv,movies,continue_1,960x540,0.1125,0.4926,0.2042,0.2926,row,row,,,,S08
+10,7:777,tv,movies,continue_2,960x540,0.3375,0.4926,0.2042,0.2926,row,row,,,,S08
+10c,23:2358,tv,movie_languages,panel,960x540,0.5958,0.0000,0.4042,1.0000,end,fill,yes,,,S09
+10c,23:2358,tv,movie_languages,title,960x540,0.6292,0.0593,0.1292,0.0630,row,start,yes,,,S09
+10c,23:2358,tv,movie_languages,language_1,960x540,0.6294,0.1559,0.3209,0.0891,end,start,yes,,,S09
+10c,23:2358,tv,movie_languages,language_2,960x540,0.6292,0.2556,0.3208,0.0889,end,start,yes,,,S09
+T9,46:2695,tablet,movies,rail,1280x772,0.0000,0.0000,0.0750,1.0000,start,fill,,,800x1252 600x932 960x572,S05
+T9,46:2695,tablet,movies,title,1280x772,0.0938,0.0233,0.0508,0.0337,begin,start,,,800x1252 600x932 960x572,S05
+T9,46:2695,tablet,movies,language,1280x772,0.1594,0.0142,0.0805,0.0518,row,start,,,800x1252 600x932 960x572,S09
+T9,46:2695,tablet,movies,movie_1,1280x772,0.0938,0.6969,0.0969,0.3031,row,row,,,960x572,S05
+T9,46:2695,tablet,movies,movie_2,1280x772,0.2062,0.6969,0.0969,0.3031,row,row,,,960x572,S05
+T9,46:2695,tablet,movies,continue_title,1280x772,0.0938,0.3679,0.1305,0.0337,begin,row,,,960x572,S08
+T9,46:2695,tablet,movies,continue_1,1280x772,0.0938,0.4145,0.1531,0.2047,row,row,,,960x572,S08
+04,4:189,tv,movie_page,title,960x540,0.0500,0.0741,0.2500,0.0852,begin,start,,yes,,S06
+04,4:189,tv,movie_page,facts,960x540,0.0500,0.1741,0.4083,0.0444,begin,start,,,,S06
+04,4:189,tv,movie_page,plot,960x540,0.0500,0.2296,0.5208,0.1333,start,start,,yes,,S06
+04,4:189,tv,movie_page,cast,960x540,0.0500,0.3778,0.6250,0.0444,begin,start,,yes,,S06
+04,4:189,tv,movie_page,poster,960x540,0.7833,0.0741,0.1651,0.5074,end,start,,,,S06
+04,4:189,tv,movie_page,resume,960x540,0.0502,0.4556,0.2022,0.0741,begin,start,,,,S08
+T3,38:2937,tablet,movie_page,back,1280x772,0.0156,0.0104,0.0375,0.0622,start,start,,,960x572,S06
+T3,38:2937,tablet,movie_page,poster,1280x772,0.0563,0.1710,0.2500,0.7157,start,start,,,960x572,S06
+T3,38:2937,tablet,movie_page,title,1280x772,0.3375,0.1710,0.2109,0.0674,begin,start,,yes,960x572,S06
+T3,38:2937,tablet,movie_page,facts,1280x772,0.3375,0.2513,0.3148,0.0311,begin,start,,,960x572,S06
+T3,38:2937,tablet,movie_page,plot,1280x772,0.3375,0.2979,0.5000,0.0622,begin,start,,,960x572,S06
+T3,38:2937,tablet,movie_page,cast,1280x772,0.3375,0.3756,0.2492,0.0311,begin,start,,yes,960x572,S06
+T3,38:2937,tablet,movie_page,resume,1280x772,0.3375,0.4534,0.1523,0.0518,begin,start,,,960x572,S08
+P2,46:3551,tablet,movie_page,back,800x1252,0.0250,0.0064,0.0600,0.0383,start,start,,,600x932,S06
+P2,46:3551,tablet,movie_page,poster,800x1252,0.0300,0.0671,0.3000,0.3307,start,start,,,600x932,S06
+P2,46:3551,tablet,movie_page,title,800x1252,0.0300,0.4169,0.3375,0.0415,begin,start,,yes,600x932,S06
+P2,46:3551,tablet,movie_page,facts,800x1252,0.0300,0.4665,0.5038,0.0192,begin,start,,,600x932,S06
+P2,46:3551,tablet,movie_page,plot,800x1252,0.0300,0.4952,0.9000,0.0383,begin,start,,,600x932,S06
+P2,46:3551,tablet,movie_page,cast,800x1252,0.0300,0.5431,0.3987,0.0192,begin,start,,yes,600x932,S06
+P2,46:3551,tablet,movie_page,resume,800x1252,0.0300,0.5911,0.2437,0.0319,begin,start,,,600x932,S08
+12,8:773,tv,movie_player,title,960x540,0.0500,0.0519,0.2031,0.0630,begin,start,,yes,,S07
+12,8:773,tv,movie_player,place,960x540,0.0500,0.7259,0.0375,0.0370,begin,end,,,,S07
+12,8:773,tv,movie_player,time_bar,960x540,0.1042,0.7407,0.7833,0.0074,fill,end,,,,S07
+12,8:773,tv,movie_player,length,960x540,0.8875,0.7259,0.0625,0.0370,end,end,,,,S07
+12,8:773,tv,movie_player,jump_back,960x540,0.1042,0.8000,0.0417,0.0741,row,end,,,,S07
+12,8:773,tv,movie_player,pause,960x540,0.1583,0.8000,0.0417,0.0741,row,end,,,,S07
+12,8:773,tv,movie_player,jump_forward,960x540,0.2125,0.8000,0.0417,0.0741,row,end,,,,S07
+T4,38:2993,tablet,movie_player,back,1280x772,0.0156,0.0052,0.0375,0.0622,start,start,,,800x1252 600x932 960x572,S07
+T4,38:2993,tablet,movie_player,title,1280x772,0.0625,0.0026,0.1523,0.0466,begin,start,,yes,800x1252 600x932 960x572,S07
+T4,38:2993,tablet,movie_player,jump_back,1280x772,0.4000,0.4456,0.0437,0.0725,center,center,,,800x1252 600x932 960x572,S07
+T4,38:2993,tablet,movie_player,pause,1280x772,0.4688,0.4301,0.0625,0.1036,center,center,,,800x1252 600x932 960x572,S07
+T4,38:2993,tablet,movie_player,jump_forward,1280x772,0.5563,0.4456,0.0437,0.0725,center,center,,,800x1252 600x932 960x572,S07
+T4,38:2993,tablet,movie_player,place,1280x772,0.0187,0.9016,0.0719,0.0259,begin,end,,,800x1252 600x932 960x572,S07

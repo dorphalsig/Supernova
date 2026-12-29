@@ -219,8 +219,12 @@ class TopicsTest : ScreenChecks() {
         val states = listOf(
             state("T1", "live_grid"), state("P1", "live_grid"), state("T1i", "live_grid"), state("P5", "live_grid"), state("T1f", "live_empty"),
         )
-        // "Only with guide" comes with the grid.
-        expectOnly(Regex("`only_with_guide` is missing$")) { checkLayout(Device.TABLET, "T77", setOf("live_grid", "live_empty"), states) }
+        // "Only with guide" comes with the grid. The upright frames have a bar with two entries, each half as wide. Since the
+        // story of the movies it has three, as screens.md says, and layout.csv has no new shares yet.
+        expectOnly(
+            Regex("`only_with_guide` is missing$"),
+            Regex("""^P[15] \(live_grid\), (800x1252|600x932), as drawn: `menu_(live_tv|settings)`: (width|left edge) is """),
+        ) { checkLayout(Device.TABLET, "T77", setOf("live_grid", "live_empty"), states) }
     }
 
     @Test

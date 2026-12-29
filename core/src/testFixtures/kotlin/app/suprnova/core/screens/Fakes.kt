@@ -79,6 +79,13 @@ class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder(
     override fun leave() = call("leave()")
 }
 
+class FakeMoviesViewModel(initial: MoviesState = MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), hasMore = false)) :
+    MoviesViewModel, CallRecorder() {
+    override val state = MutableStateFlow(initial)
+    override fun open() = call("open()")
+    override fun showMore() = call("showMore()")
+}
+
 class FakeScheduleViewModel(initial: ScheduleState? = null) : ScheduleViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)
     override fun open(title: TitleId, list: OpenList) = call("open($title, $list)")
@@ -160,6 +167,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     val setupModel = FakeSetupViewModel()
     val loadingModel = FakeLoadingViewModel()
     val liveTvModel = FakeLiveTvViewModel(ExampleStates.placeholderLiveTv)
+    val moviesModel = FakeMoviesViewModel()
     val scheduleModel = FakeScheduleViewModel()
     val playerModel = FakePlayerViewModel(ExampleStates.placeholderPlayer)
     val pinModel = FakePinViewModel()
@@ -169,6 +177,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     @Composable override fun setup(): SetupViewModel = setupModel
     @Composable override fun loading(): LoadingViewModel = loadingModel
     @Composable override fun liveTv(): LiveTvViewModel = liveTvModel
+    @Composable override fun movies(): MoviesViewModel = moviesModel
     @Composable override fun schedule(): ScheduleViewModel = scheduleModel
     @Composable override fun player(): PlayerViewModel = playerModel
     @Composable override fun pin(): PinViewModel = pinModel

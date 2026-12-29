@@ -228,17 +228,35 @@ class AppFrameTest {
     }
 
     @Test
-    fun theOpenMenuKeepsTheFocusUpAndDownReachBothEntries() {
+    fun theOpenMenuKeepsTheFocusUpAndDownReachAllEntries() {
         railInLiveTv = true
         show(FakeModels())
         run { live.onMenu() }
         compose.onNodeWithTag("menu_live_tv").performKeyInput { pressKey(Key.DirectionDown) }
+        compose.onNodeWithTag("menu_movies").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithTag("menu_settings").assertIsFocused().performKeyInput {
             pressKey(Key.DirectionLeft)
             pressKey(Key.DirectionDown)
         }
         compose.onNodeWithTag("menu_settings").assertIsFocused().performKeyInput { pressKey(Key.DirectionUp) }
-        compose.onNodeWithTag("menu_live_tv").assertIsFocused()
+        compose.onNodeWithTag("menu_movies").assertIsFocused()
+    }
+
+    @Test
+    fun moviesLeadsBackToLiveTvByItsMenu() {
+        railInLiveTv = true
+        val models = show(FakeModels())
+        run { live.onMenu() }
+        choose("menu_movies")
+        assertPage("movies")
+        models.called("liveTv.leave", "movies.open")
+        models.calls.clear()
+        // Without movies the page still has the focus, so Left opens the menu.
+        compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+        compose.waitForIdle()
+        choose("menu_live_tv")
+        assertPage("live_tv")
+        models.called()
     }
 
     @Test
@@ -402,7 +420,7 @@ class AppFrameTest {
                         2 -> ShowMenuRail()
                     }
                     Box(Modifier.testTag("content").focusRequester(focus).focusable().size(10.dp))
-                    MainMenu(rail, false, true, {}, {}, {})
+                    MainMenu(rail, false, true, onMoviesPage = false, {}, {}, {}, {})
                 }
             }
         }

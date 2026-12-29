@@ -17,6 +17,7 @@ interface ViewModels {                         // RealViewModels in core/graph, 
     @Composable fun setup(): SetupViewModel
     @Composable fun loading(): LoadingViewModel
     @Composable fun liveTv(): LiveTvViewModel
+    @Composable fun movies(): MoviesViewModel
     @Composable fun schedule(): ScheduleViewModel
     @Composable fun player(): PlayerViewModel
     @Composable fun pin(): PinViewModel

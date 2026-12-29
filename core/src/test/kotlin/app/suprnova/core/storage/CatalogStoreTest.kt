@@ -3,6 +3,7 @@ package app.suprnova.core.storage
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AdultField
 import app.suprnova.core.common.CategoryEntry
@@ -30,7 +31,7 @@ class CatalogStoreTest {
         override suspend fun weekly(): Written<Unit> = Written.Ok(Unit)
         override suspend fun freeSpace() = false
     }
-    private val catalog = RealCatalogStore(data.database, cleanup, Dispatchers.Default) { time }
+    private val catalog = RealCatalogStore(data.database, cleanup, RealMovieTitles(), Dispatchers.Default) { time }
     private val account = AccountId(1)
 
     @Before
@@ -288,5 +289,26 @@ class CatalogStoreTest {
         }
         val entries = List(200) { entry(it + 1L, name = "x".repeat(1_000)) }
         assertEquals(Written.StorageFull, catalog.saveEntries(account, ListType.LIVE, entries))
+    }
+
+    @Test
+    fun aMovieWithoutATimeIsStoredAs0() = runBlocking {
+        categories("a", type = ListType.MOVIE)
+        save(entry(1).copy(added = null), type = ListType.MOVIE)
+        save(entry(2).copy(added = null))
+        assertEquals(listOf(listOf("0"), listOf(null)), data.rows("SELECT added FROM listing ORDER BY type DESC"))
+    }
+
+    @Test
+    fun adultCategoriesOfMoviesAndSeriesAreMarkedAndThoseOfChannelsNot() = runBlocking {
+        for (type in ListType.entries) {
+            catalog.saveCategories(account, type, listOf(CategoryEntry("x", "XXX"), CategoryEntry("s", "Adult Swim")))
+            // A category that only an entry names.
+            save(entry(10, "18+"), type = type)
+        }
+        val adult = data.rows("SELECT type, provider_id FROM category WHERE adult = 1 ORDER BY type, provider_id")
+        assertEquals(listOf(listOf("1", "18+"), listOf("1", "x"), listOf("2", "18+"), listOf("2", "x")), adult)
+        catalog.saveCategories(account, ListType.MOVIE, listOf(CategoryEntry("x", "Drama")))
+        assertEquals(listOf(listOf("0")), data.rows("SELECT adult FROM category WHERE type = 1 AND provider_id = 'x'"))
     }
 }

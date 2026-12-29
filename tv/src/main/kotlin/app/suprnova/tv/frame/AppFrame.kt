@@ -26,6 +26,9 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import app.suprnova.core.common.Feature
+import app.suprnova.core.common.MovieId
+import app.suprnova.core.screens.MoviesViewModel
+import app.suprnova.tv.movies.MoviesScreen
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.screens.FrameRules
 import app.suprnova.core.screens.LiveTvViewModel
@@ -58,6 +61,8 @@ internal class Screens(
             events.onLeaveApp,
         )
     },
+    val movies: @Composable (MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) -> Unit =
+        { model, movie, menu, back -> MoviesScreen(model, movie, menu, back) },
     val schedule: @Composable (ScheduleViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> ScheduleScreen(model, player, back) },
     val player: @Composable (PlayerViewModel, Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) -> Unit =
@@ -114,7 +119,8 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
         // The menu closes, then the rules take over.
         fun openSettings(atRegions: Boolean) {
             menuOpen = false
-            rules.openSettings(liveTv, atRegions)
+            // Away from Live TV the channel has stopped already.
+            rules.openSettings(liveTv.takeIf { current == Page.LIVE_TV }, atRegions)
         }
 
         CompositionLocalProvider(LocalMenuRail provides rail) {
@@ -153,6 +159,14 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                                 )
                             }
                         }
+                        composable(Page.MOVIES) {
+                            val model = models.movies()
+                            LaunchedEffect(model) { rules.loadMovies(model) }
+                            PageBox(Page.MOVIES) {
+                                screens.movies(model, { rules.openMovie() }, { menuOpen = true }, { pages.backToLiveTv() })
+                            }
+                        }
+                        composable(Page.MOVIE_PAGE) { PageBox(Page.MOVIE_PAGE) { NotBuilt() } }
                         composable(Page.SCHEDULE) {
                             val model = models.schedule()
                             LaunchedEffect(model) { rules.loadSchedule(model) }
@@ -184,8 +198,8 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                 if (current == Page.PLAYER) {
                     PlayerPage(models, screens, rules, onBack = { rules.closePlayer(liveTv) })
                 }
-                // Only Live TV has the side menu on the TV.
-                if (current == Page.LIVE_TV) {
+                // Only Live TV and Movies have the side menu on the TV.
+                if (current == Page.LIVE_TV || current == Page.MOVIES) {
                     fun close() {
                         menuOpen = false
                         pageFocus.requestFocus()
@@ -195,7 +209,9 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         rail = rail,
                         open = menuOpen,
                         withSettings = Feature.SETTINGS in models.features,
-                        onLiveTv = ::close,
+                        onMoviesPage = current == Page.MOVIES,
+                        onLiveTv = { if (current == Page.LIVE_TV) close() else pages.backToLiveTv() },
+                        onMovies = { if (current == Page.MOVIES) close() else rules.openMovies(liveTv) },
                         onSettings = { openSettings(atRegions = false) },
                         onClose = ::close,
                     )

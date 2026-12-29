@@ -17,6 +17,7 @@ On a fresh Ubuntu machine, as root:
 | Tests of one module | `./gradlew :core:testDebugUnitTest` |
 | Start the emulator (26: Android 8 TV, 36: Android 16 tablet) | `scripts/emulator.sh 26` |
 | Tests on the running emulator | `ANDROID_SERIAL=emulator-5554 scripts/device-test.sh` |
+| Update over an older version keeps the data (emulator 36) | `UPDATE_FROM=<commit> scripts/update-test.sh build`, then `scripts/update-test.sh` |
 | Tests on the emulator of one module | `./gradlew :app:connectedDebugAndroidTest` |
 | Install the app | `./gradlew :app:installDebug` |
 | Test build (version name ends in `-test`) | add `-PtestBuild` |

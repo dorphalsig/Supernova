@@ -304,6 +304,8 @@ private class Visit(
         /** Null if [screen] is what the user sees, otherwise what is wrong. */
         fun whyNot(screen: String): String? {
             if (screen == "live_tv") return if (onPage("live_tv") && (names.isEmpty() || names.all { pageOf(it) == "live_tv" })) null else shown()
+            // The side menu of the TV also opens over Movies.
+            if (screen == "live_menu" && onPage("movies")) return if (screen in names) null else shown()
             val page = pageOf(screen)
             if (!onPage(page)) return shown()
             // The frame has the page already, but nobody has drawn the screen yet.

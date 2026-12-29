@@ -2,6 +2,12 @@ package app.suprnova.core.parts
 
 import app.suprnova.core.common.AccountFacts
 import app.suprnova.core.common.AccountId
+import app.suprnova.core.profiles.Filter
+import app.suprnova.core.storage.MovieStore
+import app.suprnova.core.storage.MovieRows
+import app.suprnova.core.storage.MovieKey
+import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.AccountStatus
 import app.suprnova.core.common.CategoryEntry
 import app.suprnova.core.common.GuideChannelId
@@ -35,6 +41,12 @@ import app.suprnova.core.storage.StoredHost
 import app.suprnova.core.storage.StoredProgram
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
+
+class FakeMovieStore(val calls: Calls = Calls()) : MovieStore {
+    override suspend fun newest(filter: Filter, account: AccountId, after: MovieKey?, limit: Int): MovieRows =
+        calls.answer("newest", filter, account, after, limit)
+    override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = calls.answer("movie", filter, movie)
+}
 
 class FakeAccountStore(val calls: Calls = Calls()) : AccountStore {
     override suspend fun create(name: String, addresses: List<String>, worked: ServerNumber, facts: AccountFacts): Written<AccountId> =

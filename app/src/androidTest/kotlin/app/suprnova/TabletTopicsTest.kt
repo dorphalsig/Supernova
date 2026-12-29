@@ -2,6 +2,7 @@ package app.suprnova
 
 import android.os.Build
 import android.view.KeyEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import app.suprnova.core.R
@@ -41,7 +42,7 @@ class TabletTopicsTest : TabletAppTest() {
     private fun chooseEachTopicIn(from: String) {
         choose(region = germany, on = from)
         for (topic in STATIONS.keys) {
-            tap(button(topic))
+            tap(topicRow(topic))
             waitForOnly(topic)
         }
         tap(channel())
@@ -53,6 +54,15 @@ class TabletTopicsTest : TabletAppTest() {
         waitFor("the list of the channels", LONG) { channel()() != null }
         waitFor("the channel to stop", LONG) { playing() == null }
         waitForOnly(LAST_TOPIC)
+    }
+
+    /**
+     * The row of a topic, looked for only in the list of the topics: the rail has an entry "Movies" too. The list is what
+     * holds the row "All topics", whose name nothing else on this screen has.
+     */
+    private fun topicRow(topic: Int): () -> AccessibilityNodeInfo? = {
+        val list = button(R.string.common_all_topics)()?.parent
+        list?.let { (0 until it.childCount).mapNotNull(it::getChild) }?.firstOrNull { it.isClickable && text(topic) in it.texts() }
     }
 
     /** Taps the button of the region, which reads [on], and then [region] in its menu. */

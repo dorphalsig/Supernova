@@ -50,6 +50,9 @@ object AppText {
     /** Second line, such as a time. */
     val Small = style(14, 20, spacing = 0.2f)
 
+    /** Heading of a page beside a button, and of a section. */
+    val Heading = style(20, 26, FontWeight.Medium)
+
     /** A key of the number pad. */
     val Key = style(20, 26, FontWeight.Medium)
 }

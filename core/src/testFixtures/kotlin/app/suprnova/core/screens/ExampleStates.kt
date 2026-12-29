@@ -4,6 +4,10 @@ import app.suprnova.core.R
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AccountStatus
 import app.suprnova.core.common.LogoSource
+import app.suprnova.core.common.MovieId
+import app.suprnova.core.common.PosterSource
+import app.suprnova.core.catalog.MovieName
+import app.suprnova.core.storage.MovieCard
 import app.suprnova.core.common.Message
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Quality
@@ -198,6 +202,18 @@ object ExampleStates {
     val placeholderPlayer: PlayerScreenState get() = player()
     val placeholderSettings: SettingsState get() = settings()
 
+    /** Invented movies, newest first. Without an address each poster shows its title. */
+    val movies: List<MovieCard> = listOf(
+        "Paper Harbor", "Glass Tundra", "The Long Ferry", "River Machines: The Early Years", "Copper Rain", "Cinder Row",
+        "Nine Quiet Harbors", "Under the Ice Road", "Ridge Rally", "Winterlinje", "Second Balcony", "The Quick Ferry",
+    ).mapIndexed { index, title ->
+        val year = 2026 - index
+        MovieCard(MovieId(index + 1L), MovieName(title, "EN", year, null), year, "Drama", 7.0, PosterSource(ACCOUNT, null, title))
+    }
+
+    private val movieWall = MoviesState(MoviesState.Content.MOVIES, emptyList(), movies, hasMore = false)
+
+    private fun setMovies(m: FakeViewModels, state: MoviesState) { m.moviesModel.state.value = state }
     private fun setLive(m: FakeViewModels, state: LiveTvState) { m.liveTvModel.state.value = state }
     private fun setPlayer(m: FakeViewModels, state: PlayerScreenState) { m.playerModel.state.value = state }
     private fun setSettings(m: FakeViewModels, state: SettingsState) { m.settingsModel.state.value = state }
@@ -234,6 +250,9 @@ object ExampleStates {
         FrameExample("T13f", "setup_form") { setSetup(it, form(addresses = listOf(field("http://line.example.net",
             note = Message(R.string.common_address_not_encrypted))))) },
         FrameExample("T13g", "setup_pin") { setSetup(it, SetupState.ChoosePin(repeat = false, didNotMatch = true, message = null)) },
+        // Movies
+        FrameExample("10", "movies") { setMovies(it, movieWall) },
+        FrameExample("T9", "movies") { setMovies(it, movieWall) },
         // Loading
         FrameExample("16", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, pictureHosts = pictureHosts, waitsForPlayback = false)) },
         FrameExample("16b", "loading") { setLoading(it, LoadingState(
