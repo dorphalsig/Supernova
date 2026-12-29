@@ -51,6 +51,9 @@ object Tunables {
     /** A movie that was left before this place counts as opened by mistake. */
     val PLACE_FROM = 60.seconds
 
+    /** Time between two log lines about dropped pictures, counted while a stream plays. */
+    val SMOOTHNESS_EVERY = 60.seconds
+
     const val BUFFER_MAX = 100 * MB
     const val OTHER_MEMORY = 105 * MB
 

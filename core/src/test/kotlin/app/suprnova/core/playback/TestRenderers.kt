@@ -8,9 +8,11 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.VideoSize
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.DecoderInputBuffer
 import androidx.media3.exoplayer.BaseRenderer
+import androidx.media3.exoplayer.DecoderCounters
 import androidx.media3.exoplayer.FormatHolder
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RendererCapabilities
@@ -41,12 +43,15 @@ internal class TestRenderers : RenderersFactory {
         val video = VideoRendererEventListener.EventDispatcher(eventHandler, videoRendererEventListener)
         val audio = AudioRendererEventListener.EventDispatcher(eventHandler, audioRendererEventListener)
         return arrayOf(
-            TestRenderer(C.TRACK_TYPE_VIDEO) { if (!noPicture) video.renderedFirstFrame(Any()) },
-            TestRenderer(C.TRACK_TYPE_AUDIO) { if (!noPicture) audio.positionAdvancing(0) },
+            TestRenderer(C.TRACK_TYPE_VIDEO, video) { if (!noPicture) video.renderedFirstFrame(Any()) },
+            TestRenderer(C.TRACK_TYPE_AUDIO, null) { if (!noPicture) audio.positionAdvancing(0) },
         )
     }
 
-    private inner class TestRenderer(type: Int, private val onFirst: () -> Unit) : BaseRenderer(type) {
+    private inner class TestRenderer(
+        type: Int, private val video: VideoRendererEventListener.EventDispatcher?, private val onFirst: () -> Unit,
+    ) : BaseRenderer(type) {
+        private var counters = DecoderCounters()
         private val holder = FormatHolder()
         private val sample = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL)
         private var format: Format? = null
@@ -71,6 +76,12 @@ internal class TestRenderers : RenderersFactory {
         override fun onEnabled(joining: Boolean, mayRenderStartOfStream: Boolean) {
             first = true
             readUntilUs = Long.MIN_VALUE
+            counters = DecoderCounters()
+            video?.enabled(counters)
+        }
+
+        override fun onDisabled() {
+            video?.disabled(counters)
         }
 
         override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
@@ -96,8 +107,10 @@ internal class TestRenderers : RenderersFactory {
         private fun take() {
             if (broken) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
             readUntilUs = sample.timeUs
+            if (first) video?.videoSizeChanged(VideoSize(1920, 1080))
             if (first) onFirst()
             first = false
+            counters.renderedOutputBufferCount++
         }
     }
 }
