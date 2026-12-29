@@ -254,6 +254,12 @@ class AppFrameTest {
             choose("menu_settings")
             run { pinCancel() }
             assertPage(page)
+            // Back on the prompt leads there too.
+            if (page == "home") run { home.onMenu() } else compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+            compose.waitForIdle()
+            choose("menu_settings")
+            back()
+            assertPage(page)
         }
     }
 
