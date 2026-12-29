@@ -68,6 +68,6 @@ class MoviesTest : TvAppTest() {
     /** The title of the movie at this place of "newest first", as the store of the app gives it. */
     private fun titleAt(index: Int): String = runBlocking {
         val filter = parts.gate.filter(ProfileId(1))
-        parts.movieStore.newest(filter, AccountId(1), after = null, index + 1).movies[index].name.title
+        parts.movieStore.newest(filter, AccountId(1), language = "en", after = null, index + 1).movies[index].name.title
     }
 }

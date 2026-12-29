@@ -187,7 +187,7 @@ private fun Languages(rows: List<LanguageRow>, chosen: String?, onChoose: (Strin
         "movie_languages", stringResource(R.string.movies_language), focus, first = start, onClose,
         Modifier.onKey(Key.DirectionLeft, onClose),
     ) {
-        itemsIndexed(rows, key = { _, row -> row.language ?: "all" }) { index, row ->
+        itemsIndexed(rows, key = { index, row -> row.language ?: index }) { index, row ->
             MenuRow(
                 row.name, selected = false, onClick = { onChoose(row.language) },
                 Modifier.testTag("language_${index + 1}").then(if (index == start) Modifier.focusRequester(focus) else Modifier).fillMaxWidth(),
