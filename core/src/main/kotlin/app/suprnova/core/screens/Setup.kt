@@ -35,9 +35,8 @@ data class Field(val text: String, val error: Message?, val marked: Boolean, val
 interface LoadingViewModel {
     val state: StateFlow<LoadingState>
     fun retry(part: CatalogPart)
-    fun startLiveTv()                          // also counts as having seen the notice about pictures
 }
 
 /** [opens]: the first part that got something to show while this screen stands. Its page opens by itself. */
-data class LoadingState(val parts: Map<CatalogPart, PartState>, val canStart: Boolean, val pictureHosts: List<String>, val waitsForPlayback: Boolean,
+data class LoadingState(val parts: Map<CatalogPart, PartState>, val canStart: Boolean, val waitsForPlayback: Boolean,
                         val opens: CatalogPart? = null)

@@ -149,7 +149,8 @@ class AppFrameTest {
 
     @Test
     fun loadingLeadsToLiveTvAsTheOnlyScreen() {
-        val models = show(FakeModels(start = StartScreen.LOADING))
+        val models = show(FakeModels(start = StartScreen.SETUP))
+        run { setupDone() }
         assertPage("loading")
         assertBackLeaves()
         run { loadingDone() }
@@ -160,7 +161,8 @@ class AppFrameTest {
 
     @Test
     fun theFirstPartThatIsReadyOpensByItself() {
-        val models = show(FakeModels(start = StartScreen.LOADING))
+        val models = show(FakeModels(start = StartScreen.SETUP))
+        run { setupDone() }
         run { models.loadingState.update { it.copy(opens = CatalogPart.MOVIES) } }
         assertPage("movies")
         assertTrue("movies.open" in models.calls)

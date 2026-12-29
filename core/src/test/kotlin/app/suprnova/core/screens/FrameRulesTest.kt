@@ -66,7 +66,7 @@ class FrameRulesTest {
     @Test
     fun theStartScreenOpensOnceWhenItIsKnown() = runTest {
         for ((screen, page) in listOf(
-            StartScreen.SETUP to Page.SETUP, StartScreen.LOADING to Page.LOADING, StartScreen.LIVE_TV to Page.LIVE_TV,
+            StartScreen.SETUP to Page.SETUP, StartScreen.LIVE_TV to Page.LIVE_TV,
         )) {
             val stack = Stack()
             val rules = FrameRules(stack, emptySet())

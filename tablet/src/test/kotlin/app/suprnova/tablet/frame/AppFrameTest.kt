@@ -119,7 +119,8 @@ class AppFrameTest {
 
     @Test
     fun theFirstPartThatIsReadyOpensByItself() {
-        show(StartScreen.LOADING)
+        show(StartScreen.SETUP)
+        run(setupDone)
         run { models.loadingModel.state.update { it.copy(opens = CatalogPart.MOVIES) } }
         assertPage("movies")
         back()
