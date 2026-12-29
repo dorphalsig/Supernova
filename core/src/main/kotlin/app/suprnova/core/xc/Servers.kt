@@ -29,7 +29,8 @@ sealed interface LoginCheck {
     data class Expired(val expiresAt: Long?) : LoginCheck
     data object WrongLogin : LoginCheck
     data object TooManyRequests : LoginCheck
-    data object NoAnswer : LoginCheck
+    data object NoAnswer : LoginCheck                                      // not reached, or an answer that is no login answer
+    data class OtherCode(val code: Int) : LoginCheck                       // it answered with an HTTP code that the app does not know
     data object NotNow : LoginCheck                                        // the permit was taken back
     data object LoginUnreadable : LoginCheck
 }

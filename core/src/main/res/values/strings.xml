@@ -49,7 +49,9 @@
     <string name="common_login_expired">This account has expired.</string>
     <string name="common_login_expired_on">This account expired on %1$s.</string>
     <string name="common_login_wrong">The provider refused this username or password.</string>
-    <string name="common_login_no_answer">No server answers at this address.</string>
+    <string name="common_login_no_answer">No server answers at this address. Your network or its DNS may block it.</string>
+    <string name="common_login_other_code">The server refused the request (code %1$s). Check the username and password.</string>
+    <string name="common_login_server_problem">The server has a problem (code %1$s). Try again later.</string>
     <string name="common_login_no_network">This device has no network connection.</string>
     <string name="common_login_too_many_requests">The provider accepts no more requests at the moment. Try again in a few minutes.</string>
     <string name="common_login_not_stored">This device could not store the login safely.</string>

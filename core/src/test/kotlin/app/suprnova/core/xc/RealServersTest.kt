@@ -69,8 +69,7 @@ class RealServersTest : ServersTestBase() {
     fun theCodesGiveTheirAnswers() {
         listOf(
             401 to LoginCheck.WrongLogin, 403 to LoginCheck.WrongLogin, 429 to LoginCheck.TooManyRequests,
-            500 to LoginCheck.NoAnswer, 511 to LoginCheck.NoAnswer, 599 to LoginCheck.NoAnswer,
-            404 to LoginCheck.NoAnswer,
+            500 to LoginCheck.OtherCode(500), 511 to LoginCheck.OtherCode(511), 404 to LoginCheck.OtherCode(404),
         ).forEach { (code, expected) -> assertEquals("$code", expected, answer(Fault.Status(code))) }
     }
 
@@ -140,6 +139,15 @@ class RealServersTest : ServersTestBase() {
         assertEquals(0, loginRequests(secondProvider))
         assertEquals(1, inUse())
         assertEquals(emptyList<Int>(), remembered())
+    }
+
+    @Test
+    fun aServerWithAnotherCodeCountsMoreThanOneThatIsNotReached() {
+        saved(provider.refusedAddress, provider.address, provider.unknownNameAddress)
+        assertEquals(LoginCheck.OtherCode(511), answer(Fault.Status(511)))
+        saved(provider.address, secondProvider.address)
+        servers.changed(account)
+        assertEquals(2, (check() as LoginCheck.Right).server?.value)
     }
 
     @Test
@@ -303,13 +311,43 @@ class RealServersTest : ServersTestBase() {
         assertEquals(1, inUse())
     }
 
-    @Test
-    fun neitherTheLoginNorAnAddressReachesTheLog() {
+    /** What the log file holds after [work]. */
+    private fun logOf(debug: Boolean, work: () -> Unit): String {
         LogOutput.detach()
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val file = temp.root.resolve("log")
-        LogOutput.attach(RealLogFile(file, temp.newFolder("cache"), context.filesDir, true, 100_000), debugOn = true)
+        val file = temp.newFolder()
+        LogOutput.attach(RealLogFile(file, temp.newFolder(), context.filesDir, true, 100_000), debugOn = debug)
         try {
+            work()
+        } finally {
+            LogOutput.detach()
+        }
+        return file.listFiles().orEmpty().joinToString("") { it.readText() }
+    }
+
+    @Test
+    fun theLogNamesTheKindOfFailureWithoutDebug() {
+        fun failed(address: String, fault: Fault? = null) = logOf(debug = false) {
+            provider.reset()
+            fault?.let { provider.fail(it, Endpoint.LOGIN) }
+            runBlocking { servers.checkNew(permit, address, LoginSource.Typed(login)) }
+        }
+        listOf(
+            failed(provider.unknownNameAddress) to "HOST_NAME_NOT_FOUND",
+            failed(provider.refusedAddress) to "NO_CONNECTION",
+            failed(provider.untrustedAddress) to "TLS",
+            failed(provider.address, Fault.Silence) to "TIMEOUT",
+            failed(provider.address, Fault.Status(511)) to "code 511",
+            failed(provider.address, Fault.Html) to "something else than a login answer",
+        ).forEach { (written, kind) ->
+            assertTrue("$kind in: $written", kind in written)
+            listOf("127.0.0.1", "localhost", login.username, login.password).forEach { assertFalse("$it in: $written", it in written) }
+        }
+    }
+
+    @Test
+    fun neitherTheLoginNorAnAddressReachesTheLog() {
+        val written = logOf(debug = true) {
             val secret = Login("zebrafjord", "quokkamoss")
             secrets.calls.set("login", VaultResult.Ok(secret))
             saved(provider.refusedAddress, provider.address)
@@ -318,10 +356,7 @@ class RealServersTest : ServersTestBase() {
             check()
             servers.noAnswer(account, address(1, provider.refusedAddress), connected = false)
             runBlocking { servers.checkNew(permit, provider.address, LoginSource.Typed(secret)) }
-        } finally {
-            LogOutput.detach()
         }
-        val written = file.listFiles().orEmpty().joinToString("") { it.readText() }
         assertTrue(written, "Login check at server 2" in written)
         listOf("zebrafjord", "quokkamoss", "127.0.0.1", "player_api").forEach { assertFalse(it, it in written) }
     }
