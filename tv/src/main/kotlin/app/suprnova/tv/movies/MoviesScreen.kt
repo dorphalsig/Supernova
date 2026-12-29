@@ -156,6 +156,24 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
     /** False while the button has the focus, or had it before the side menu opened. */
     var onCards = true
 
+    /** How often Down was pressed in the last row while the next page was still being read. */
+    private var missedDowns = 0
+
+    /** Remembers a Down that has no row to go to yet. Any other key ends the wait. */
+    fun onKeyDown(key: Key, isBeforeNextPage: Boolean) {
+        if (key != Key.DirectionDown) missedDowns = 0 else if (isBeforeNextPage) missedDowns++
+    }
+
+    /** Goes the rows down that were asked for before the page came. */
+    suspend fun catchUp(movies: List<MovieCard>) {
+        if (missedDowns == 0) return
+        val from = movies.indexOfFirst { it.movie.value == last }
+        val index = (from + missedDowns * grid.layoutInfo.maxSpan).coerceAtMost(movies.lastIndex)
+        missedDowns = 0
+        last = movies[index].movie.value
+        toLast(movies)
+    }
+
     /** The card that [cards] stands for: the one left last, or else the first. */
     fun target(movies: List<MovieCard>): Long = if (movies.any { it.movie.value == last }) last else movies.first().movie.value
 
@@ -164,6 +182,8 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
         val index = movies.indexOfFirst { it.movie.value == target(movies) }
         if (grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index)
         grid.awaitShown(index)
+        // The requester moves to the card with the next frame.
+        withFrameNanos {}
         cards.requestFocus()
     }
 
@@ -258,6 +278,7 @@ private fun Wall(
         }
     }
     LoadMore(grid, state, model)
+    LaunchedEffect(movies.size) { place.catchUp(movies) }
     BackHandler {
         if (place.last == movies.first().movie.value || place.last == NONE_YET) onBack() else scope.launch { place.toFirst() }
     }
@@ -287,6 +308,10 @@ private fun Wall(
                             }
                         }
                         .onPreviewKeyEvent { event ->
+                            if (event.type == KeyEventType.KeyDown) {
+                                val columns = grid.layoutInfo.maxSpan
+                                place.onKeyDown(event.key, isBeforeNextPage = state.hasMore && index / columns == movies.lastIndex / columns)
+                            }
                             val inFirstRow = grid.layoutInfo.visibleItemsInfo.any { it.index == index && it.row == 0 }
                             if (inFirstRow && event.key == Key.DirectionUp && state.languages.size >= 2) {
                                 if (event.type == KeyEventType.KeyDown) place.button.requestFocus()

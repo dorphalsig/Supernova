@@ -104,11 +104,12 @@ private fun Page(card: MovieCard, state: MoviePageState) {
     Box(Modifier.fillMaxSize()) {
         LocalBackdrop.current.Show(movieBackdrop(card, details), Modifier.fillMaxSize())
         Shade()
-        LocalPoster.current.Show(
-            moviePoster(card, details),
-            Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 49.5.dp).testTag("poster").size(158.5.dp, 274.dp)
-                .clip(RoundedCornerShape(8.dp)),
-        )
+        // The picture is 2 to 3. Its place in frame 04 is higher and keeps room below it.
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 40.dp, end = 49.5.dp).testTag("poster").size(158.5.dp, 274.dp)) {
+            LocalPoster.current.Show(
+                moviePoster(card, details), Modifier.size(158.5.dp, 237.75.dp).clip(RoundedCornerShape(8.dp)),
+            )
+        }
         Column(Modifier.verticalScroll(scroll).padding(start = 48.dp, top = 40.dp, bottom = 40.dp)) {
             Text(
                 card.name.title, Modifier.widthIn(max = TEXT_WIDTH).testTag("title"),
