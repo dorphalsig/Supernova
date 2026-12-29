@@ -33,6 +33,7 @@ class RealXcApiTest : ServersTestBase() {
 
     private val fakeServers = FakeServers()
     private val entries = mutableListOf<ProviderEntry>()
+    private var marksMade = 0
 
     init {
         use(provider.address)
@@ -42,7 +43,10 @@ class RealXcApiTest : ServersTestBase() {
         savedLogin = secrets::login,
         client = { client },
         servers = fakeServers,
-        withMarks = { _, address -> "marked:" + address.substringAfterLast('/') },
+        marks = {
+            marksMade++
+            Marks { address -> "marked:" + address.substringAfterLast('/') }
+        },
         allowTyped = { address ->
             typed += "open $address"
             AutoCloseable { typed += "close $address" }
@@ -68,6 +72,7 @@ class RealXcApiTest : ServersTestBase() {
         assertEquals((1L..40L).toList(), live.ids.toList())
         assertEquals("marked:1.png", entries.first().picture)
         assertTrue(entries.last().isRadio)
+        assertEquals("prepared once for 40 pictures", 1, marksMade)
         entries.clear()
         assertEquals(16, value(read(ListType.MOVIE)).delivered)
         assertEquals("mp4", entries.first().extension)

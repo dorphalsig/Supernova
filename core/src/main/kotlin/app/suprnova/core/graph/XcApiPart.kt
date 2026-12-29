@@ -8,7 +8,7 @@ internal fun xcApiPart(graph: CoreGraph): XcApi = RealXcApi(
     savedLogin = { graph.secretReader.login(it) },
     client = { graph.clients.client(ClientPurpose.PROVIDER) },
     servers = graph.servers,
-    withMarks = { account, address -> graph.addresses.withMarks(account, address) },
+    marks = { graph.addresses.marks(it) },
     allowTyped = { graph.hostList.allowTyped(it) },
     network = graph.network,
 )

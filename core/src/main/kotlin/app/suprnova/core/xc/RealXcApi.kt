@@ -63,14 +63,14 @@ private val XMLTV_STARTS = listOf("<?xml", "<tv", "<!DOCTYPE tv", "<!--")
  *
  * @param savedLogin `SecretReader.login`
  * @param client the client for the provider
- * @param withMarks `Addresses.withMarks`
+ * @param marks `Addresses.marks`
  * @param allowTyped `HostList.allowTyped`, for an address that is not saved yet
  */
 class RealXcApi(
     private val savedLogin: suspend (AccountId) -> VaultResult<Login?>,
     private val client: () -> OkHttpClient,
     private val servers: Servers,
-    private val withMarks: suspend (AccountId, String) -> String?,
+    private val marks: suspend (AccountId) -> Marks,
     private val allowTyped: (String) -> AutoCloseable,
     private val network: CoroutineDispatcher,
 ) : XcApi {
@@ -152,7 +152,7 @@ class RealXcApi(
                 val root = Json.parseToJsonElement(source.readUtf8()) as? JsonObject ?: return@request null
                 // Such as the answer to a rejected login. Nothing empty may be kept for it.
                 if ("info" !in root && "movie_data" !in root) return@request null
-                ListResult.Complete(movieDetailsOf(root) { withMarks(account, it) })
+                ListResult.Complete(movieDetailsOf(root, marks(account)::of))
             }
         }
 
@@ -278,6 +278,7 @@ class RealXcApi(
         onBatch: suspend (List<ProviderEntry>) -> Unit,
     ): ListResult<ListSummary>? {
         val elements = elements(source) ?: return null
+        val marks = marks(account)
         var batch = ArrayList<ProviderEntry>(Tunables.BATCH)
         var ids = LongArray(Tunables.BATCH)
         var count = 0
@@ -294,7 +295,7 @@ class RealXcApi(
             }
             if (count == ids.size) ids = ids.copyOf(count * 2)
             ids[count++] = id
-            val entry = entryOf(element as JsonObject, id, type, requested) { withMarks(account, it) }
+            val entry = entryOf(element as JsonObject, id, type, requested, marks::of)
             if (entry == null) {
                 skipped++
                 continue

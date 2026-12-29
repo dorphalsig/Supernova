@@ -12,11 +12,13 @@ import app.suprnova.core.common.ListType
 import app.suprnova.core.common.ProviderEntry
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.common.Written
+import java.lang.reflect.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,6 +133,29 @@ class CatalogStoreTest {
         countWrites()
         assertEquals(SaveCount(0, 0, 1), save(entry(1, "m"), type = ListType.MOVIE))
         assertEquals(0, writes())
+    }
+
+    /** A call for each row made a first load several times as long. */
+    @Test
+    fun aLargeBatchNeedsAsManyDatabaseCallsAsASmallOne() = runBlocking<Unit> {
+        var calls = 0
+        val dao = data.database.catalogDao()
+        val counting = Proxy.newProxyInstance(CatalogDao::class.java.classLoader, arrayOf(CatalogDao::class.java)) { _, method, values ->
+            calls++
+            method.invoke(dao, *values.orEmpty())
+        }
+        RealCatalogStore::class.java.getDeclaredField("dao").apply { isAccessible = true }.set(catalog, counting)
+        suspend fun callsFor(ids: LongRange, name: String): Int {
+            calls = 0
+            save(*ids.map { entry(it, name = "$name $it") }.toTypedArray())
+            return calls
+        }
+        val small = callsFor(1L..2L, "New")
+        assertTrue("the calls are counted", small > 0)
+        assertEquals("new entries", small, callsFor(3L..302L, "New"))
+        assertEquals("changed entries", small, callsFor(3L..302L, "Changed"))
+        assertEquals(302, stored().size)
+        assertEquals((1L..302L).map { "${it}a" }.toSet(), links().toSet())
     }
 
     @Test
