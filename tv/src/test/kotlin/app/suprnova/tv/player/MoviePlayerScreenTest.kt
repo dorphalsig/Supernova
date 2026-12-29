@@ -289,6 +289,8 @@ class MoviePlayerScreenTest : ScreenChecks() {
     @Test
     fun theActionsAreThoseOfTheTable() {
         checkNavigation(Device.TV, "S07", setOf("movie_player", "movie_player_reconnecting", "movie_player_problem")) { AppOnMoviePlayer() }
+        // "Check login and address" where the stored login can't be read.
+        checkNavigation(Device.TV, "S41", setOf("movie_player_problem")) { AppOnMoviePlayer() }
     }
 
     /** Android's events for the page, without stopping the activity of the test. */
@@ -364,7 +366,14 @@ private class AppOnMoviePlayer : AppUnderTest {
             when (row.screen) {
                 "movie_player_reconnecting" -> TitleState.Reconnecting(movie, 1)
                 "movie_player_problem" ->
-                    TitleState.Stopped(movie, if (row.part == "check_login") StopCause.LoginRefused else StopCause.ChannelNotResponding)
+                    TitleState.Stopped(
+                        movie,
+                        when {
+                            row.condition == "LoginUnreadable" -> StopCause.LoginUnreadable
+                            row.part == "check_login" -> StopCause.LoginRefused
+                            else -> StopCause.ChannelNotResponding
+                        },
+                    )
                 else -> playing
             },
         )

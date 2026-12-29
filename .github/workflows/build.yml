@@ -9,9 +9,9 @@ on:
     paths-ignore: ['**.md', 'LICENSE']
   workflow_dispatch:
 
-# A new push stops the run of the old one.
+# A new push to a pull request stops the run of the old one. Each merge keeps its own run, because it makes an APK.
 concurrency:
-  group: build-${{ github.ref }}
+  group: build-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
@@ -46,3 +46,119 @@ jobs:
           name: suprnova-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+  # The emulator tests of a pull request: FirstJoinTest, those it changes and those its text names in a line
+  # "Device tests: HomeTest TabletHomeTest". A change of the database adds the update test. On main they do not run.
+  choose:
+    name: choose device tests
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      matrix: ${{ steps.choose.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      # The text is read now and not taken from the event, so that a run started again sees a corrected line.
+      - id: choose
+        run: |
+          git diff --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed"
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.body // ""' > "$RUNNER_TEMP/body"
+          release=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=1" --jq '.[0].tag_name // ""')
+          matrix=$(python3 scripts/device-tests-of-pr.py "$RUNNER_TEMP/changed" "$RUNNER_TEMP/body" "$release")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+
+  device:
+    name: ${{ matrix.name }}
+    needs: choose
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.choose.outputs.matrix) }}
+    uses: ./.github/workflows/emulator.yml
+    with:
+      test-class: ${{ matrix.class }}
+      android: ${{ matrix.android }}
+      update-from: ${{ matrix.update }}
+
+  # One result for the whole pull request: green only if build and all device tests passed.
+  ready:
+    name: ready to review
+    if: always() && github.event_name == 'pull_request'
+    needs: [build, choose, device]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "build: $BUILD, device tests: $DEVICE"
+          [ "$BUILD" = success ] && [ "$DEVICE" = success ]
+        env:
+          BUILD: ${{ needs.build.result }}
+          DEVICE: ${{ needs.device.result }}
+
+  # Each merge puts its APKs on GitHub. This job builds them. Gradle runs the code of many libraries, so the key and
+  # the right to write to the repository are only in the next job.
+  apk:
+    name: apk
+    if: github.event_name == 'push'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - run: scripts/release-apk.sh build "$RUNNER_TEMP/apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-release
+          path: ${{ runner.temp }}/apk/*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # Signs the APKs and creates the release. The key is a secret of the environment `release`, which only main may use:
+  # a pull request can change this file, but GitHub then refuses the job. README, "Signing key", says how to set it up.
+  publish:
+    name: publish
+    if: github.event_name == 'push'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - id: key
+        run: |
+          if [ -n "$KEYSTORE" ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
+          else echo "::warning::No APK was published. The environment \"release\" has no secret TEST_SIGNING_KEYSTORE. See README, \"Signing key\"."; fi
+        env:
+          KEYSTORE: ${{ secrets.TEST_SIGNING_KEYSTORE }}
+      - if: steps.key.outputs.there == 'yes'
+        uses: actions/checkout@v6
+        with:
+          # The text of the release lists the commits since the last one.
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.key.outputs.there == 'yes'
+        uses: actions/download-artifact@v8
+        with:
+          name: unsigned-release
+          path: ${{ runner.temp }}/apk
+      - if: steps.key.outputs.there == 'yes'
+        run: scripts/release-apk.sh publish "$RUNNER_TEMP/apk"
+        env:
+          # The key store in base64.
+          KEYSTORE: ${{ secrets.TEST_SIGNING_KEYSTORE }}
+          GH_TOKEN: ${{ github.token }}

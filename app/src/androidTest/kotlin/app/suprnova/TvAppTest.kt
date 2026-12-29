@@ -123,10 +123,16 @@ abstract class TvAppTest {
         waitForHome()
     }
 
-    /** The PIN 1234, in the setup and in the PIN prompt: the 1 with OK on the number pad, the rest with the number keys. */
-    protected fun enterPin() {
+    /**
+     * A PIN, in the setup and in the PIN prompt: its 1 with OK on the number pad, the rest with the number keys.
+     *
+     * @param pin four digits that start with 1, the key that has the focus
+     */
+    protected fun enterPin(pin: String = "1234") {
+        require(pin.startsWith("1"))
         waitForFocus("the 1 of the number pad") { "1" in it.texts() }
-        for (key in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4)) press(key)
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        pin.drop(1).forEach { press(KeyEvent.KEYCODE_0 + it.digitToInt()) }
     }
 
     /** Home shows, with a row or with what it says while there is none, and something on it has the focus. */

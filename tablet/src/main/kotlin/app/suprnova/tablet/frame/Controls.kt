@@ -1,5 +1,11 @@
 package app.suprnova.tablet.frame
 
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import app.suprnova.core.R
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,11 +70,13 @@ fun AppButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false,
     // Frame T13 keeps the narrower start of a button with an icon on "Privacy", which has none.
     startPadding: Dp = if (icon == null) 16.dp else 12.dp,
+    enabled: Boolean = true,
 ) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         Button(
             onClick = onClick,
             modifier = modifier,
+            enabled = enabled,
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (primary) AppColors.Focus else AppColors.High.copy(alpha = 0.8f),
                 contentColor = if (primary) AppColors.OnFocus else AppColors.Text.copy(alpha = 0.8f),
@@ -129,6 +137,8 @@ fun AppTextField(
     error: String? = null,
     marked: Boolean = false,
     enabled: Boolean = true,
+    // How far below the box, in pixels, something belongs to the field that the keyboard must not cover either.
+    reachBelow: () -> Int = { 0 },
 ) {
     // Not saved with the state of the activity, so that no password is written there. The owner has the text.
     val state = remember { TextFieldState(text) }
@@ -145,9 +155,17 @@ fun AppTextField(
         else -> Modifier
     }
     // When the keyboard makes the form smaller, Compose scrolls the focused area back into view. A text field names only its
-    // cursor as that area, so the keyboard covered the lower edge of the box. Unset, the area is the whole field.
-    val wholeField = Modifier.focusProperties { focusRect = FocusProperties.UnsetFocusRect }
-    val field = Modifier.fillMaxWidth().heightIn(min = 56.dp).then(outline).focusRequester(focus).then(wholeField).semantics {
+    // cursor as that area, so the keyboard covered the lower edge of the box. The area is the whole field and, below it, its
+    // error and what [reachBelow] names.
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    var errorHeight by remember { mutableIntStateOf(0) }
+    val wholeField = Modifier.focusProperties {
+        val below = reachBelow() + if (error != null) errorHeight else 0
+        focusRect = if (below == 0) FocusProperties.UnsetFocusRect
+        else Rect(0f, 0f, box.width.toFloat(), (box.height + below).toFloat())
+    }
+    val field = Modifier.fillMaxWidth().heightIn(min = 56.dp).then(outline).focusRequester(focus).then(wholeField)
+        .onSizeChanged { box = it }.semantics {
         contentDescription = label
         if (error != null) error(error)
     }
@@ -179,8 +197,10 @@ fun AppTextField(
             )
         }
         if (error != null) {
-            Spacer(Modifier.height(4.dp))
-            Text(error, style = AppText.Small, color = AppColors.Error)
+            Column(Modifier.onSizeChanged { errorHeight = it.height }) {
+                Spacer(Modifier.height(4.dp))
+                Text(error, style = AppText.Small, color = AppColors.Error)
+            }
         }
     }
 }
