@@ -91,7 +91,7 @@ private fun liveTvState() = LiveTvState(
 )
 
 private fun playerState(state: PlayerState) = PlayerScreenState(
-    player = state, nowNext = NowNext(null, null), stream = null, infoVisible = false, panel = PlayerScreenState.Panel.NONE,
+    player = state, nowNext = NowNext(null, null), stream = null, infoVisible = false, showHint = false, panel = PlayerScreenState.Panel.NONE,
     channels = emptyList(), scope = ScopeChoice.MyRegions, scopes = emptyList(), lists = emptyList(), list = null,
     typedNumber = null, message = null,
 )

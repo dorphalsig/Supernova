@@ -1,6 +1,5 @@
 package app.suprnova.tablet.player
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
@@ -46,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
@@ -83,23 +82,26 @@ import kotlin.math.abs
 
 /**
  * The full screen player. The picture is drawn by the frame below this screen, so this draws only what lies over it: the
- * progress ring, and without the feature PLAYER_PANELS also a problem with its buttons. A swipe up or down changes the
- * channel. The system bars are hidden as long as this screen shows.
+ * progress ring, the controls, the hint, and without the feature PLAYER_PANELS also a problem with its buttons. A tap shows or
+ * hides the controls, a swipe up or down changes the channel. The system bars show only together with the controls.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
-    val player = model.state.collectAsStateWithLifecycle().value.player
     val panels = Feature.PLAYER_PANELS in features
+    val state = model.state.collectAsStateWithLifecycle().value
+    val player = state.player
     // The state does not hold the name of the account, so the text of an expired account says "Your account".
     val account = stringResource(R.string.player_expired_account)
     val problem = if (panels) null else problemOf(player, account)
-    // Back does what "Stop trying" does. Otherwise the frame leaves the player.
-    BackHandler(enabled = !panels && player is PlayerState.Reconnecting) { model.stopTrying() }
+    // While a channel plays, the model decides. In every other state they show, so that there is a way out.
+    val controls = player !is PlayerState.Playing || state.infoVisible
+    // The screens of a problem have their own, of which the controls add only the arrow.
+    val problemScreen = player is PlayerState.Reconnecting || player is PlayerState.Stopped || player is PlayerState.Locked
 
     // Where the system takes a swipe from the edge, also while the bars are hidden.
     val edges = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.mandatorySystemGestures)
-    HideSystemBars()
+    HideSystemBars(hidden = !controls)
 
     Box(
         Modifier.testTag("screen:player").fillMaxSize().pointerInput(model) {
@@ -113,7 +115,15 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
                 val start = awaitVerticalTouchSlopOrCancellation(down.id) { change, overSlop ->
                     change.consume()
                     dragged = overSlop
-                } ?: return@awaitEachGesture
+                }
+                if (start == null) {
+                    // A tap on the picture. A button consumes the finger, and a swipe to the side ends far from its start.
+                    val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                    val isTap = !down.isConsumed && up != null && up.changedToUp() &&
+                        (up.position - down.position).getDistance() <= viewConfiguration.touchSlop
+                    if (isTap) model.touch()
+                    return@awaitEachGesture
+                }
                 val lifted = verticalDrag(start.id) {
                     dragged += it.positionChange().y
                     it.consume()
@@ -123,29 +133,36 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
             }
         },
     ) {
+        // The part of the screen that a tap on the picture means.
+        Box(Modifier.testTag("picture").fillMaxSize())
         when (player) {
-            is PlayerState.Loading -> ProgressRing(Modifier.align(Alignment.Center))
+            is PlayerState.Loading -> ProgressRing(Modifier.align(Alignment.Center).aboveTheMiddle())
             // The picture stays visible behind a reconnect. A locked program must not show.
             is PlayerState.Reconnecting -> Box(Modifier.fillMaxSize().background(AppColors.Background.copy(alpha = 0.84f)))
             is PlayerState.Stopped, is PlayerState.Locked -> Box(Modifier.fillMaxSize().background(AppColors.Background))
             PlayerState.Idle, is PlayerState.Playing -> Unit
         }
+        // Over the picture and over the ring, not over a problem.
+        if (state.showHint && (player is PlayerState.Loading || player is PlayerState.Playing)) {
+            PlayerHint(Modifier.align(Alignment.BottomCenter))
+        }
         if (problem != null) Problem(problem, player, model, onBack)
+        if (controls && !problemScreen) PlayerControls(channelOf(player), onBack, model::step)
         if (panels) PlayerPanels(model, onSchedule, onBack)
     }
 }
 
 /**
- * Hides the status bar and the navigation bar while the caller shows and the app is visible. A swipe from an edge brings
- * them back for a moment.
+ * While [hidden], hides the status bar and the navigation bar as long as the app is visible. A swipe from an edge brings
+ * them back for a moment. They show again when the caller leaves.
  */
 @Composable
-private fun HideSystemBars() {
+private fun HideSystemBars(hidden: Boolean) {
     val window = LocalActivity.current?.window ?: return
-    LifecycleStartEffect(window) {
+    LifecycleStartEffect(window, hidden) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        bars.hide(WindowInsetsCompat.Type.systemBars())
+        if (hidden) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
         onStopOrDispose { bars.show(WindowInsetsCompat.Type.systemBars()) }
     }
 }
@@ -158,7 +175,8 @@ private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerVi
         is PlayerState.Locked -> "player_locked"
         else -> "player_problem"
     }
-    Box(Modifier.testTag("screen:$screen").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Box(Modifier.testTag("screen:$screen").fillMaxSize().windowInsetsPadding(controlInsets())) {
+        BackArrow(onBack, Modifier.padding(start = 20.dp, top = 4.dp).testTag("arrow"))
         channelOf(player)?.let { Channel(it) }
         Column(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
             val (icon, tint) = iconOf(player)
@@ -235,10 +253,10 @@ private fun Buttons(problem: PlayerProblem, player: PlayerState, model: PlayerVi
     }
 }
 
-/** Logo, number and name of the channel of the problem, at the upper left. */
+/** Logo, number and name of the channel of the problem, right of the arrow. */
 @Composable
 private fun Channel(card: ChannelCard) {
-    Row(Modifier.padding(start = 24.dp, top = 10.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.padding(start = 80.dp, top = 10.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         LocalChannelLogo.current.Show(card.logo, Modifier.size(48.dp, 36.dp))
         card.number?.let { Text(numberText(it), Modifier.padding(start = 12.dp), style = AppText.Row, color = AppColors.Text) }
         Text(card.name, Modifier.padding(start = 8.dp), style = AppText.Row, color = AppColors.Text)
@@ -246,6 +264,8 @@ private fun Channel(card: ChannelCard) {
 }
 
 private fun channelOf(player: PlayerState): ChannelCard? = when (player) {
+    is PlayerState.Loading -> player.channel.card
+    is PlayerState.Playing -> player.channel.card
     is PlayerState.Reconnecting -> player.channel.card
     is PlayerState.Locked -> player.channel.card
     is PlayerState.Stopped -> player.channel?.card

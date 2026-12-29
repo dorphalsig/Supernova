@@ -35,7 +35,7 @@ interface PlayerViewModel {
     fun touch()
 }
 
-data class PlayerScreenState(val player: PlayerState, val nowNext: NowNext, val stream: StreamFacts?, val infoVisible: Boolean,
+data class PlayerScreenState(val player: PlayerState, val nowNext: NowNext, val stream: StreamFacts?, val infoVisible: Boolean, val showHint: Boolean,
                              val panel: Panel, val channels: List<GridRow>, val scope: ScopeChoice, val scopes: List<ScopeCount>, val lists: List<TopicRow>, val list: OpenList?, val typedNumber: String?, val message: Message?) {
     enum class Panel { NONE, CHANNELS, LISTS, OPTIONS }
 }
