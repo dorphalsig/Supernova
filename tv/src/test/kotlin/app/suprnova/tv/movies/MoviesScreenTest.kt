@@ -272,6 +272,37 @@ class MoviesScreenTest : ScreenChecks() {
         assertEquals(listOf("showMore()"), models.moviesModel.calls)
     }
 
+    /** A fast remote can reach the last row while the next page is still being read. */
+    @Test
+    fun downInTheLastRowGoesOnWhenTheNextPageArrives() = runComposeUiTest {
+        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
+        setContent { Screen(models) }
+        waitForIdle()
+        // Row 10 is the last one, so two of the presses have no row yet.
+        press(Key.DirectionDown, 11)
+        focusedOn(55)
+        models.moviesModel.state.value = wall(120, hasMore = true)
+        waitForIdle()
+        focusedOn(67)
+    }
+
+    @Test
+    fun aPageThatArrivesDoesNotMoveTheFocusAfterAnotherKeyOrWithoutDown() = runComposeUiTest {
+        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
+        setContent { Screen(models) }
+        waitForIdle()
+        press(Key.DirectionDown, 9)
+        models.moviesModel.state.value = wall(120, hasMore = true)
+        waitForIdle()
+        focusedOn(55)
+        press(Key.DirectionDown, 11)
+        press(Key.DirectionRight)
+        focusedOn(116)
+        models.moviesModel.state.value = wall(180, hasMore = true)
+        waitForIdle()
+        focusedOn(116)
+    }
+
     @Test
     fun onlyTheFirstColumnOpensTheMenu() = runComposeUiTest {
         var menus = 0
