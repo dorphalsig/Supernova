@@ -36,8 +36,21 @@ internal class RealPermit(val account: AccountId, val use: Use, private val rele
     override var isOpen = true
         private set
 
+    @Volatile
+    override var wasBesideOthers = false
+        private set
+
+    /** Whether another permit of the account is open now. [RealConnections] sets it. */
+    @Volatile
+    var isBesideOthers = false
+        set(value) {
+            field = value
+            if (value) wasBesideOthers = true
+        }
+
     @Synchronized
     override fun requests(client: OkHttpClient): Call.Factory {
+        wasBesideOthers = isBesideOthers
         sender?.end()
         val next = Sender()
         sender = next
