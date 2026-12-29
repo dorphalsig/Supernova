@@ -105,14 +105,7 @@ class HomeScreenTest : ScreenChecks() {
             state("loading", "home", withChannels(recent = 7, favorites = 1).copy(progress = TOPICS.progress)),
             state("nothing", "home_empty", home("01e").copy(progress = null)),
         )
-        val failure = runCatching {
-            checkLayout(Device.TV, task = null, screens = setOf("home", "home_empty"), states = states)
-        }.exceptionOrNull() ?: return
-        // A long name ends with "…". No frame of Home shows a channel card, so `layout.csv` has no row for its `may_cut`.
-        // The time left of a card of "Continue watching" may be cut, as on Movies. Frame 01c has no `may_cut` for it.
-        val expected = Regex("""in `(recent|favorite|continue)_\d+` is cut off""")
-        val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
-        assertEquals("", faults.joinToString("\n"))
+        checkLayout(Device.TV, task = null, screens = setOf("home", "home_empty"), states = states)
     }
 
     /** `AppFrame` with the fakes, brought to the screen and the condition of a row. */
