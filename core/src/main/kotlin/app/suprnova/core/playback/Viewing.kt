@@ -162,7 +162,8 @@ internal class Viewing(
             is Ready.Other -> ready.address
             is Ready.Stop -> {
                 // Without a network, no server answers the check either. A short interruption has to heal itself.
-                if (reconnect != null && ready.cause == LoginCheck.NoAnswer) return Failure.NO_SERVER
+                val unusable = ready.cause == LoginCheck.NoAnswer || ready.cause is LoginCheck.OtherCode
+                if (reconnect != null && unusable) return Failure.NO_SERVER
                 stopCause = causeOf(ready.cause)
                 return Failure.LOGIN_CHECK_FAILED
             }
@@ -233,7 +234,7 @@ internal class Viewing(
         }
         LoginCheck.WrongLogin -> StopCause.LoginRefused
         is LoginCheck.Expired -> StopCause.AccountExpired(check.expiresAt)
-        LoginCheck.NoAnswer -> if (parts.device.hasNetwork) StopCause.ProviderUnreachable else StopCause.NoNetwork
+        LoginCheck.NoAnswer, is LoginCheck.OtherCode -> if (parts.device.hasNetwork) StopCause.ProviderUnreachable else StopCause.NoNetwork
         LoginCheck.TooManyRequests, LoginCheck.NotNow -> StopCause.ChannelNotResponding
         LoginCheck.LoginUnreadable -> StopCause.LoginUnreadable
     }

@@ -266,6 +266,6 @@ internal class ListSteps(
         LoginCheck.TooManyRequests -> SyncProblem.TOO_MANY_REQUESTS
         LoginCheck.NotNow -> SyncProblem.INTERRUPTED
         LoginCheck.LoginUnreadable -> SyncProblem.LOGIN_UNREADABLE
-        LoginCheck.NoAnswer, is LoginCheck.Right -> SyncProblem.NO_ANSWER
+        LoginCheck.NoAnswer, is LoginCheck.OtherCode, is LoginCheck.Right -> SyncProblem.NO_ANSWER
     }
 }

@@ -86,7 +86,7 @@ class GateMemoryTest {
             LoginCheck.Right(null, facts) to LoginAnswer.RIGHT, LoginCheck.Expired(null) to LoginAnswer.RIGHT,
             LoginCheck.WrongLogin to LoginAnswer.WRONG, LoginCheck.TooManyRequests to LoginAnswer.NO_ANSWER,
             LoginCheck.NoAnswer to LoginAnswer.NO_ANSWER, LoginCheck.NotNow to LoginAnswer.NO_ANSWER,
-            LoginCheck.LoginUnreadable to LoginAnswer.NO_ANSWER,
+            LoginCheck.LoginUnreadable to LoginAnswer.NO_ANSWER, LoginCheck.OtherCode(511) to LoginAnswer.NO_ANSWER,
         )
         for ((check, answer) in meanings) {
             val permit = FakePermit()

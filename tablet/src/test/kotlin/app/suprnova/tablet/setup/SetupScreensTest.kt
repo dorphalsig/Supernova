@@ -127,7 +127,7 @@ class SetupScreensTest : ScreenChecks() {
         )
         shows(
             form(addresses = listOf(field("a"), field("b", error = R.string.common_login_no_answer))),
-            "server_address_2", "No server answers at this address.",
+            "server_address_2", "No server answers at this address. Your network or its DNS may block it.",
         )
         // The messages that belong to no field stand below the fields.
         for (message in listOf(
