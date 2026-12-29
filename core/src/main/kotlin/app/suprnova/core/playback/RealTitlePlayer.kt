@@ -158,9 +158,6 @@ internal class RealTitlePlayer(
         }
     }
 
-    /** The provider can give the number to another movie at any time. A name that only got another mark is the same movie. */
-    private fun PlayableMovie.isSame(other: PlayableMovie) = card.name.title == other.card.name.title
-
     private fun showGone() {
         log.info("Movie {} is gone", wish?.movie?.value)
         end(TitleState.Stopped(null, StopCause.ChannelGone))

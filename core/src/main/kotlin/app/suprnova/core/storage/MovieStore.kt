@@ -33,7 +33,13 @@ data class MovieRows(val movies: List<MovieCard>, val next: MovieKey?)        //
 data class MovieCard(val movie: MovieId, val name: MovieName, val year: Int?, val genre: String?, val rating: Double?, val poster: PosterSource)
 
 /** [providerId] is the provider's number of the movie, [extension] the one of the list, null if it names no usable one. */
-data class PlayableMovie(val card: MovieCard, val account: AccountId, val providerId: Long, val extension: String?)
+data class PlayableMovie(val card: MovieCard, val account: AccountId, val providerId: Long, val extension: String?) {
+    /**
+     * The provider can give the number of a movie to another one at any time, and then [MovieId] stays. This tells whether
+     * [other], read earlier under the same number, is this movie. A name that only got another mark is the same movie.
+     */
+    fun isSame(other: PlayableMovie): Boolean = card.name.title == other.card.name.title
+}
 
 /**
  * The movies in the table `listing`, with their names cut.
