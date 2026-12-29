@@ -348,6 +348,38 @@ class FakeProviderTest {
         read(live(2), 188)
     }
 
+    private fun movie(range: String?, id: Int = 1000, extension: String = "mp4") = http.newCall(
+        Request.Builder().url("${fake.address}/movie/testuser/testpass/$id.$extension").apply { range?.let { header("Range", it) } }.build(),
+    ).execute()
+
+    @Test
+    fun aMovieAnswersARange() {
+        val file = Media.file("movie.mp4")
+        movie(null).use {
+            assertEquals(200, it.code)
+            assertEquals(file.size.toLong(), it.body.contentLength())
+        }
+        movie("bytes=2500000-", extension = "mkv").use {
+            assertEquals(206, it.code)
+            assertEquals("bytes 2500000-${file.size - 1}/${file.size}", it.header("Content-Range"))
+            assertArrayEquals(file.copyOfRange(2_500_000, file.size), it.body.bytes())
+        }
+        assertEquals(416, movie("bytes=${file.size}-").use { it.code })
+        assertEquals(404, movie(null, id = 1016).use { it.code })
+        // The login is in no line.
+        assertEquals("movie/1000.mkv bytes=2500000-", fake.requests[1])
+    }
+
+    @Test
+    fun aMovieUsesAConnectionUntilItIsClosed() {
+        movie(null).use {
+            it.body.source().readByte()
+            assertEquals("1", userInfo().text("active_cons"))
+            assertEquals(403, code(live()))
+        }
+        assertEquals(200, code(live()))
+    }
+
     @Test
     fun anHlsViewerHoldsNoConnection() {
         assertEquals(200, code(live(type = "m3u8")))
