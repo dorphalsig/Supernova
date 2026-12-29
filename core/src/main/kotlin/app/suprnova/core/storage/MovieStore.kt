@@ -9,6 +9,8 @@ import app.suprnova.core.profiles.Filter
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 
+private val EXTENSION = Regex("[a-z0-9]{1,5}")
+
 /** Reads the movies for the screens. A movie that the [Filter] hides is never given. */
 interface MovieStore {
     /**
@@ -20,12 +22,18 @@ interface MovieStore {
     /** The languages that have at least one visible movie, "" among them if a movie has none. In no order. */
     suspend fun languages(filter: Filter, account: AccountId): List<String>
     suspend fun movie(filter: Filter, movie: MovieId): MovieCard?             // null: not visible or gone
+
+    /** The movie with what a request to the provider needs. null: not visible or gone. */
+    suspend fun movieToPlay(filter: Filter, movie: MovieId): PlayableMovie?
 }
 
 /** The place of a movie in "newest first". */
 data class MovieKey(val added: Long, val movie: Long)
 data class MovieRows(val movies: List<MovieCard>, val next: MovieKey?)        // next null: the end of the list
 data class MovieCard(val movie: MovieId, val name: MovieName, val year: Int?, val genre: String?, val rating: Double?, val poster: PosterSource)
+
+/** [providerId] is the provider's number of the movie, [extension] the one of the list, null if it names no usable one. */
+data class PlayableMovie(val card: MovieCard, val account: AccountId, val providerId: Long, val extension: String?)
 
 /** Where a movie was left. [durationMs] 0: not known. */
 data class Place(val positionMs: Long, val durationMs: Long)
@@ -63,6 +71,12 @@ class RealMovieStore(
 
     override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = withContext(display) {
         dao.movie(movie.value, filter.showsAdult)?.let(::card)
+    }
+
+    override suspend fun movieToPlay(filter: Filter, movie: MovieId): PlayableMovie? = withContext(display) {
+        dao.movie(movie.value, filter.showsAdult)?.let { row ->
+            PlayableMovie(card(row), AccountId(row.accountId), row.providerId, row.extension?.takeIf { EXTENSION.matches(it) })
+        }
     }
 
     private fun card(row: StoredMovie): MovieCard {
