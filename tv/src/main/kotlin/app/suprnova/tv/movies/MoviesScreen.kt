@@ -5,6 +5,7 @@ import app.suprnova.core.screens.problemText
 import app.suprnova.tv.frame.CheckLoginButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,9 +27,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableLongState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,7 +38,6 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -49,7 +47,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -75,10 +73,8 @@ import app.suprnova.core.storage.MovieInProgress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
 import app.suprnova.tv.frame.AppButton
 import app.suprnova.tv.frame.AppColors
@@ -98,7 +94,6 @@ private val GAP = 20.dp
 
 /** The gap below the titles and "Continue watching". Rows of posters are [GAP] apart, with the rest below each card. */
 private val ROW_GAP = 16.dp
-private const val NONE_YET = -1L
 
 /**
  * The movies on the TV, frame 10: the title and the wall of posters. Left from the first column calls [onMenu]. Back goes to
@@ -111,29 +106,26 @@ fun MoviesScreen(
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     ShowMenuRail()
-    // True while the menu was opened from a page without movies: movies that arrive then must not take the focus from it.
-    var menuAsked by remember { mutableStateOf(false) }
     val grid = rememberLazyGridState()
-    // The movie that had the focus last. It is kept while the page of a movie lies over this one.
-    val last = rememberSaveable { mutableLongStateOf(NONE_YET) }
-    // Whether that movie was chosen in "Continue watching", which it is before anything had the focus, and where it stood there.
-    val onRail = rememberSaveable { mutableStateOf(true) }
-    val railMovie = rememberSaveable { mutableLongStateOf(NONE_YET) }
-    val railIndex = rememberSaveable { mutableIntStateOf(0) }
-    val place = remember { WallPlace(grid, last, RailPlace(onRail, railMovie, railIndex)) }
-    place.inProgress = state.continueWatching.map { it.card.movie.value }
-    var listOpen by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val menu by rememberUpdatedState(onMenu)
+    // Kept while the page of a movie lies over this one.
+    val memory = rememberSaveable(saver = WallMemory.Saver) { WallMemory() }
+    val focus = remember { WallFocus(memory, grid, scope, sound = view::playSoundEffect, onMenu = { menu() }) }
+    focus.compose(state)
+    var listOpen by remember { mutableStateOf(false) }
     val hasMovies = state.content == Content.MOVIES
     val rows = languageRows(state)
-    // Every Left to the menu from the button or a card goes through here.
-    val openMenu = {
-        place.leftForMenu()
-        onMenu()
+
+    /** OK on the button or on a card. */
+    fun choose(spot: Spot) {
+        val chosen = focus.choose(spot)
+        if (chosen.part == Part.BUTTON) listOpen = true else onMovie(MovieId(chosen.movie))
     }
 
     // The window of the list has the focus until it is gone, so the screen takes it back one frame later.
-    fun closeList(then: suspend () -> Unit) {
+    fun closeList(then: () -> Unit) {
         listOpen = false
         scope.launch {
             withFrameNanos {}
@@ -141,30 +133,32 @@ fun MoviesScreen(
         }
     }
 
-    Column(Modifier.testTag("screen:movies").fillMaxSize().padding(start = 108.dp, top = 28.dp)) {
+    // Every direction key is handled here, above all elements that can have the focus. As a group they lose the focus only together.
+    val focusRules = if (hasMovies) {
+        Modifier.onFocusChanged { focus.onPageFocus(it.hasFocus) }.onPreviewKeyEvent(focus::onKey).focusGroup()
+    } else {
+        Modifier
+    }
+    Column(Modifier.testTag("screen:movies").then(focusRules).fillMaxSize().padding(start = 108.dp, top = 28.dp)) {
         // As high as the button, also without it, so that nothing below moves when it appears.
         Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.common_movies), Modifier.testTag("title"), color = AppColors.Text, style = AppText.Heading)
-            if (hasMovies && state.languages.size >= 2) {
+            if (hasLanguageButton(state)) {
                 AppButton(
                     rows.firstOrNull { it.language == state.language }?.name ?: stringResource(R.string.movies_all_languages),
-                    onClick = { listOpen = true },
-                    modifier = Modifier.padding(start = 16.dp).testTag("language").focusRequester(place.button)
-                        .onKey(Key.DirectionDown) {
-                            scope.launch { if (place.hasRail) place.toRail() else place.toLast(state.movies) }
-                        }
-                        .onKey(Key.DirectionLeft) { openMenu() },
+                    onClick = { choose(Spot(Part.BUTTON)) },
+                    modifier = Modifier.padding(start = 16.dp).testTag("language").holds(Spot(Part.BUTTON), focus),
                     icon = AppIcons.Expand,
                 )
             }
         }
         if (hasMovies) {
-            Wall(model, state, place, takeFocus = !menuAsked, onMovie, openMenu, onBack)
+            Wall(model, state, focus, grid, ::choose, onBack)
         } else {
             BackHandler { onBack() }
             Notice(
-                state.content, state.problem, onCheckLogin.takeIf { Feature.SETTINGS in features }, menuAsked,
-                onFocus = { menuAsked = false }, onMenu = { menuAsked = true; onMenu() },
+                state.content, state.problem, onCheckLogin.takeIf { Feature.SETTINGS in features }, focus.isAway,
+                onFocus = { focus.isAway = false }, onMenu = focus::openMenu,
             )
         }
     }
@@ -173,162 +167,16 @@ fun MoviesScreen(
             rows, chosen = state.language,
             onChoose = {
                 model.chooseLanguage(it)
-                closeList { place.toFirst() }
+                closeList(focus::toFirst)
             },
-            onClose = { closeList { place.button.requestFocus() } },
+            onClose = { closeList(focus::toButton) },
         )
     }
 }
 
-/** The card of "Continue watching" that had the focus last, kept like the one of the wall. */
-private class RailPlace(
-    private val onRail: MutableState<Boolean>, private val movie: MutableLongState, private val at: MutableIntState,
-) {
-    val focus = FocusRequester()
-
-    var isFocusPlace: Boolean
-        get() = onRail.value
-        set(value) { onRail.value = value }
-
-    fun remember(id: Long, index: Int) {
-        movie.longValue = id
-        at.intValue = index
-    }
-
-    fun forget() = remember(NONE_YET, 0)
-
-    /** The card that [focus] stands for: the one left last, wherever it is now, or the one that took its place. */
-    fun target(ids: List<Long>): Int = ids.indexOf(movie.longValue).takeIf { it >= 0 } ?: at.intValue.coerceIn(0, ids.lastIndex.coerceAtLeast(0))
-}
-
-/**
- * Where the focus is on the wall, in "Continue watching" above it and on the button above that.
- *
- * A card holds the focus ([onCards], and [RailPlace.isFocusPlace] says in which part), or something else does: the button, the
- * list of the languages, the menu, or nothing. A new list or a new "Continue watching" moves the focus only if a card held it
- * before the change. Choosing a language and Back move it to the first card. No such move takes it from the menu.
- */
-private class WallPlace(val grid: LazyGridState, private val lastState: MutableLongState, val rail: RailPlace) {
-    val cards = FocusRequester()
-
-    /** The movies of "Continue watching", as they are on the screen. */
-    var inProgress = emptyList<Long>()
-
-    val hasRail get() = inProgress.isNotEmpty()
-
-    /** The first movie of the wall as it is on the screen. */
-    var firstOnWall = NONE_YET
-
-    /** The items of the grid before the first movie: "Continue watching", if it shows, and the title of the wall. */
-    val headers get() = if (hasRail) 2 else 1
-
-    /** How often the menu was asked for. A move that began before the last time is dropped. */
-    var menuOpenings = 0
-        private set
-
-    /** The menu has the focus from now on, also while the screen still shows it on a card until the next frame. */
-    fun leftForMenu() {
-        menuOpenings++
-        onCards = false
-    }
-
-    /**
-     * Sends the focus to [to] with the next frame, when the requester has moved to its card, unless the menu was asked for
-     * after [openings]. True if it did.
-     */
-    private suspend fun send(to: FocusRequester, openings: Int): Boolean {
-        withFrameNanos {}
-        if (openings != menuOpenings) return false
-        to.requestFocus()
-        return true
-    }
-
-    /** Goes to the top of the page and to the card of "Continue watching" that was left. */
-    suspend fun toRail(openings: Int = menuOpenings) {
-        grid.scrollToItem(0)
-        grid.awaitShown(0)
-        // The requester moves to its card with the next frame.
-        withFrameNanos {}
-        // Its last movie may have gone meanwhile.
-        if (!hasRail) toFirstOfWall(openings) else if (openings == menuOpenings) rail.focus.requestFocus()
-    }
-
-    val button = FocusRequester()
-
-    /** The movie that had the focus last, or [NONE_YET]. */
-    var last: Long
-        get() = lastState.longValue
-        set(value) { lastState.longValue = value }
-
-    /** Whether a card has the focus, on the wall or in "Continue watching". The grid sets it, which holds both. */
-    var onCards = false
-
-    /** How often Down was pressed in the last row while the next page was still being read. */
-    private var missedDowns = 0
-
-    /** Ends the wait for the next page, because the user has gone elsewhere. */
-    fun forgetDowns() {
-        missedDowns = 0
-    }
-
-    /**
-     * Remembers a Down that has no row to go to yet, and each one after it until the focus has caught up. Any other key ends the wait.
-     * True if the key is remembered here and must not move the focus itself.
-     */
-    fun onKeyDown(key: Key, isBeforeNextPage: Boolean): Boolean {
-        val isRemembered = key == Key.DirectionDown && (isBeforeNextPage || missedDowns > 0)
-        missedDowns = if (isRemembered) missedDowns + 1 else 0
-        return isRemembered
-    }
-
-    /**
-     * Goes the rows down that were asked for before the page came, one with each frame. Between two of them the focus is on a card
-     * and [missedDowns] is what is left, so a further page or a key can come at any time.
-     */
-    suspend fun catchUp(movies: List<MovieCard>, hasMore: Boolean, moveDown: () -> Boolean) {
-        // The page is on the screen with the next frame.
-        withFrameNanos {}
-        while (missedDowns > 0) {
-            // With the row of the focus at the top, the row below it is there to go to.
-            grid.scrollToItem(movies.indexOfFirst { it.movie.value == target(movies) } + headers)
-            // A key may have ended the wait during the scrolling.
-            if (missedDowns == 0 || !moveDown()) break
-            missedDowns--
-            withFrameNanos {}
-        }
-        // What is left waits for a further page, if there is one.
-        if (!hasMore) forgetDowns()
-    }
-
-    /** The card that [cards] stands for: the one left last, or else the first. */
-    fun target(movies: List<MovieCard>): Long = if (movies.any { it.movie.value == last }) last else movies.first().movie.value
-
-    /** Back from the button to the card that was left. */
-    suspend fun toLast(movies: List<MovieCard>) {
-        val openings = menuOpenings
-        val index = movies.indexOfFirst { it.movie.value == target(movies) } + headers
-        if (grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index)
-        grid.awaitShown(index)
-        send(cards, openings)
-    }
-
-    /** To the first card of the page, which is one of "Continue watching" if that shows. */
-    suspend fun toFirst() {
-        forgetDowns()
-        last = NONE_YET
-        rail.forget()
-        if (hasRail) toRail() else toFirstOfWall()
-    }
-
-    suspend fun toFirstOfWall(openings: Int = menuOpenings) {
-        // The requester goes to the first card.
-        last = NONE_YET
-        grid.scrollToItem(0)
-        grid.awaitShown(headers)
-        // A card that had the focus already does not report it again, so it is noted here.
-        if (send(cards, openings)) last = firstOnWall
-    }
-}
+/** The element that [spot] stands for in [focus]. */
+private fun Modifier.holds(spot: Spot, focus: WallFocus) =
+    focusRequester(focus.requester(spot)).onFocusChanged { if (it.isFocused) focus.onFocused(spot) }
 
 /** The list of the languages, frame 10c. The focus begins on the chosen one. Back or Left closes it without a change. */
 @Composable
@@ -391,94 +239,28 @@ private fun leftOpens(key: Key, type: KeyEventType, onMenu: () -> Unit): Boolean
 
 @Composable
 private fun Wall(
-    model: MoviesViewModel, state: MoviesState, place: WallPlace, takeFocus: Boolean,
-    onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit,
+    model: MoviesViewModel, state: MoviesState, focus: WallFocus, grid: LazyGridState, onChoose: (Spot) -> Unit, onBack: () -> Unit,
 ) {
-    val grid = place.grid
-    val scope = rememberCoroutineScope()
     val movies = state.movies
-    val target = place.target(movies)
-    place.firstOnWall = movies.first().movie.value
-    // The language of the list that was on the screen last, also before the page of a movie.
-    var shown by rememberSaveable { mutableStateOf(state.language) }
-
     val rail = state.continueWatching
     // "Continue watching" came or went, here or while another page lay over this one: the wall stays where it was. This has to be
     // done before the grid is measured, which would lose the place.
-    var hadRail by rememberSaveable { mutableStateOf(place.hasRail) }
-    remember(place.hasRail) { grid.keepPlace(hadRail, place.hasRail) }
-    LaunchedEffect(Unit) {
-        if (!takeFocus) return@LaunchedEffect
-        if (place.hasRail && place.rail.isFocusPlace) {
-            place.toRail()
-            return@LaunchedEffect
-        }
-        val index = movies.indexOfFirst { it.movie.value == target } + place.headers
-        grid.awaitLaidOut()
-        if (grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index)
-        grid.awaitShown(index)
-        place.cards.requestFocus()
-    }
-    // A movie that moves to the front or goes can take the focus along.
-    var shownInProgress by remember { mutableStateOf(place.inProgress) }
-    val inProgress = place.inProgress
-    // The card that is to have the focus after the change. It is read before the change reaches the screen, because a card
-    // that goes hands its focus to another one by itself. Null: the focus is elsewhere and stays there.
-    val follow = remember(inProgress) {
-        if (!place.onCards || !place.rail.isFocusPlace) null
-        else inProgress.getOrNull(place.rail.target(inProgress)) ?: NONE_YET
-    }
-    LaunchedEffect(inProgress) {
-        hadRail = place.hasRail
-        if (shownInProgress == inProgress) return@LaunchedEffect
-        shownInProgress = inProgress
-        if (follow == null) return@LaunchedEffect
-        val openings = place.menuOpenings
-        // Not in this effect, because the next change would end it.
-        scope.launch {
-            withFrameNanos {}
-            if (place.hasRail) {
-                place.rail.remember(follow, place.inProgress.indexOf(follow))
-                place.toRail(openings)
-            } else {
-                place.toFirstOfWall(openings)
-            }
-        }
-    }
-    // All three are read before a new list reaches the screen. A card that goes loses the focus, and below Android 9 the system then
-    // gives it to another card or to the button. A card of "Continue watching" stays, whatever happens to the wall.
-    val wasOnWall = remember(movies, state.language) { place.onCards && !place.rail.isFocusPlace }
-    val wasOnRail = remember(movies, state.language) { place.onCards && place.rail.isFocusPlace }
-    val lastIsGone = remember(movies, state.language) { place.last != NONE_YET && movies.none { it.movie.value == place.last } }
-    LaunchedEffect(movies, state.language) {
-        if (shown == state.language && !lastIsGone) return@LaunchedEffect
+    var hadRail by rememberSaveable { mutableStateOf(focus.hasRail) }
+    remember(focus.hasRail) { grid.keepPlace(hadRail, focus.hasRail) }
+    // The language of the list that was on the screen last, also before the page of a movie.
+    var shown by rememberSaveable { mutableStateOf(state.language) }
+    LaunchedEffect(movies, rail, state.hasMore, state.language) {
+        hadRail = focus.hasRail
+        val isOtherLanguage = shown != state.language
         shown = state.language
-        // Another language is another list. The focus stays on the button or in the menu if it is there.
-        if (wasOnWall) {
-            // Not in this effect, because the next page would end it.
-            scope.launch { place.toFirst() }
-        } else {
-            place.last = NONE_YET
-            if (!wasOnRail) grid.scrollToItem(0)
-        }
+        focus.onNewLists(isOtherLanguage)
     }
-    LoadMore(grid, state, model)
-    val focusManager = LocalFocusManager.current
-    // "Continue watching" that comes or goes stops each scrolling of the grid, so the way down begins again with what is left of it.
-    LaunchedEffect(movies.size, state.hasMore, place.hasRail) {
-        place.catchUp(movies, state.hasMore) { focusManager.moveFocus(FocusDirection.Down) }
-    }
-    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { place.forgetDowns() }
-    BackHandler {
-        val isAtFirst = when {
-            !place.hasRail -> place.last == movies.first().movie.value || place.last == NONE_YET
-            else -> place.rail.isFocusPlace && place.rail.target(place.inProgress) == 0
-        }
-        if (isAtFirst) onBack() else scope.launch { place.toFirst() }
-    }
+    LoadMore(grid, state, focus, model)
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { focus.forgetDowns() }
+    BackHandler { if (focus.isAtFirst) onBack() else focus.toFirst() }
     LazyVerticalGrid(
         columns = GridCells.FixedSize(PosterWidth),
-        modifier = Modifier.padding(top = 8.dp).fillMaxSize().onFocusChanged { place.onCards = it.hasFocus },
+        modifier = Modifier.padding(top = 8.dp).fillMaxSize(),
         state = grid,
         contentPadding = PaddingValues(bottom = 27.dp),
         horizontalArrangement = Arrangement.spacedBy(GAP),
@@ -486,51 +268,19 @@ private fun Wall(
     ) {
         // Its own item with its own key: one that comes later does not push the wall down, it waits above it.
         if (rail.isNotEmpty()) {
-            item(key = "wall:continue", span = { GridItemSpan(maxLineSpan) }) {
-                ContinueRow(rail, place, hasButton = state.languages.size >= 2, onMovie, onMenu, onDown = {
-                    scope.launch {
-                        val columns = grid.layoutInfo.maxSpan
-                        // From above, the wall is entered in its first row.
-                        if (movies.indexOfFirst { it.movie.value == place.target(movies) } >= columns) place.last = NONE_YET
-                        place.toLast(movies)
-                    }
-                })
-            }
+            item(key = RAIL_KEY, span = { GridItemSpan(maxLineSpan) }) { ContinueRow(rail, focus, onChoose) }
         }
-        item(key = "wall:recent", span = { GridItemSpan(maxLineSpan) }) {
+        item(key = HEADING_KEY, span = { GridItemSpan(maxLineSpan) }) {
             Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
         }
         itemsIndexed(movies, key = { _, card -> card.movie.value }) { index, card ->
-            val id = card.movie.value
+            val spot = wallSpot(card.movie)
             var focused by remember { mutableStateOf(false) }
             // A surface of the TV library, because it takes the focus in every input mode.
             Surface(
-                onClick = { onMovie(card.movie) },
+                onClick = { onChoose(spot) },
                 modifier = Modifier.padding(bottom = GAP - ROW_GAP).testTag("movie_${index + 1}").width(PosterWidth)
-                    .then(if (id == target) Modifier.focusRequester(place.cards) else Modifier)
-                    .onFocusChanged {
-                        focused = it.isFocused
-                        if (it.isFocused) {
-                            place.last = id
-                            place.rail.isFocusPlace = false
-                        }
-                    }
-                    .onPreviewKeyEvent { event ->
-                        if (event.type == KeyEventType.KeyDown) {
-                            val columns = grid.layoutInfo.maxSpan
-                            val isBeforeNextPage = state.hasMore && index / columns == movies.lastIndex / columns
-                            if (place.onKeyDown(event.key, isBeforeNextPage)) return@onPreviewKeyEvent true
-                        }
-                        val columns = grid.layoutInfo.maxSpan
-                        val inFirstRow = index < columns
-                        if (inFirstRow && event.key == Key.DirectionUp && (place.hasRail || state.languages.size >= 2)) {
-                            if (event.type == KeyEventType.KeyDown) {
-                                if (place.hasRail) scope.launch { place.toRail() } else place.button.requestFocus()
-                            }
-                            return@onPreviewKeyEvent true
-                        }
-                        index % columns == 0 && leftOpens(event.key, event.type, onMenu)
-                    },
+                    .holds(spot, focus).onFocusChanged { focused = it.isFocused },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                 colors = ClickableSurfaceDefaults.colors(
@@ -544,14 +294,9 @@ private fun Wall(
     }
 }
 
-/**
- * The row "Continue watching". Up leads to the button of the language, Down to the wall, Left from the first card to the menu.
- */
+/** The row "Continue watching". */
 @Composable
-private fun ContinueRow(
-    movies: List<MovieInProgress>, place: WallPlace, hasButton: Boolean, onMovie: (MovieId) -> Unit, onMenu: () -> Unit,
-    onDown: () -> Unit,
-) {
+private fun ContinueRow(movies: List<MovieInProgress>, focus: WallFocus, onChoose: (Spot) -> Unit) {
     Column {
         Text(
             stringResource(R.string.common_continue_watching), Modifier.testTag("continue_title"),
@@ -561,39 +306,15 @@ private fun ContinueRow(
             Modifier.padding(top = 8.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(GAP),
         ) {
-            val target = place.rail.target(place.inProgress)
             movies.forEachIndexed { index, movie ->
-                val id = movie.card.movie.value
+                val spot = railSpot(movie.card.movie)
                 // The card keeps its focus when it moves.
-                key(id) {
+                key(spot) {
                     var focused by remember { mutableStateOf(false) }
                     Surface(
-                        onClick = { onMovie(movie.card.movie) },
+                        onClick = { onChoose(spot) },
                         modifier = Modifier.testTag("continue_${index + 1}").width(WideWidth)
-                            .then(if (index == target) Modifier.focusRequester(place.rail.focus) else Modifier)
-                            .onFocusChanged {
-                                focused = it.isFocused
-                                if (it.isFocused) {
-                                    place.rail.remember(id, index)
-                                    place.rail.isFocusPlace = true
-                                }
-                            }
-                            .onPreviewKeyEvent { event ->
-                                val isDown = event.type == KeyEventType.KeyDown
-                                when (event.key) {
-                                    Key.DirectionUp -> {
-                                        if (isDown && hasButton) place.button.requestFocus()
-                                        true
-                                    }
-                                    Key.DirectionDown -> {
-                                        if (isDown) onDown()
-                                        true
-                                    }
-                                    // Nothing is to the right of the last card, so the focus must not jump into the wall.
-                                    Key.DirectionRight -> index == movies.lastIndex
-                                    else -> index == 0 && leftOpens(event.key, event.type, onMenu)
-                                }
-                            },
+                            .holds(spot, focus).onFocusChanged { focused = it.isFocused },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
                         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                         colors = ClickableSurfaceDefaults.colors(
@@ -619,23 +340,14 @@ private fun LazyGridState.keepPlace(had: Boolean, has: Boolean) = Snapshot.witho
     else requestScrollToItem(firstVisibleItemIndex + if (has) 1 else -1, firstVisibleItemScrollOffset)
 }
 
-private suspend fun LazyGridState.awaitLaidOut() {
-    snapshotFlow { layoutInfo.visibleItemsInfo.isNotEmpty() }.first { it }
-}
-
-private suspend fun LazyGridState.awaitShown(index: Int) {
-    snapshotFlow { layoutInfo.visibleItemsInfo.any { it.index == index } }.first { it }
-}
-
 /** Asks for the next page when fewer than two screens of cards are left below the ones on the screen. */
 @Composable
-private fun LoadMore(grid: LazyGridState, state: MoviesState, model: MoviesViewModel) {
+private fun LoadMore(grid: LazyGridState, state: MoviesState, focus: WallFocus, model: MoviesViewModel) {
     LaunchedEffect(state.language, state.movies.size, state.hasMore) {
         if (!state.hasMore) return@LaunchedEffect
         snapshotFlow {
             val visible = grid.layoutInfo.visibleItemsInfo
-            val headers = if (state.continueWatching.isEmpty()) 1 else 2
-            visible.isNotEmpty() && state.movies.size - 1 + headers - visible.last().index < 2 * visible.size
+            visible.isNotEmpty() && state.movies.size - 1 + focus.headers - visible.last().index < 2 * visible.size
         }.first { it }
         model.showMore()
     }
