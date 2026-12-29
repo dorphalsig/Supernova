@@ -19,12 +19,12 @@ import app.suprnova.core.screens.LocalVideoArea
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The ways to Home and back from it that `actions.csv` has for the pages beside Home, in the whole app. The PIN prompt of the TV is not built yet. */
+/** The ways to Home and back from it that `actions.csv` has for the pages beside Home, in the whole app. */
 class HomeNavigationTest : ScreenChecks() {
     @Test
     fun theWaysBackToHomeAreThoseOfTheTable() {
-        val played = checkNavigation(Device.TV, "S54", setOf("live_menu", "player", "movie_page")) { App() }.played
-        assertEquals(listOf("N522", "N523", "N527", "N529"), played)
+        val played = checkNavigation(Device.TV, "S54", setOf("live_menu", "player", "movie_page", "pin")) { App() }.played
+        assertEquals(listOf("N522", "N523", "N527", "N529", "N531", "N533"), played)
     }
 
     private class App : AppUnderTest {
@@ -71,6 +71,14 @@ class HomeNavigationTest : ScreenChecks() {
             }
             hand.compose.waitForIdle()
             when {
+                row.screen == "pin" -> {
+                    press("key_left")
+                    if (row.condition == "Opened from Movies") {
+                        choose("menu_movies")
+                        press("key_left")
+                    }
+                    choose("menu_settings")
+                }
                 row.screen == "live_menu" && row.condition == "Opened from Home" -> press("key_left")
                 row.screen == "live_menu" -> {
                     hand.compose.toLiveTv()
@@ -82,6 +90,7 @@ class HomeNavigationTest : ScreenChecks() {
 
         override fun calls(): List<String> = when (screen) {
             "live_menu" -> models.liveTvModel.calls.toList()
+            "pin" -> models.pinModel.calls.toList()
             else -> emptyList()
         }
 

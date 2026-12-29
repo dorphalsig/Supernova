@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -48,7 +49,6 @@ import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.core.screens.PinState
 import app.suprnova.core.screens.PinViewModel
 import app.suprnova.core.screens.SettingsState
-import app.suprnova.core.screens.SetupState
 import app.suprnova.core.screens.StartScreen
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
@@ -57,6 +57,7 @@ import app.suprnova.tv.frame.AppFrame
 import app.suprnova.tv.frame.AppTheme
 import app.suprnova.tv.frame.FakeVideoArea
 import app.suprnova.tv.frame.Screens
+import app.suprnova.tv.frame.toLiveTv
 import app.suprnova.tv.live.LiveTvScreen
 import app.suprnova.tv.movies.MoviesScreen
 import app.suprnova.tv.pin.PinPrompt
@@ -172,10 +173,23 @@ class SettingsScreenTest : ScreenChecks() {
         val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.NOTHING }
         private var row: ActionRow? = null
 
+        /** Home leads to the loading screen as soon as it shows. */
+        private var toLoading = false
+
         override val content: @Composable () -> Unit = {
             CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
                 val screens = remember {
-                    Screens(pin = { model, correct, cancel -> PinPrompt(answering(model), correct, cancel) })
+                    val home = Screens().home
+                    Screens(
+                        pin = { model, correct, cancel -> PinPrompt(answering(model), correct, cancel) },
+                        home = { model, events ->
+                            home(model, events)
+                            LaunchedEffect(Unit) {
+                                if (toLoading) events.onLoading()
+                                toLoading = false
+                            }
+                        },
+                    )
                 }
                 AppFrame(models, screens)
             }
@@ -195,9 +209,8 @@ class SettingsScreenTest : ScreenChecks() {
                 "Check login and address" in row.condition
             if (fromLoading) {
                 models.loadingModel.state.value = ExampleStates.loadingRefused
-                models.appModel.start.value = StartScreen.SETUP
-                hand.compose.waitForIdle()
-                models.setupModel.state.value = SetupState.Finished
+                toLoading = true
+                models.appModel.start.value = StartScreen.HOME
                 hand.compose.waitForIdle()
                 if (row.screen == "loading") return
                 hand.choose("check_login")
@@ -205,8 +218,8 @@ class SettingsScreenTest : ScreenChecks() {
                 // Without channels Left leads straight to the menu.
                 if (row.screen != "player_problem") models.liveTvModel.state.value = ExampleStates.liveRefused
                 if (row.screen == "movies") models.moviesModel.state.value = ExampleStates.moviesRefused
-                models.appModel.start.value = StartScreen.LIVE_TV
-                hand.compose.waitForIdle()
+                models.appModel.start.value = StartScreen.HOME
+                hand.compose.toLiveTv()
                 when (row.screen) {
                     "live_empty" -> return
                     "player_problem" -> {
@@ -281,8 +294,10 @@ class SettingsScreenTest : ScreenChecks() {
         val screens = setOf("pin", "settings_sections", "settings_account", "settings_form")
         // Forgot PIN (S41), and regions, privacy and about (S43 to S45).
         val later = setOf("N260", "N294", "N298", "N300", "N302")
+        // The ways back to Home and Movies are in `HomeNavigationTest`.
+        val elsewhere = setOf("N531", "N533")
         checkNavigation(Device.TV, task = null, screens = screens + setOf("loading", "live_menu", "live_empty", "movies", "player_problem"),
-            only = { it.id in own || it.screen in screens && it.id !in later },
+            only = { it.id in own || it.screen in screens && it.id !in later + elsewhere },
         ) { Frame() }
     }
 
@@ -398,7 +413,7 @@ class SettingsScreenTest : ScreenChecks() {
 
     @Test
     fun thePromptDoesNotShowWhileSettingsCloses() = runComposeUiTest {
-        val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.LIVE_TV }
+        val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.HOME }
         models.liveTvModel.state.value = ExampleStates.liveRefused
         var back: () -> Unit = {}
         setContent {
@@ -412,7 +427,7 @@ class SettingsScreenTest : ScreenChecks() {
                 AppFrame(models, screens)
             }
         }
-        waitForIdle()
+        toLiveTv()
         walk(Key.DirectionLeft to "menu_live_tv")
         walk(Key.DirectionDown to "menu_movies", Key.DirectionDown to "menu_settings")
         press(Key.DirectionCenter)
@@ -433,12 +448,12 @@ class SettingsScreenTest : ScreenChecks() {
 
     @Test
     fun theFocusGoesToThePromptOverSettingsAndBackIntoTheForm() = runComposeUiTest {
-        val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.LIVE_TV }
+        val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.HOME }
         models.liveTvModel.state.value = ExampleStates.liveRefused
         setContent {
             CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models, remember { Screens() }) }
         }
-        waitForIdle()
+        toLiveTv()
         walk(Key.DirectionRight to "check_login")
         press(Key.DirectionCenter)
         models.pinModel.state.value = PinState.Correct
