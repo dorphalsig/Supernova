@@ -132,7 +132,7 @@ class XcSyncGuideFakesTest {
         runBlocking {
             assertEquals(ListResult.Failed(SyncProblem.NO_ANSWER), fake.categories(permit, account, ListType.LIVE))
             assertEquals(ListResult.Failed(SyncProblem.WRONG_LOGIN), fake.categoriesAt(permit, "a", LoginSource.Saved(account), ListType.LIVE))
-            assertEquals(0, (fake.readList(permit, account, ListType.LIVE, null, onBatch) as ListResult.Complete).value.delivered)
+            assertEquals(0, (fake.readList(permit, account, ListType.LIVE, null, onBatch = onBatch) as ListResult.Complete).value.delivered)
             assertEquals(ListResult.Complete(Unit), fake.guideFile(permit, account, File("guide.xml")))
             assertTrue((fake.shortGuide(permit, account, 1L, 2) as ListResult.Complete).value.isEmpty())
             assertNull(fake.liveAddress(account, 1L, server, StreamFormat.TS))

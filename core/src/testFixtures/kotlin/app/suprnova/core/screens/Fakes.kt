@@ -30,7 +30,7 @@ open class CallRecorder {
     protected fun call(text: String) { calls += text }
 }
 
-class FakeAppViewModel(initial: StartScreen = StartScreen.LIVE_TV) : AppViewModel, CallRecorder() {
+class FakeAppViewModel(initial: StartScreen = StartScreen.HOME) : AppViewModel, CallRecorder() {
     override val start = MutableStateFlow(initial)
     override fun firstContentShown() = call("firstContentShown()")
 }
@@ -77,6 +77,16 @@ class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder(
     override fun finishMove(save: Boolean) = call("finishMove($save)")
     override fun openUnnamedSlots(open: Boolean) = call("openUnnamedSlots($open)")
     override fun leave() = call("leave()")
+}
+
+class FakeHomeViewModel(initial: HomeState = HomeState(
+    HomeState.Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), profile = null, progress = null,
+)) :
+    HomeViewModel, CallRecorder() {
+    override val state = MutableStateFlow(initial)
+    override val playerOpens = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override fun open() = call("open()")
+    override fun watch(title: TitleId, list: ChannelList) = call("watch($title, $list)")
 }
 
 class FakeMoviesViewModel(initial: MoviesState = MoviesState(
@@ -190,6 +200,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     val appModel = FakeAppViewModel()
     val setupModel = FakeSetupViewModel()
     val loadingModel = FakeLoadingViewModel()
+    val homeModel = FakeHomeViewModel()
     val liveTvModel = FakeLiveTvViewModel(ExampleStates.placeholderLiveTv)
     val moviesModel = FakeMoviesViewModel()
     val moviePageModel = FakeMoviePageViewModel()
@@ -202,6 +213,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     @Composable override fun app(): AppViewModel = appModel
     @Composable override fun setup(): SetupViewModel = setupModel
     @Composable override fun loading(): LoadingViewModel = loadingModel
+    @Composable override fun home(): HomeViewModel = homeModel
     @Composable override fun liveTv(): LiveTvViewModel = liveTvModel
     @Composable override fun movies(): MoviesViewModel = moviesModel
     @Composable override fun moviePage(): MoviePageViewModel = moviePageModel

@@ -41,6 +41,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.suprnova.core.R
+import app.suprnova.core.screens.Page
 
 /** How many parts of the screen ask for the closed menu at the left edge. */
 internal class MenuRail {
@@ -68,24 +69,27 @@ internal fun MainMenu(
     rail: MenuRail,
     open: Boolean,
     withSettings: Boolean,
-    onMoviesPage: Boolean,
+    page: String,
+    onHome: () -> Unit,
     onLiveTv: () -> Unit,
     onMovies: () -> Unit,
     onSettings: () -> Unit,
     onClose: () -> Unit,
 ) {
-    if (open || rail.requests > 0) SideMenu(open, withSettings, onMoviesPage, onLiveTv, onMovies, onSettings, onClose)
+    if (open || rail.requests > 0) SideMenu(open, withSettings, page, onHome, onLiveTv, onMovies, onSettings, onClose)
 }
 
 /**
- * The side menu of Live TV and Movies: open with the focus on the entry of the page, or closed as a rail that cannot take the focus.
- * It has the tag `side_menu`, its entries `menu_live_tv`, `menu_movies` and `menu_settings`, and the open menu also `screen:live_menu`.
+ * The side menu of Home, Live TV and Movies: open with the focus on the entry of [page], or closed as a rail that cannot take
+ * the focus. It has the tag `side_menu`, its entries `menu_home`, `menu_live_tv`, `menu_movies` and `menu_settings`, and the
+ * open menu also `screen:live_menu`.
  */
 @Composable
 internal fun SideMenu(
     open: Boolean,
     withSettings: Boolean,
-    onMoviesPage: Boolean,
+    page: String,
+    onHome: () -> Unit,
     onLiveTv: () -> Unit,
     onMovies: () -> Unit,
     onSettings: () -> Unit,
@@ -144,8 +148,9 @@ internal fun SideMenu(
         }
         // A box of its own for the tag of the screen: Compose keeps only the first tag of an element.
         Box(if (open) Modifier.testTag("screen:live_menu").fillMaxSize() else Modifier) {
-            Entry(!onMoviesPage, onLiveTv, AppIcons.Broadcast, stringResource(R.string.common_live_tv), "menu_live_tv", Modifier.offset(y = 216.dp))
-            Entry(onMoviesPage, onMovies, AppIcons.Movie, stringResource(R.string.common_movies), "menu_movies", Modifier.offset(y = 264.dp))
+            Entry(page == Page.HOME, onHome, AppIcons.Home, stringResource(R.string.common_home), "menu_home", Modifier.offset(y = 168.dp))
+            Entry(page == Page.LIVE_TV, onLiveTv, AppIcons.Broadcast, stringResource(R.string.common_live_tv), "menu_live_tv", Modifier.offset(y = 216.dp))
+            Entry(page == Page.MOVIES, onMovies, AppIcons.Movie, stringResource(R.string.common_movies), "menu_movies", Modifier.offset(y = 264.dp))
             if (withSettings) {
                 Entry(false, onSettings, AppIcons.Settings, stringResource(R.string.common_settings), "menu_settings", Modifier.offset(y = 472.dp))
             }

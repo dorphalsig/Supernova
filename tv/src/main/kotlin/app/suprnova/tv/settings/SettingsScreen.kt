@@ -64,8 +64,7 @@ import java.time.ZoneId
 /**
  * Settings on the TV: the section Account and its form, frames 17m and 17n. The left column has the sections that are built,
  * and the open one stands beside it. Only Account is built, so [startAtRegions] is not used until S43. Back goes from the
- * form as Cancel does, and from the section to the list of sections. From there it is left to the frame, so [onBack] is not
- * called.
+ * form as Cancel does, from the section to the list of sections, and from there out of Settings with [onBack].
  */
 @Composable
 fun SettingsScreen(model: SettingsViewModel, startAtRegions: Boolean, onLoading: () -> Unit, onBack: () -> Unit) {
@@ -79,8 +78,13 @@ fun SettingsScreen(model: SettingsViewModel, startAtRegions: Boolean, onLoading:
     val open = form != null
 
     // Below the PIN prompt no command works, so Back and the focus belong to the prompt then.
-    BackHandler(enabled = !state.needsPin && (open || inSection)) {
-        if (open) model.editAccount(false) else section.requestFocus()
+    // Where the focus is counts at the press itself: a second Back can come before the next frame, and still has to leave.
+    BackHandler(enabled = !state.needsPin) {
+        when {
+            open -> model.editAccount(false)
+            inSection -> section.requestFocus()
+            else -> onBack()
+        }
     }
     LaunchedEffect(open, state.needsPin) {
         if (state.needsPin) return@LaunchedEffect

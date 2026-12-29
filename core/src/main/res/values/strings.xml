@@ -33,6 +33,16 @@
     <string name="common_locked_program">Locked program</string>
     <string name="common_more_options">More options for %1$s</string>
     <string name="common_browse_catalog">Browse stored catalog</string>
+    <string name="common_home">Home</string>
+
+    <!-- home -->
+    <string name="home_recent">Last watched channels</string>
+    <string name="home_favorites">Favorite channels</string>
+    <string name="home_topics">Browse live TV</string>
+    <string name="home_movies">New movies</string>
+    <string name="home_loading_title">Your channels and movies are loading</string>
+    <string name="home_loading_text">Home fills as soon as the first ones are here.</string>
+    <string name="home_none">Your provider has no channels and no movies.</string>
 
     <!-- common: formats that join values -->
     <string name="common_two_parts">"%1$s  ·  %2$s"</string>
@@ -201,6 +211,39 @@
     <plurals name="loading_guide_so_far">
         <item quantity="one">%1$s program so far</item>
         <item quantity="other">%1$s programs so far</item>
+    </plurals>
+    <string name="loading_sorting">Sorting channels</string>
+    <plurals name="loading_channels_found">
+        <item quantity="one">%1$s channel found</item>
+        <item quantity="other">%1$s channels found</item>
+    </plurals>
+    <plurals name="loading_movies_found">
+        <item quantity="one">%1$s movie found</item>
+        <item quantity="other">%1$s movies found</item>
+    </plurals>
+    <plurals name="loading_series_found">
+        <item quantity="one">%1$s series found</item>
+        <item quantity="other">%1$s series found</item>
+    </plurals>
+    <plurals name="loading_guide_found">
+        <item quantity="one">%1$s program found</item>
+        <item quantity="other">%1$s programs found</item>
+    </plurals>
+    <plurals name="loading_channels_of">
+        <item quantity="one">%1$s of %2$s channel</item>
+        <item quantity="other">%1$s of %2$s channels</item>
+    </plurals>
+    <plurals name="loading_movies_of">
+        <item quantity="one">%1$s of %2$s movie</item>
+        <item quantity="other">%1$s of %2$s movies</item>
+    </plurals>
+    <plurals name="loading_series_of">
+        <item quantity="one">%1$s of %2$s series</item>
+        <item quantity="other">%1$s of %2$s series</item>
+    </plurals>
+    <plurals name="loading_guide_of">
+        <item quantity="one">%1$s of %2$s program</item>
+        <item quantity="other">%1$s of %2$s programs</item>
     </plurals>
 
     <!-- movies -->

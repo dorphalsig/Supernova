@@ -308,11 +308,14 @@ class CatalogStoreTest {
     }
 
     @Test
-    fun theFirstSeriesOfANewListAskForASorting() = runBlocking<Unit> {
+    fun theFirstCompleteSeriesListAsksForASorting() = runBlocking<Unit> {
         sorted()
         save(entry(1), type = ListType.MOVIE)
         assertEquals(false, channelsChanged())
         save(entry(2), type = ListType.SERIES)
+        // The first sorting may still run, and its end would take the wish for another one back.
+        assertEquals("the list is not complete", false, channelsChanged())
+        catalog.saveListState(account, ListType.SERIES, ListState(null, 0, true, time, null))
         assertEquals(true, channelsChanged())
         sorted()
         save(entry(3), type = ListType.SERIES)

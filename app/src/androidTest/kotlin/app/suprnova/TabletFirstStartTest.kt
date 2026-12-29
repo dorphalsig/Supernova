@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import app.suprnova.core.R
 import app.suprnova.fakeprovider.FakeProvider
+import org.junit.Assert.assertFalse
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -43,11 +44,11 @@ class TabletFirstStartTest : TabletAppTest() {
         waitForText(R.string.setup_repeat_pin_title)
         enter("1234")
 
-        waitForText(R.string.loading_title)
-        waitFor("the start button") { button(R.string.loading_start)() != null }
-        waitForText(R.string.loading_done)
-        tap(button(R.string.loading_start))
-        waitFor("Live TV with its channels") { channel()() != null && !sees(R.string.loading_title) }
+        // Home opens at once, without the loading screen, and fills by itself.
+        waitForHome()
+        assertFalse(sees(R.string.loading_title))
+        waitFor("the topics and the new movies on Home", LONG) { sees(R.string.home_topics) && sees(R.string.home_movies) }
+        openLiveTv()
     }
 
     private fun enter(digits: String) = digits.forEach { tap(button(it.toString())) }

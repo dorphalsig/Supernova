@@ -32,8 +32,12 @@ import app.suprnova.core.xc.LoginCheck
 import app.suprnova.core.xc.Ready
 import app.suprnova.core.xc.Servers
 import app.suprnova.core.xc.XcApi
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -57,7 +61,7 @@ class ListStepsTest {
     private val accounts = FakeAccountStore()
     private val steps = ListSteps(connections, addresses, { provider }, { storage }, { accounts }, { NOW })
 
-    private suspend fun run(step: SyncStep, progress: (Int) -> Unit = {}) = steps.run(DueStep(ID, step), progress)
+    private suspend fun run(step: SyncStep, progress: (StepProgress) -> Unit = {}) = steps.run(DueStep(ID, step), progress)
 
     private fun closed() = permit.calls.made.count { it.first == "close" }
 
@@ -126,10 +130,10 @@ class ListStepsTest {
     @Test
     fun rule1EachBatchIsSavedAndCounted() = runTest {
         provider.whole = { Read(listOf(1, 2), listOf(3)) }
-        val counts = mutableListOf<Int>()
+        val counts = mutableListOf<StepProgress>()
         assertEquals(StepResult.Done, run(SyncStep.CHANNELS) { counts += it })
         assertEquals(listOf(listOf(1L, 2L), listOf(3L)), storage.batches)
-        assertEquals(listOf(2, 3), counts)
+        assertEquals(listOf(0, 2, 3).map { StepProgress(it, found = 3, total = 3) }, counts)
     }
 
     @Test
@@ -154,7 +158,7 @@ class ListStepsTest {
 
         assertEquals(listOf<String?>(null), storage.finished)
         assertEquals(ListState(null, 0, true, NOW, null), storage.state)
-        assertEquals(1, closed())
+        assertEquals("one permit for the download, one for the check", 2, closed())
     }
 
     @Test
@@ -303,6 +307,79 @@ class ListStepsTest {
     }
 }
 
+/** Does a load bring everything from a provider that takes only one request at a time? */
+class OneRequestAtATimeTest {
+    private fun load(problem: SyncProblem, byCategory: Boolean) = repeat(100) { seed ->
+        runTest {
+            val provider = OneAtATime(problem, Random(seed))
+            val storage = Storage().apply {
+                check = "10"
+                if (byCategory) state = state.copy(byCategorySince = NOW)
+            }
+            val connections = FakeConnections().apply { calls.set("openForSync", FakePermit()) }
+            val steps = ListSteps(connections, provider, { provider }, { storage }, { FakeAccountStore() }, { NOW })
+            val ends = listOf(SyncStep.CHANNELS, SyncStep.MOVIES, SyncStep.SERIES).map { async { steps.run(DueStep(ID, it)) {} } }.awaitAll()
+
+            assertEquals("$problem, seed $seed", List(3) { StepResult.Done }, ends)
+            assertTrue("$problem, seed $seed: nothing was refused", provider.refusedOnce)
+            assertEquals("$problem, seed $seed: requests beside another one after a refusal", 0, provider.besideAfterRefusal)
+        }
+    }
+
+    @Test fun code403() = listOf(false, true).forEach { load(SyncProblem.REFUSED, it) }
+
+    @Test fun code429() = listOf(false, true).forEach { load(SyncProblem.TOO_MANY_REQUESTS, it) }
+
+    @Test fun aConnectionThatEndsWithoutAnAnswer() = listOf(false, true).forEach { load(SyncProblem.NO_ANSWER, it) }
+
+    @Test fun anAnswerThatBreaksOff() = listOf(false, true).forEach { load(SyncProblem.BROKEN_OFF, it) }
+}
+
+/** Answers a request beside another one with [problem], also a login check. After a refusal the address is in doubt, so a check follows. */
+private class OneAtATime(private val problem: SyncProblem, private val random: Random) : XcApi by FakeXcApi(), Servers by FakeServers() {
+    private val address = ServerAddress(ServerNumber(1), "http://one.example")
+    private var running = 0
+    private var doubt = false
+    var refusedOnce = false
+        private set
+    var besideAfterRefusal = 0
+        private set
+
+    /** Returns false if another request runs. */
+    private suspend fun request(): Boolean {
+        val refused = running > 0
+        if (refused && refusedOnce) besideAfterRefusal++
+        running++
+        delay(random.nextLong(1, if (refused) 20 else 200))
+        running--
+        if (refused) refusedOnce = true
+        return !refused
+    }
+
+    override suspend fun inUse(account: AccountId) = address
+
+    override suspend fun ready(permit: Permit, account: AccountId, address: ServerAddress?): Ready {
+        if (!doubt) return Ready.Go(this.address)
+        if (!request()) return Ready.Stop(if (problem == SyncProblem.REFUSED) LoginCheck.WrongLogin else LoginCheck.NoAnswer)
+        doubt = false
+        return Ready.Go(this.address)
+    }
+
+    override suspend fun readList(
+        permit: Permit, account: AccountId, type: ListType, category: String?, onFound: (Int, Boolean) -> Unit,
+        onBatch: suspend (List<ProviderEntry>) -> Unit,
+    ): ListResult<ListSummary> {
+        if (!request()) {
+            doubt = true
+            return ListResult.Failed(problem)
+        }
+        if (category == null) onFound(1, true)
+        // The storing.
+        delay(random.nextLong(1, 100))
+        return ListResult.Complete(ListSummary(1, 0, false, longArrayOf(1)))
+    }
+}
+
 private val EMPTY_STATE = ListState(null, 0, false, null, null)
 
 private sealed interface Answer
@@ -325,13 +402,15 @@ private class Provider : XcApi by FakeXcApi() {
         ListResult.Complete(listOf(CategoryEntry("10", "a"), CategoryEntry("20", "b")))
 
     override suspend fun readList(
-        permit: Permit, account: AccountId, type: ListType, category: String?, onBatch: suspend (List<ProviderEntry>) -> Unit,
+        permit: Permit, account: AccountId, type: ListType, category: String?, onFound: (Int, Boolean) -> Unit,
+        onBatch: suspend (List<ProviderEntry>) -> Unit,
     ): ListResult<ListSummary> {
         requests += category
         return when (val answer = if (category == null) whole() else categories[category]?.invoke() ?: Read(listOf(1))) {
             is Fail -> ListResult.Failed(answer.problem)
             Hang -> awaitCancellation()
             is Read -> {
+                if (category == null) onFound(answer.batches.sumOf { it.size }, true)
                 for (batch in answer.batches) onBatch(batch.map(::entry))
                 val ids = answer.batches.flatMap { it }.map { it.toLong() }.sorted().toLongArray()
                 ListResult.Complete(ListSummary(ids.size, 0, answer.unreadable, ids))

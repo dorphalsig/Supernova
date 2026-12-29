@@ -71,7 +71,7 @@ class RealAppAndLoadingViewModelTest {
 
     // An app that was updated keeps its old row about the notice, also with 0: the notice was never seen.
     @Test fun afterTheSetupLiveTvOpensAndTheLoadGoesOn() = app { model ->
-        assertEquals(StartScreen.LIVE_TV, model.start.value)
+        assertEquals(StartScreen.HOME, model.start.value)
         assertFalse("deleteUnfinished" in calls.names())
         model.firstContentShown()
         runCurrent()

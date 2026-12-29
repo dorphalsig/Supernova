@@ -506,4 +506,13 @@ class FakeProviderTest {
         assertEquals("0", userInfo().text("active_cons"))
         assertEquals(400, code("${fake.address}/fake?fault=nonsense"))
     }
+
+    @Test
+    fun controlChangesTheAcceptedLogin() {
+        code("${fake.address}/fake?username=other&password=newpass")
+        assertEquals(401, code(live(3)))
+        assertEquals("other" to "newpass", fake.username to fake.password)
+        code("${fake.address}/fake?reset")
+        read(live(3), 188)
+    }
 }

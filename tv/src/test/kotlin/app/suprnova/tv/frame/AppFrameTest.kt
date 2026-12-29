@@ -24,6 +24,8 @@ import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.LogoSource
+import app.suprnova.core.common.MovieId
+import app.suprnova.core.screens.Page
 import app.suprnova.core.common.Quality
 import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.TitleId
@@ -53,6 +55,7 @@ class AppFrameTest {
     private var setupDone: () -> Unit = {}
     private var loadingDone: () -> Unit = {}
     private lateinit var live: LiveTvEvents
+    private lateinit var home: HomeEvents
     private var onPlayer: () -> Unit = {}
     private var scheduleBack: () -> Unit = {}
     private var playerSchedule: (TitleId, OpenList) -> Unit = { _, _ -> }
@@ -74,6 +77,13 @@ class AppFrameTest {
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
             Box(Modifier.testTag("topics").focusRequester(focus).focusable().size(10.dp))
+        },
+        home = { _, events ->
+            home = events
+            ShowMenuRail()
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            Box(Modifier.testTag("rows").focusRequester(focus).focusable().size(10.dp))
         },
         schedule = { _, player, back -> onPlayer = player; scheduleBack = back },
         player = { _, _, schedule, check, back -> playerSchedule = schedule; checkLogin = check; playerBack = back },
@@ -112,6 +122,15 @@ class AppFrameTest {
         compose.waitForIdle()
     }
 
+    /** From Home over its menu to Live TV. */
+    private fun showLiveTv(models: FakeModels = FakeModels()): FakeModels {
+        show(models)
+        run { home.onMenu() }
+        choose("menu_live_tv")
+        models.calls.clear()
+        return models
+    }
+
     private fun openSettings(models: FakeModels) {
         run { live.onMenu() }
         choose("menu_settings")
@@ -127,40 +146,126 @@ class AppFrameTest {
     @Test
     fun nothingShowsBeforeTheStartIsKnownAndNobodyAsksForLiveTv() {
         val models = show(FakeModels(start = StartScreen.NOTHING))
-        compose.onNodeWithTag("page:live_tv").assertDoesNotExist()
+        compose.onNodeWithTag("page:home").assertDoesNotExist()
         assertEquals(0, models.liveTvAsked)
-        run { models.start.value = StartScreen.LIVE_TV }
-        assertPage("live_tv")
+        run { models.start.value = StartScreen.HOME }
+        assertPage("home")
     }
 
     @Test
-    fun theSetupLeadsToLoadingAndNeverAsksForLiveTv() {
+    fun theSetupLeadsToHomeAsTheOnlyPageAndNeverAsksForLiveTvBefore() {
         val models = show(FakeModels(start = StartScreen.SETUP))
         assertPage("setup")
         assertBackLeaves()
         assertEquals(0, models.liveTvAsked)
         assertEquals(emptyList<String>(), models.calls)
         run { setupDone() }
-        assertPage("loading")
-        assertBackLeaves()
-        assertEquals(listOf("app.firstContentShown"), models.calls)
+        assertPage("home")
+        assertEquals(listOf("app.firstContentShown", "home.open").sorted(), models.calls.sorted())
     }
 
     @Test
-    fun loadingLeadsToLiveTvAsTheOnlyScreen() {
-        val models = show(FakeModels(start = StartScreen.SETUP))
-        run { setupDone() }
+    fun homeIsReadEachTimeItComesToTheFrontAndLeavesTheApp() {
+        val models = show(FakeModels())
+        models.called("home.open")
+        models.calls.clear()
+        run { home.onLoading() }
         assertPage("loading")
-        assertBackLeaves()
+        back()
+        assertPage("home")
+        models.called("home.open")
+        run { home.onLeaveApp() }
+        assertTrue(compose.activity.isFinishing)
+    }
+
+    @Test
+    fun theLoadingScreenLeadsFromHomeToLiveTvFromWhereBackLeadsHome() {
+        show(FakeModels())
+        run { home.onLoading() }
         run { loadingDone() }
         assertPage("live_tv")
-        assertBackLeaves()
-        assertEquals(listOf("app.firstContentShown"), models.calls)
+        run { live.onBack() }
+        assertPage("home")
+    }
+
+    @Test
+    fun homeOpensATopicAMovieAndThePlayer() {
+        val models = show(FakeModels())
+        models.calls.clear()
+        run { home.onTopic(list.list) }
+        assertPage("live_tv")
+        models.called("liveTv.open")
+        run { live.onBack() }
+        assertPage("home")
+        models.calls.clear()
+        run { home.onMovie(MovieId(1)) }
+        assertPage("movie_page")
+        models.called("moviePage.open")
+        back()
+        assertPage("home")
+        models.calls.clear()
+        run { home.onPlayer() }
+        assertPage("player")
+        back()
+        assertPage("home")
+        models.called("liveTv.leave", "home.open")
+    }
+
+    @Test
+    fun theMenuOfHomeHasTheFocusOnItsEntryAndLeadsToEveryPageAndBack() {
+        val models = show(FakeModels())
+        run { home.onMenu() }
+        compose.onNodeWithTag("menu_home").assertIsFocused()
+        choose("menu_home")
+        compose.onNodeWithTag("rows").assertIsFocused()
+        run { home.onMenu() }
+        choose("menu_movies")
+        assertPage("movies")
+        back()
+        assertPage("home")
+        run { home.onMenu() }
+        choose("menu_live_tv")
+        assertPage("live_tv")
+        run { live.onMenu() }
+        compose.onNodeWithTag("menu_live_tv").assertIsFocused()
+        models.calls.clear()
+        choose("menu_home")
+        assertPage("home")
+        models.called("liveTv.leave", "home.open")
+        run { home.onMenu() }
+        choose("menu_settings")
+        assertPage("pin")
+        run { pinCorrect() }
+        assertPage("settings")
+        back()
+        assertPage("home")
+    }
+
+    @Test
+    fun cancelOnThePinPromptOfHomeAndMoviesLeadsThere() {
+        show(FakeModels())
+        for (entry in listOf("menu_home", "menu_movies")) {
+            run { home.onMenu() }
+            choose(entry)
+            val page = if (entry == "menu_home") "home" else "movies"
+            // Movies has no events of its own; its menu opens with Left.
+            if (page == "home") run { home.onMenu() } else compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+            compose.waitForIdle()
+            choose("menu_settings")
+            run { pinCancel() }
+            assertPage(page)
+            // Back on the prompt leads there too.
+            if (page == "home") run { home.onMenu() } else compose.onNode(isFocused()).performKeyInput { pressKey(Key.DirectionLeft) }
+            compose.waitForIdle()
+            choose("menu_settings")
+            back()
+            assertPage(page)
+        }
     }
 
     @Test
     fun liveTvOpensThePlayerWhenTheModelSaysSoAndFromTheSmallPicture() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         run { models.playerOpens.tryEmit(Unit) }
         assertPage("player")
         run { playerBack() }
@@ -171,7 +276,7 @@ class AppFrameTest {
 
     @Test
     fun theScheduleOpensFromLiveTvAndReturns() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         run { live.onSchedule(TitleId(1), list) }
         assertPage("schedule")
         models.called("schedule.open")
@@ -181,7 +286,7 @@ class AppFrameTest {
 
     @Test
     fun watchingFromTheScheduleLeadsToThePlayerAndBackToLiveTv() {
-        show(FakeModels())
+        showLiveTv()
         run { live.onFullScreen() }
         run { playerSchedule(TitleId(1), list) }
         assertPage("schedule")
@@ -192,16 +297,17 @@ class AppFrameTest {
     }
 
     @Test
-    fun liveTvLeadsToLoadingFromWhereBackLeaves() {
-        show(FakeModels())
+    fun liveTvLeadsToLoadingFromWhereBackLeadsToLiveTv() {
+        showLiveTv()
         run { live.onLoading() }
         assertPage("loading")
-        assertBackLeaves()
+        back()
+        assertPage("live_tv")
     }
 
     @Test
     fun theMenuTakesTheFocusAndBackOrRightReturnIt() {
-        show(FakeModels())
+        showLiveTv()
         compose.onNodeWithTag("side_menu").assertDoesNotExist()
         run { live.onMenu() }
         compose.onNodeWithTag("menu_live_tv").assertIsFocused()
@@ -221,7 +327,7 @@ class AppFrameTest {
     @Test
     fun theOpenMenuHasBothItsTagsAndTheRailOnlyOne() {
         railInLiveTv = true
-        show(FakeModels())
+        showLiveTv()
         compose.onNodeWithTag("side_menu").assertExists()
         compose.onNodeWithTag("screen:live_menu").assertDoesNotExist()
         run { live.onMenu() }
@@ -232,7 +338,7 @@ class AppFrameTest {
     @Test
     fun theOpenMenuKeepsTheFocusUpAndDownReachAllEntries() {
         railInLiveTv = true
-        show(FakeModels())
+        showLiveTv()
         run { live.onMenu() }
         compose.onNodeWithTag("menu_live_tv").performKeyInput { pressKey(Key.DirectionDown) }
         compose.onNodeWithTag("menu_movies").assertIsFocused().performKeyInput { pressKey(Key.DirectionDown) }
@@ -247,7 +353,7 @@ class AppFrameTest {
     @Test
     fun moviesLeadsBackToLiveTvByItsMenu() {
         railInLiveTv = true
-        val models = show(FakeModels())
+        val models = showLiveTv()
         run { live.onMenu() }
         choose("menu_movies")
         assertPage("movies")
@@ -262,15 +368,17 @@ class AppFrameTest {
     }
 
     @Test
-    fun liveTvLeavesTheApp() {
-        show(FakeModels())
-        run { live.onLeaveApp() }
-        assertTrue(compose.activity.isFinishing)
+    fun backOnLiveTvStopsTheChannelAndLeadsHome() {
+        val models = showLiveTv()
+        run { live.onBack() }
+        assertPage("home")
+        models.called("liveTv.leave", "home.open")
+        assertFalse(compose.activity.isFinishing)
     }
 
     @Test
     fun editingRegionsAsksForThePinAndOpensSettingsAtTheRegions() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         run { live.onEditRegions() }
         models.called("liveTv.leave", "pin.open")
         assertPage("pin")
@@ -281,14 +389,14 @@ class AppFrameTest {
 
     @Test
     fun settingsOpensAfterThePin() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         openSettings(models)
         assertEquals(false, startAtRegions)
     }
 
     @Test
     fun cancelOnThePinPromptLeadsToLiveTv() {
-        show(FakeModels())
+        showLiveTv()
         run { live.onMenu() }
         choose("menu_settings")
         run { pinCancel() }
@@ -297,7 +405,7 @@ class AppFrameTest {
 
     @Test
     fun withoutTheFeatureSettingsTheMenuHasNoSettings() {
-        show(FakeModels(features = emptySet()))
+        showLiveTv(FakeModels(features = emptySet()))
         run { live.onMenu() }
         compose.onNodeWithTag("menu_live_tv").assertExists()
         compose.onNodeWithTag("menu_settings").assertDoesNotExist()
@@ -305,7 +413,7 @@ class AppFrameTest {
 
     @Test
     fun settingsAsksForThePinAgain() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         openSettings(models)
         run { models.settingsState.value = models.settingsState.value.copy(needsPin = true) }
         models.called("pin.open")
@@ -319,33 +427,33 @@ class AppFrameTest {
         run { models.settingsState.value = models.settingsState.value.copy(needsPin = true) }
         models.calls.clear()
         run { pinCancel() }
-        models.called("settings.leave")
-        assertPage("live_tv")
+        models.called("settings.leave", "home.open")
+        assertPage("home")
     }
 
     @Test
-    fun settingsLeadsToLoadingAndBackFromThereToLiveTv() {
-        val models = show(FakeModels())
+    fun settingsLeadsToLoadingAndBackFromThereToHome() {
+        val models = showLiveTv()
         openSettings(models)
         run { settingsLoading() }
         models.called("settings.leave")
         assertPage("loading")
         back()
-        assertPage("live_tv")
+        assertPage("home")
     }
 
     @Test
-    fun backInSettingsLeadsToLiveTv() {
-        val models = show(FakeModels())
+    fun backInSettingsLeadsHome() {
+        val models = showLiveTv()
         openSettings(models)
         run { settingsBack() }
-        models.called("settings.leave")
-        assertPage("live_tv")
+        models.called("settings.leave", "home.open")
+        assertPage("home")
     }
 
     @Test
     fun thePlayerStaysWhileIdleAfterTuneAndClosesWhenAChannelEnds() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         run { live.onFullScreen() }
         assertPage("player")
         run { models.player(PlayerState.Loading(channel())) }
@@ -360,7 +468,7 @@ class AppFrameTest {
 
     @Test
     fun withoutPanelsBackFromThePlayerStopsTheChannel() {
-        val models = show(FakeModels(features = emptySet()))
+        val models = showLiveTv(FakeModels(features = emptySet()))
         run { live.onFullScreen() }
         back()
         assertPage("live_tv")
@@ -369,7 +477,7 @@ class AppFrameTest {
 
     @Test
     fun withPanelsBackFromThePlayerKeepsTheChannel() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         run { live.onFullScreen() }
         back()
         assertPage("live_tv")
@@ -385,7 +493,7 @@ class AppFrameTest {
 
     @Test
     fun theVideoIsFullOnThePlayerAndSmallWhereAChannelPlays() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         assertEquals(0f, videoWidth())
         run { live.onFullScreen() }
         assertEquals(960f, videoWidth())
@@ -403,7 +511,7 @@ class AppFrameTest {
 
     @Test
     fun withoutPanelsThereIsNoSmallPicture() {
-        val models = show(FakeModels(features = emptySet()))
+        val models = showLiveTv(FakeModels(features = emptySet()))
         run { models.playing(1) }
         assertEquals(0f, videoWidth())
     }
@@ -422,7 +530,7 @@ class AppFrameTest {
                         2 -> ShowMenuRail()
                     }
                     Box(Modifier.testTag("content").focusRequester(focus).focusable().size(10.dp))
-                    MainMenu(rail, false, true, onMoviesPage = false, {}, {}, {}, {})
+                    MainMenu(rail, false, true, page = Page.LIVE_TV, {}, {}, {}, {}, {})
                 }
             }
         }
@@ -442,7 +550,7 @@ class AppFrameTest {
 
     @Test
     fun checkLoginLeadsFromTheLoadingScreenOverThePinToSettingsAndBack() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         run(live.onLoading)
         run(checkLogin)
         assertPage("pin")
@@ -458,16 +566,17 @@ class AppFrameTest {
 
     @Test
     fun checkLoginClosesThePlayerAndLiveTvStaysBelow() {
-        val models = show(FakeModels())
+        val models = showLiveTv()
         run(live.onFullScreen)
         run(checkLogin)
         assertPage("pin")
         assertTrue("liveTv.leave" in models.calls)
         run(pinCancel)
         assertPage("live_tv")
+        // From Live TV the page closes as with Back, to Home.
         run(live.onCheckLogin)
         run(pinCorrect)
         run(settingsBack)
-        assertPage("live_tv")
+        assertPage("home")
     }
 }

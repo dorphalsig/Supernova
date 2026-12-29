@@ -1,5 +1,7 @@
 package app.suprnova.tablet.setup
 
+import app.suprnova.core.storage.ChannelList
+import app.suprnova.tablet.frame.HomeEvents
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -26,6 +29,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -437,6 +441,25 @@ class SetupScreensTest : ScreenChecks() {
     }
 
     @Test
+    fun aLineCountsWhatItFindsAndThenFillsItsBar() = runComposeUiTest {
+        val models = FakeViewModels()
+        setContent { Loading(models) }
+        val steps = listOf(
+            PartState.Loading(500, found = 12_000) to ("12,000 channels found" to null),
+            PartState.Loading(14_000, found = 56_000, total = 56_000) to ("14,000 of 56,000 channels" to 0.25f),
+            PartState.Loading(56_000, found = 56_000, total = 56_000, sorting = true) to ("Sorting channels" to null),
+            PartState.Done to ("Done" to 1f),
+        )
+        for ((state, shown) in steps) {
+            val (text, share) = shown
+            models.loadingModel.state.value = loading(CatalogPart.CHANNELS to state)
+            waitForIdle()
+            onNodeWithText(text).assertIsDisplayed()
+            onNode(hasProgressBarRangeInfo(share?.let { ProgressBarRangeInfo(it, 0f..1f) } ?: ProgressBarRangeInfo.Indeterminate)).assertExists()
+        }
+    }
+
+    @Test
     fun layoutOfTheFrames() {
         val frames = listOf("T13", "T13b", "T13e", "T13f").map { frame ->
             ScreenState(frame, "setup_form", longNames = null) { Setup(models(frame)) }
@@ -481,18 +504,35 @@ class SetupScreensTest : ScreenChecks() {
         val models = FakeViewModels().also { it.appModel.start.value = StartScreen.NOTHING }
         private var fromSettings by mutableStateOf(false)
         private var asked = false
+        private var viaHome by mutableStateOf(false)
+        private var opened = false
 
         override val content: @Composable () -> Unit = {
             CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
                 // The way to the loading screen from Settings, with stand-ins for the screens on the way.
                 val screens = remember {
+                    val home = Screens().home
                     Screens(
+                        home = { model, events ->
+                            home(model, events)
+                            if (fromSettings || viaHome) OnceFromHome(events)
+                        },
                         liveTv = { _, _, events -> if (fromSettings) Once(events) },
                         pin = { _, correct, _ -> if (fromSettings) LaunchedEffect(Unit) { correct() } },
                         settings = { _, _, toLoading, _ -> if (fromSettings) LaunchedEffect(Unit) { toLoading() } },
                     )
                 }
                 AppFrame(models, screens)
+            }
+        }
+
+        @Composable
+        private fun OnceFromHome(events: HomeEvents) = LaunchedEffect(Unit) {
+            if (fromSettings) {
+                if (!asked) events.onTopic(ChannelList.All(emptyList()))
+            } else if (!opened) {
+                opened = true
+                events.onLoading()
             }
         }
 
@@ -521,16 +561,10 @@ class SetupScreensTest : ScreenChecks() {
                 models.loadingModel.state.value = loading(CatalogPart.CHANNELS to PartState.Failed(SyncProblem.NO_ANSWER))
             }
             fromSettings = row.condition == "Opened from Settings"
-            models.appModel.start.value = when {
-                fromSettings -> StartScreen.LIVE_TV
-                else -> StartScreen.SETUP
-            }
+            // The loading screen is opened from Home, or from Settings.
+            viaHome = row.screen == "loading" && !fromSettings
+            models.appModel.start.value = if (fromSettings || viaHome) StartScreen.HOME else StartScreen.SETUP
             hand.compose.waitForIdle()
-            // The loading screen follows the end of a setup.
-            if (row.screen == "loading" && !fromSettings) {
-                models.setupModel.state.value = SetupState.Finished
-                hand.compose.waitForIdle()
-            }
             if (row.screen == "setup_privacy") hand.choose("privacy")
             if (row.condition.startsWith("Fourth digit")) repeat(3) { hand.choose("key_1") }
         }

@@ -16,4 +16,6 @@ internal fun xcApiPart(graph: CoreGraph): XcApi = RealXcApi(
     },
     allowTyped = { graph.hostList.allowTyped(it) },
     network = graph.network,
+    files = graph.listFiles,
+    playing = { graph.connections.playbackActive.value },
 )

@@ -32,6 +32,14 @@ internal const val SECOND = 1_000L
 /** For steps that wait for the provider, the store or a decoder of a slow emulator. */
 internal const val LONG = 120 * SECOND
 
+/** More cards than a row of Home shows side by side here. */
+private const val MOST_CARDS = 12
+
+/** One of these stands on Home, whatever it shows. */
+private val HOME_TEXTS = listOf(
+    R.string.home_recent, R.string.home_favorites, R.string.home_topics, R.string.home_movies, R.string.home_loading_title, R.string.home_none,
+)
+
 /**
  * The real TV app with the real CoreGraph and a fake provider, used with the keys of a remote only. The test sees what
  * the accessibility service of Android sees: the texts, the focus and the picture of the screen.
@@ -83,11 +91,19 @@ abstract class TvAppTest {
     // The steps of the person
 
     /**
-     * The login, the PIN and the first load, up to the list of the channels.
+     * The login, the PIN and the first load, then from Home to the list of the channels.
      *
      * @param withAddress what the person does after typing the address. It must leave the focus on that field
      */
     protected fun setUp(withAddress: () -> Unit = {}) {
+        logIn(withAddress)
+        // The topics show on Home once the channels are sorted, so Live TV has them at once.
+        waitForText(R.string.home_topics)
+        openLiveTv()
+    }
+
+    /** The login and the PIN. Home opens at once and fills by itself. */
+    protected fun logIn(withAddress: () -> Unit = {}) {
         waitFor("the login or the notice about memory") { sees(R.string.setup_welcome) || sees(R.string.setup_low_memory_title) }
         if (sees(R.string.setup_low_memory_title)) press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitForFocus("the address") { it.isEditable }
@@ -104,18 +120,39 @@ abstract class TvAppTest {
         enterPin()
         waitForText(R.string.setup_repeat_pin_title)
         enterPin()
+        waitForHome()
+    }
 
-        waitForFocus("the start button", LONG) { text(R.string.loading_start) in it.texts() }
+    /** The PIN 1234, in the setup and in the PIN prompt: the 1 with OK on the number pad, the rest with the number keys. */
+    protected fun enterPin() {
+        waitForFocus("the 1 of the number pad") { "1" in it.texts() }
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4)) press(key)
+    }
+
+    /** Home shows, with a row or with what it says while there is none, and something on it has the focus. */
+    protected fun waitForHome() = waitFor("Home with the focus", LONG) { onHome() && focused() != null }
+
+    /** Whether Home shows. Its title is no sign, because the entry of the side menu has the same name on every main page. */
+    protected fun onHome(): Boolean = HOME_TEXTS.any(::sees)
+
+    /** From a card of Home or from its progress place: Left until the side menu is open, with the focus on its entry Home. */
+    protected fun openMenuOfHome() = moveTo(KeyEvent.KEYCODE_DPAD_LEFT, R.string.common_home, presses = MOST_CARDS)
+
+    /** From Home over the side menu to the page of the entry [name]. */
+    protected fun openFromHome(name: Int) {
+        waitForHome()
+        openMenuOfHome()
+        moveDownTo(name)
         press(KeyEvent.KEYCODE_DPAD_CENTER)
+    }
+
+    /** From Home to the list of the channels. */
+    protected fun openLiveTv() {
+        openFromHome(R.string.common_live_tv)
         waitForChannelList()
     }
 
-    private fun enterPin() {
-        waitForFocus("the 1 of the number pad") { "1" in it.texts() }
-        repeat(4) { press(KeyEvent.KEYCODE_DPAD_CENTER) }
-    }
-
-    /** A row has the focus, so OK plays a channel. */
+    /** A row has the focus, so OK plays a channel. Every channel of the fake provider has "Sample" in its name. */
     protected fun waitForChannelList() = waitForFocus("a channel", LONG) { node -> node.texts().any { "Sample" in it } }
 
     /** From the list of the channels over the menu to the wall of the movies. */
@@ -184,19 +221,22 @@ abstract class TvAppTest {
 
     protected fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
 
-    private fun type(text: String) = instrumentation.sendStringSync(text)
+    protected fun type(text: String) = instrumentation.sendStringSync(text)
 
     /** Presses Down until the control with the text [id] has the focus. */
-    private fun moveDownTo(id: Int) {
-        repeat(6) {
-            press(KeyEvent.KEYCODE_DPAD_DOWN)
+    protected fun moveDownTo(id: Int) = moveTo(KeyEvent.KEYCODE_DPAD_DOWN, id, presses = 6)
+
+    /** Presses [key], at most [presses] times, until the control with the text [id] has the focus. */
+    private fun moveTo(key: Int, id: Int, presses: Int) {
+        repeat(presses) {
+            press(key)
             val end = SystemClock.uptimeMillis() + 2 * SECOND
             while (SystemClock.uptimeMillis() < end) {
                 if (focused()?.texts().orEmpty().contains(text(id))) return
                 SystemClock.sleep(100)
             }
         }
-        throw AssertionError("Down does not lead to \"${text(id)}\". ${onScreen()}")
+        throw AssertionError("The key $key does not lead to \"${text(id)}\". ${onScreen()}")
     }
 
     protected fun text(id: Int): String = texts.getString(id)

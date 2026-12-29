@@ -32,6 +32,7 @@ import app.suprnova.core.profiles.GateMemory
 import app.suprnova.core.publicfiles.PublicFiles
 import app.suprnova.core.publicfiles.XmltvReader
 import app.suprnova.core.screens.AppViewModel
+import app.suprnova.core.screens.HomeViewModel
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LoadingViewModel
 import app.suprnova.core.screens.MoviePageViewModel
@@ -67,12 +68,15 @@ import app.suprnova.core.storage.UserStore
 import app.suprnova.core.sync.DailyWork
 import app.suprnova.core.sync.ShortGuide
 import app.suprnova.core.sync.StepRunner
+import app.suprnova.core.sync.StoreTurns
 import app.suprnova.core.sync.SyncQueue
 import app.suprnova.core.xc.Addresses
+import app.suprnova.core.xc.ListFiles
 import app.suprnova.core.xc.ServerMemory
 import app.suprnova.core.xc.Servers
 import app.suprnova.core.xc.XcApi
 import coil3.ImageLoader
+import java.io.File
 import java.time.ZoneId
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineDispatcher
@@ -81,6 +85,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.launch
 import org.slf4j.LoggerFactory
 
 /** Everything that the module app needs. */
@@ -135,6 +140,9 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     val clients: Clients by lazy { clientsPart(this) }
     val hostList: HostList by lazy { hostListPart(this) }
     val xcApi: XcApi by lazy { xcApiPart(this) }
+    /** The leftovers go before the first list of this process loads. */
+    val listFiles: ListFiles by lazy { ListFiles(File(this.context.cacheDir, "lists")).also { files -> scope.launch(network) { files.deleteLeftovers() } } }
+    internal val storeTurns = StoreTurns()
     val servers: Servers by lazy { serversPart(this) }
     val serverMemory: ServerMemory by lazy { serverMemoryPart(this) }
     val addresses: Addresses by lazy { addressesPart(this) }
@@ -189,6 +197,7 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     fun appViewModel(): AppViewModel = appViewModelPart(this)
     fun setupViewModel(): SetupViewModel = setupViewModelPart(this)
     fun loadingViewModel(): LoadingViewModel = loadingViewModelPart(this)
+    fun homeViewModel(): HomeViewModel = homeViewModelPart(this)
     fun liveTvViewModel(): LiveTvViewModel = liveTvViewModelPart(this)
     fun moviesViewModel(): MoviesViewModel = moviesViewModelPart(this)
     fun moviePageViewModel(): MoviePageViewModel = moviePageViewModelPart(this)

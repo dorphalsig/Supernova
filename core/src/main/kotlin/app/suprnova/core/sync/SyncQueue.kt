@@ -23,7 +23,13 @@ data class CatalogStatus(val parts: Map<CatalogPart, PartState>, val running: Bo
 sealed interface PartState {
     data object Waiting : PartState
     data object WaitingForPlayback : PartState
-    data class Loading(val stored: Int) : PartState
+
+    /**
+     * [stored] of [total] entries are in the storage. The total is known as soon as the list is downloaded. Until then it is
+     * null, and [found] entries have arrived. A list that is read by category never has a total. [sorting]: the entries are
+     * there and are sorted now.
+     */
+    data class Loading(val stored: Int, val found: Int = 0, val total: Int? = null, val sorting: Boolean = false) : PartState
     data object Done : PartState
     data class Failed(val problem: SyncProblem) : PartState
 }
@@ -31,8 +37,11 @@ sealed interface PartState {
 interface StepRunner {                                                    // one implementation for each group of steps
     val steps: Set<SyncStep>
     suspend fun wanted(account: AccountId): List<WantedStep>                // everything that the account needs now, due or not. Never LOGIN_CHECK
-    suspend fun run(step: DueStep, progress: (Int) -> Unit): StepResult     // cancelled when the step must stop
+    suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult     // cancelled when the step must stop
 }
+
+/** How far a list is. The names are those of [PartState.Loading]. */
+data class StepProgress(val stored: Int, val found: Int = 0, val total: Int? = null)
 
 data class WantedStep(val step: DueStep, val everyHours: Int)               // 0: due as long as the runner wants it. Only SORT_CHANNELS and the step that deletes the public guides
 

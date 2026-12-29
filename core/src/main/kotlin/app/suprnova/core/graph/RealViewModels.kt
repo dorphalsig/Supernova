@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.suprnova.core.common.Feature
 import app.suprnova.core.screens.AppViewModel
+import app.suprnova.core.screens.HomeViewModel
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LoadingViewModel
 import app.suprnova.core.screens.MoviePageViewModel
@@ -27,6 +28,7 @@ class RealViewModels(private val graph: CoreGraph) : ViewModels {
     @Composable override fun app(): AppViewModel = ofActivity("app", graph::appViewModel)
     @Composable override fun setup(): SetupViewModel = ofScreen("setup", graph::setupViewModel)
     @Composable override fun loading(): LoadingViewModel = ofScreen("loading", graph::loadingViewModel)
+    @Composable override fun home(): HomeViewModel = ofActivity("home", graph::homeViewModel)
     @Composable override fun liveTv(): LiveTvViewModel = ofActivity("liveTv", graph::liveTvViewModel)
     @Composable override fun movies(): MoviesViewModel = ofScreen("movies", graph::moviesViewModel)
     @Composable override fun moviePage(): MoviePageViewModel = ofScreen("moviePage", graph::moviePageViewModel)

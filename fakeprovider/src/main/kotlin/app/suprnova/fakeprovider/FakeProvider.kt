@@ -56,9 +56,12 @@ class FakeProvider(
     /** Streams that other devices of the account play. They count towards the limit. */
     @Volatile var otherDevices = 0
 
-    /** `max_connections` of the account. A stream above it is refused with [refusalCode]. */
+    /** `max_connections` of the account. A stream above it is refused with [refusalCode]. With 0 the connection ends without an answer. */
     @Volatile var maxConnections = 1
     @Volatile var refusalCode = 403
+
+    /** What was refused because of the limit, in order. */
+    val refused: MutableList<String> = CopyOnWriteArrayList()
 
     /**
      * Whether category, list and guide requests use connections too, as with some providers: they count in
@@ -144,7 +147,7 @@ class FakeProvider(
 
     /** What is switched on, as `/fake` shows it. */
     fun state(): String = "faults: ${active.filter { it.times != 0 }}, login: ${synchronized(login) { login.toString() }}, " +
-        "maxConnections: $maxConnections, otherDevices: $otherDevices, streaming: ${streaming.get()}, " +
+        "username: $username, password: $password, maxConnections: $maxConnections, otherDevices: $otherDevices, streaming: ${streaming.get()}, " +
         "catalogCounts: $catalogCounts, brokenEntries: $brokenEntries, gzipGuide: $gzipGuide"
 
     override fun close() {
@@ -278,7 +281,9 @@ class FakeProvider(
 
     private fun refuse(what: String): MockResponse {
         log.info("refuses $what: ${inUse()} of $maxConnections connections in use")
-        return status(refusalCode)
+        refused += what
+        val code = refusalCode
+        return if (code == 0) MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() else status(code)
     }
 
     private fun status(code: Int) = MockResponse.Builder().code(code).build()
@@ -523,6 +528,8 @@ class FakeProvider(
                     id = values["id"],
                     times = values["times"]?.toInt(),
                 )
+                name == "username" -> username = value
+                name == "password" -> password = value
                 name.startsWith("login.") -> if (value == "missing") loginWithout(name.substring(6)) else login(name.substring(6), value)
                 name == "maxConnections" -> maxConnections = value.toInt()
                 name == "otherDevices" -> otherDevices = value.toInt()

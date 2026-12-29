@@ -61,7 +61,7 @@ class SyncFaultsTest {
             queue.start(ACCOUNT, Reason.FIRST_LOAD)
             runCurrent()
             assertEquals(PartState.Loading(0), queue.status.value.parts[CatalogPart.CHANNELS])
-            assertFalse("a list keeps its place", "MOVIES" in load.started())
+            assertTrue("the others load on", "MOVIES" in load.started())
             load.catalogFree.value = true
             runCurrent()
             assertEquals(PartState.Done, queue.status.value.parts[CatalogPart.CHANNELS])
@@ -342,7 +342,7 @@ class SyncFaultsTest {
 
     @Test
     fun theLogTellsStartCountsAndEnd() = runTest {
-        load.answers[step(SyncStep.CHANNELS)] = { progress -> progress(1200); StepResult.Done }
+        load.answers[step(SyncStep.CHANNELS)] = { progress -> progress(StepProgress(1200)); StepResult.Done }
         load.fail(step(SyncStep.MOVIES), SyncProblem.BROKEN_OFF)
         firstLoad()
         assertEquals(

@@ -79,7 +79,7 @@ import app.suprnova.tv.player.ProgressRing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val CARD_WIDTH = 124.dp
+internal val PosterWidth = 124.dp
 private val PICTURE_HEIGHT = 186.dp
 private val GAP = 20.dp
 private const val NONE_YET = -1L
@@ -169,19 +169,34 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
     /** How often Down was pressed in the last row while the next page was still being read. */
     private var missedDowns = 0
 
-    /** Remembers a Down that has no row to go to yet. Any other key ends the wait. */
-    fun onKeyDown(key: Key, isBeforeNextPage: Boolean) {
-        if (key != Key.DirectionDown) missedDowns = 0 else if (isBeforeNextPage) missedDowns++
+    /** True from the arrival of a page until the focus is on the row that was asked for. */
+    private var catchingUp = false
+
+    /**
+     * Remembers a Down that has no row to go to yet, and each one after it until the focus has caught up. Any other key ends the wait.
+     * True if the key is remembered here and must not move the focus itself.
+     */
+    fun onKeyDown(key: Key, isBeforeNextPage: Boolean): Boolean {
+        val isRemembered = key == Key.DirectionDown && (isBeforeNextPage || missedDowns > 0 || catchingUp)
+        missedDowns = if (isRemembered) missedDowns + 1 else 0
+        return isRemembered
     }
 
-    /** Goes the rows down that were asked for before the page came. */
-    suspend fun catchUp(movies: List<MovieCard>) {
-        if (missedDowns == 0) return
-        val from = movies.indexOfFirst { it.movie.value == last }
-        val index = (from + missedDowns * grid.layoutInfo.maxSpan).coerceAtMost(movies.lastIndex)
-        missedDowns = 0
-        last = movies[index].movie.value
-        toLast(movies)
+    /** Goes the rows down that were asked for before the page came. A page that arrives meanwhile starts this again, and it goes on. */
+    suspend fun catchUp(movies: List<MovieCard>, hasMore: Boolean) {
+        if (missedDowns == 0 && !catchingUp) return
+        catchingUp = true
+        do {
+            val columns = grid.layoutInfo.maxSpan
+            val from = movies.indexOfFirst { it.movie.value == target(movies) }
+            val rows = minOf(missedDowns, movies.lastIndex / columns - from / columns)
+            last = movies[(from + rows * columns).coerceAtMost(movies.lastIndex)].movie.value
+            missedDowns -= rows
+            toLast(movies)
+        } while (missedDowns > 0 && rows > 0)
+        // What is left waits for a further page, if there is one.
+        if (!hasMore) missedDowns = 0
+        catchingUp = false
     }
 
     /** The card that [cards] stands for: the one left last, or else the first. */
@@ -198,6 +213,8 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
     }
 
     suspend fun toFirst() {
+        missedDowns = 0
+        catchingUp = false
         last = NONE_YET
         grid.scrollToItem(0)
         grid.awaitShown(0)
@@ -298,14 +315,14 @@ private fun Wall(
         }
     }
     LoadMore(grid, state, model)
-    LaunchedEffect(movies.size) { place.catchUp(movies) }
+    LaunchedEffect(movies.size) { place.catchUp(movies, state.hasMore) }
     BackHandler {
         if (place.last == movies.first().movie.value || place.last == NONE_YET) onBack() else scope.launch { place.toFirst() }
     }
     Column(Modifier.padding(top = 8.dp)) {
         Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
         LazyVerticalGrid(
-            columns = GridCells.FixedSize(CARD_WIDTH),
+            columns = GridCells.FixedSize(PosterWidth),
             modifier = Modifier.padding(top = 16.dp).fillMaxSize(),
             state = grid,
             contentPadding = PaddingValues(bottom = 27.dp),
@@ -318,7 +335,7 @@ private fun Wall(
                 // A surface of the TV library, because it takes the focus in every input mode.
                 Surface(
                     onClick = { onMovie(card.movie) },
-                    modifier = Modifier.testTag("movie_${index + 1}").width(CARD_WIDTH)
+                    modifier = Modifier.testTag("movie_${index + 1}").width(PosterWidth)
                         .then(if (id == target) Modifier.focusRequester(place.cards) else Modifier)
                         .onFocusChanged {
                             focused = it.isFocused
@@ -330,7 +347,8 @@ private fun Wall(
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown) {
                                 val columns = grid.layoutInfo.maxSpan
-                                place.onKeyDown(event.key, isBeforeNextPage = state.hasMore && index / columns == movies.lastIndex / columns)
+                                val isBeforeNextPage = state.hasMore && index / columns == movies.lastIndex / columns
+                                if (place.onKeyDown(event.key, isBeforeNextPage)) return@onPreviewKeyEvent true
                             }
                             val inFirstRow = grid.layoutInfo.visibleItemsInfo.any { it.index == index && it.row == 0 }
                             if (inFirstRow && event.key == Key.DirectionUp && state.languages.size >= 2) {
@@ -375,19 +393,20 @@ private fun LoadMore(grid: LazyGridState, state: MoviesState, model: MoviesViewM
     }
 }
 
-/** The picture with the title below it, and below that the year and the mark. */
+/** The picture with the title below it, and below that the year and the mark, which [withFacts] leaves out. */
 @Composable
-private fun Poster(card: MovieCard, focused: Boolean) {
+internal fun Poster(card: MovieCard, focused: Boolean, withFacts: Boolean = true) {
     Column {
         val shape = RoundedCornerShape(8.dp)
-        Box(Modifier.size(CARD_WIDTH, PICTURE_HEIGHT).clip(shape)) {
-            LocalPoster.current.Show(card.poster, Modifier.size(CARD_WIDTH, PICTURE_HEIGHT))
+        Box(Modifier.size(PosterWidth, PICTURE_HEIGHT).clip(shape)) {
+            LocalPoster.current.Show(card.poster, Modifier.size(PosterWidth, PICTURE_HEIGHT))
             if (focused) Box(Modifier.matchParentSize().border(3.dp, AppColors.Focus, shape))
         }
         Text(
             card.name.title, Modifier.padding(top = 8.dp), color = AppColors.Text, style = AppText.Label,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+        if (!withFacts) return@Column
         val year = card.year?.toString()
         val mark = card.name.mark
         val second = if (year != null && mark != null) stringResource(R.string.common_two_parts, year, mark) else year ?: mark.orEmpty()

@@ -1,5 +1,15 @@
 package app.suprnova.tv.frame
 
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.input.key.Key
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -19,12 +29,13 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Stand-ins for the view models: each notes its calls and hands out flows that the test sets. */
-class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), start: StartScreen = StartScreen.LIVE_TV) : ViewModels {
+class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), start: StartScreen = StartScreen.HOME) : ViewModels {
     val calls = mutableListOf<String>()
     var liveTvAsked = 0
     val start = MutableStateFlow(start)
     val liveState = MutableStateFlow(liveTvState())
     val playerOpens = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val homeOpens = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val playerState = MutableStateFlow(playerState(PlayerState.Idle))
     val settingsState = MutableStateFlow(settingsState())
 
@@ -53,6 +64,10 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
     private val app = model<AppViewModel>("app", "getStart" to this.start)
     private val setup = model<SetupViewModel>("setup", "getState" to MutableStateFlow<SetupState>(SetupState.MemoryNotice))
     private val loading = model<LoadingViewModel>("loading", "getState" to MutableStateFlow(LoadingState(emptyMap(), false, false)))
+    private val home = model<HomeViewModel>(
+        "home", "getState" to MutableStateFlow(HomeState(HomeState.Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), null, null)),
+        "getPlayerOpens" to homeOpens,
+    )
     private val live = model<LiveTvViewModel>("liveTv", "getState" to liveState, "getPlayerOpens" to playerOpens)
     private val schedule = model<ScheduleViewModel>("schedule", "getState" to MutableStateFlow<ScheduleState?>(null))
     private val playerModel = model<PlayerViewModel>("player", "getState" to playerState)
@@ -76,6 +91,7 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
     @Composable override fun movies() = movies
     @Composable override fun setup() = setup
     @Composable override fun loading() = loading
+    @Composable override fun home() = home
     @Composable override fun liveTv() = live.also { liveTvAsked++ }
     @Composable override fun schedule() = schedule
     @Composable override fun player() = playerModel
@@ -106,3 +122,13 @@ private fun settingsState() = SettingsState(
     publicGuides = true, guideHosts = emptyList(), providerPictures = true, pictureHosts = emptyList(),
     channelReference = true, providerHosts = emptyList(), debugLog = false, logPath = null, appVersion = "1", message = null,
 )
+
+/** From Home, where the app starts, over its side menu to Live TV. */
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.toLiveTv() {
+    waitForIdle()
+    onAllNodes(isFocused()).onLast().performKeyInput { pressKey(Key.DirectionLeft) }
+    waitForIdle()
+    onNodeWithTag("menu_live_tv").performSemanticsAction(SemanticsActions.OnClick)
+    waitForIdle()
+}

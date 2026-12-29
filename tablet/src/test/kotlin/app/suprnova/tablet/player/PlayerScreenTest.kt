@@ -1,5 +1,6 @@
 package app.suprnova.tablet.player
 
+import app.suprnova.tablet.frame.toLiveTv
 import android.app.Activity
 import android.view.View
 import android.view.WindowInsets
@@ -489,6 +490,8 @@ private class AppOnPlayer : AppUnderTest {
     }
 
     override fun arrange(row: ActionRow, hand: Hand) {
+        // The stand-in for Live TV opens the player.
+        hand.compose.toLiveTv()
         models.controls(row.screen != "player")
         models.show(
             when {
