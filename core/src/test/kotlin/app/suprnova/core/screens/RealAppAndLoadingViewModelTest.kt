@@ -2,11 +2,13 @@ package app.suprnova.core.screens
 
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AccountStatus
+import app.suprnova.core.common.ListType
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.SettingName
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeAccountStore
+import app.suprnova.core.parts.FakeCatalogStore
 import app.suprnova.core.parts.FakeConnections
 import app.suprnova.core.parts.FakeGate
 import app.suprnova.core.parts.FakeLiveStore
@@ -153,6 +155,16 @@ class RealAppAndLoadingViewModelTest {
         assertEquals("the page that opens does not change", CatalogPart.MOVIES, model.state.value.opens)
     }
 
+    @Test fun aShortMovieListOpensMoviesAndAnEmptyOneDoesNot() = listOf(3 to CatalogPart.MOVIES, 0 to null).forEach { (movies, opens) ->
+        calls.set("counts", mapOf(ListType.MOVIE to movies))
+        status.value = status(mapOf(CatalogPart.MOVIES to PartState.Waiting))
+        loading { model ->
+            status.value = status(mapOf(CatalogPart.MOVIES to PartState.Done))
+            runCurrent()
+            assertEquals(opens, model.state.value.opens)
+        }
+    }
+
     @Test fun sortedChannelsOpenIfTheyAreFirst() = loading { model ->
         channelsSorted()
         moviesStored(500)
@@ -197,7 +209,7 @@ class RealAppAndLoadingViewModelTest {
 
     private fun loading(block: suspend TestScope.(LoadingViewModel) -> Unit) = runTest(main) {
         val model = RealLoadingViewModel(
-            FakeGate(calls), settings, FakeLiveStore(calls), FakeSyncQueue(calls),
+            FakeGate(calls), settings, FakeLiveStore(calls), FakeSyncQueue(calls), FakeCatalogStore(calls),
         )
         runCurrent()
         block(model)

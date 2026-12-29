@@ -54,6 +54,34 @@ class LoadTest {
         assertEquals("no file is left", 0, rig.listFiles())
     }
 
+    /**
+     * The movies take so long that the category that checks the channels would run into them.
+     *
+     * @param code what the provider answers to a second request, 0 if it ends the connection
+     */
+    private fun loadWithSlowMovies(code: Int, byCategory: Boolean = false) {
+        rig.provider.catalogCounts = true
+        rig.provider.refusalCode = code
+        if (byCategory) ListType.entries.forEach(rig::readByCategory)
+        slowLists(Endpoint.LIVE, millis = 1_000)
+        rig.provider.fail(Fault.Slow(if (byCategory) 1_000 else 4_000), Endpoint.MOVIES)
+        rig.loadOnce()
+        assertTrue(ListType.entries.all { rig.stored(it) > 0 })
+        assertTrue("only what began beside the channels: ${rig.provider.refused}", rig.provider.refused.size in 1..2)
+    }
+
+    @Test fun a403BesideAnotherRequestCostsNoList() = loadWithSlowMovies(403)
+
+    @Test fun a429BesideAnotherRequestCostsNoList() = loadWithSlowMovies(429)
+
+    @Test fun aConnectionThatBreaksBesideAnotherRequestCostsNoList() = loadWithSlowMovies(0)
+
+    @Test fun a403BesideAnotherRequestCostsNoCategory() = loadWithSlowMovies(403, byCategory = true)
+
+    @Test fun a429BesideAnotherRequestCostsNoCategory() = loadWithSlowMovies(429, byCategory = true)
+
+    @Test fun aConnectionThatBreaksBesideAnotherRequestCostsNoCategory() = loadWithSlowMovies(0, byCategory = true)
+
     @Test
     fun ifCatalogRequestsCountTheChannelPlaysAtTheSecondTryAndTheLoadGoesOnAfterwards() {
         firstLoadUpToMovies()

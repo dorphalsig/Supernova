@@ -139,6 +139,12 @@ internal class LoadRig : AutoCloseable {
 
     fun stored(type: ListType): Int = wait("the counts") { graph.catalogStore.counts(account) }[type] ?: 0
 
+    /** The list was given up as a whole, so the next load reads it by category. */
+    fun readByCategory(type: ListType) = wait("the state of the list") {
+        val state = graph.catalogStore.listState(account, type)
+        check(graph.catalogStore.saveListState(account, type, state.copy(byCategorySince = System.currentTimeMillis() / 1000)) is Written.Ok)
+    }
+
     fun untilLoaded() = until("the load ends") { !queue.status.value.running }
 
     /** A complete first load, without playback. */

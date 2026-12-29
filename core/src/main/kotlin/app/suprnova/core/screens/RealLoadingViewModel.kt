@@ -3,10 +3,12 @@ package app.suprnova.core.screens
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.suprnova.core.common.AccountId
+import app.suprnova.core.common.ListType
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Scope
 import app.suprnova.core.common.SettingName
 import app.suprnova.core.profiles.Gate
+import app.suprnova.core.storage.CatalogStore
 import app.suprnova.core.storage.LiveStore
 import app.suprnova.core.storage.Settings
 import app.suprnova.core.sync.CatalogPart
@@ -31,6 +33,7 @@ class RealLoadingViewModel(
     private val settings: Settings,
     private val live: LiveStore,
     private val sync: SyncQueue,
+    private val catalog: CatalogStore,
 ) : ViewModel(), LoadingViewModel {
     private val shown = MutableStateFlow(LoadingState(emptyMap(), canStart = false, waitsForPlayback = false))
     override val state: StateFlow<LoadingState> get() = shown
@@ -57,7 +60,7 @@ class RealLoadingViewModel(
         }
         account = id
         val channels = live.topics(gate.filter(profile), id, listOf(Scope.Everything)).map { rows -> rows.any { it.channels > 0 } }
-        val movies = sync.status.map { hasMovies(it.parts[CatalogPart.MOVIES]) }
+        val movies = sync.status.map { it.parts[CatalogPart.MOVIES] }.distinctUntilChanged().map { hasMovies(id, it) }
         // What was there before this screen stands is no news: the user came here to see the progress.
         var before: Ready? = null
         combine(channels, movies, ::Ready).distinctUntilChanged().collect { now ->
@@ -74,8 +77,12 @@ class RealLoadingViewModel(
 
     private data class Ready(val channels: Boolean, val movies: Boolean)
 
-    /** A list that is done may be empty, so only a count says that there is a movie. */
-    private fun hasMovies(state: PartState?) = state is PartState.Loading && state.stored > 0
+    /** A list that is done may be empty. A short one can be done before any progress was seen. */
+    private suspend fun hasMovies(account: AccountId, state: PartState?) = when (state) {
+        is PartState.Loading -> state.stored > 0
+        PartState.Done -> (catalog.counts(account)[ListType.MOVIE] ?: 0) > 0
+        else -> false
+    }
 
     override fun retry(part: CatalogPart) {
         account?.let { sync.retry(it, part) }
