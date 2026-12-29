@@ -1,5 +1,7 @@
 package app.suprnova.tv.setup
 
+import app.suprnova.core.storage.ChannelList
+import app.suprnova.tv.frame.HomeEvents
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -391,18 +393,35 @@ class SetupScreensTest : ScreenChecks() {
         val models = FakeViewModels().also { it.appModel.start.value = StartScreen.NOTHING }
         private var fromSettings by mutableStateOf(false)
         private var asked = false
+        private var viaHome by mutableStateOf(false)
+        private var opened = false
 
         override val content: @Composable () -> Unit = {
             CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
                 // The way to the loading screen from Settings, with stand-ins for the screens on the way.
                 val screens = remember {
+                    val home = Screens().home
                     Screens(
+                        home = { model, events ->
+                            home(model, events)
+                            if (fromSettings || viaHome) OnceFromHome(events)
+                        },
                         liveTv = { _, _, events -> if (fromSettings) Once(events) },
                         pin = { _, correct, _ -> if (fromSettings) LaunchedEffect(Unit) { correct() } },
                         settings = { _, _, toLoading, _ -> if (fromSettings) LaunchedEffect(Unit) { toLoading() } },
                     )
                 }
                 AppFrame(models, screens)
+            }
+        }
+
+        @Composable
+        private fun OnceFromHome(events: HomeEvents) = LaunchedEffect(Unit) {
+            if (fromSettings) {
+                if (!asked) events.onTopic(ChannelList.All(emptyList()))
+            } else if (!opened) {
+                opened = true
+                events.onLoading()
             }
         }
 
@@ -430,16 +449,10 @@ class SetupScreensTest : ScreenChecks() {
                 models.loadingModel.state.value = loading(CatalogPart.CHANNELS to PartState.Failed(SyncProblem.NO_ANSWER))
             }
             fromSettings = row.condition == "Opened from Settings"
-            models.appModel.start.value = when {
-                fromSettings -> StartScreen.LIVE_TV
-                else -> StartScreen.SETUP
-            }
+            // The loading screen is opened from Home, or from Settings.
+            viaHome = row.screen == "loading" && !fromSettings
+            models.appModel.start.value = if (fromSettings || viaHome) StartScreen.HOME else StartScreen.SETUP
             hand.compose.waitForIdle()
-            // The loading screen follows the end of a setup.
-            if (row.screen == "loading" && !fromSettings) {
-                models.setupModel.state.value = SetupState.Finished
-                hand.compose.waitForIdle()
-            }
             if (row.screen == "setup_privacy") hand.choose("privacy")
             if (row.condition.startsWith("Fourth digit")) repeat(3) { hand.choose("key_1") }
         }

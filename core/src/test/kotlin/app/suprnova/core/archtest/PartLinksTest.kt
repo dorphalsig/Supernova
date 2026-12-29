@@ -44,7 +44,7 @@ class PartLinksTest {
         "playback.TitleState", "playback.Progress",
         "images.ChannelLogo", "images.Poster", "images.Backdrop",
         "storage.ChannelCard", "storage.ChannelList", "storage.Chip", "storage.GridRow", "storage.OpenList",
-        "storage.MovieCard", "storage.MovieInProgress", "storage.MovieKey",
+        "storage.MovieCard", "storage.MovieInProgress", "storage.MovieKey", "storage.TopicRow",
         "sync.CatalogPart", "sync.PartState",
     )
 

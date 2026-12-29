@@ -38,6 +38,15 @@ internal fun startRegion(profile: Profile, offered: List<ScopeCount>, country: S
     return regionOf(ScopeChoice.One(scope ?: Scope.Everything), profile.scopes)
 }
 
+/**
+ * After a finished load of the channels, a region without channels gives way to the one for no saved region. The saved one
+ * stays stored.
+ */
+internal fun Region.afterLoad(profile: Profile, offered: List<ScopeCount>, country: String): Region {
+    val hasChannels = scopes.any { scope -> scope == Scope.Everything || offered.any { it.scope == scope && it.channels > 0 } }
+    return if (hasChannels) this else startRegion(profile.copy(lastScope = null), offered, country) ?: this
+}
+
 /** The list for a newly chosen region: the same topic if the region has it, otherwise All topics. */
 internal fun ChannelList.inRegion(region: Region, topics: List<TopicRow>): ChannelList = when (this) {
     is ChannelList.Favorites, is ChannelList.Recent -> this

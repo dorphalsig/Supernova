@@ -46,9 +46,9 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.suprnova.core.R
-import app.suprnova.core.common.Quality
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.common.Topic
+import app.suprnova.core.screens.qualityName
 import app.suprnova.core.screens.LiveTvState
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.countryName
@@ -269,14 +269,4 @@ private fun chipName(chip: Chip): String? = when (chip) {
     is Chip.ProviderCategory -> chip.name
     is Chip.OfCountry -> countryName(chip.code)
     else -> null
-}
-
-@Composable
-private fun qualityName(quality: Quality): String = when (quality) {
-    Quality.NONE -> ""
-    Quality.SD -> stringResource(R.string.common_quality_sd)
-    Quality.HD -> stringResource(R.string.common_quality_hd)
-    Quality.FHD -> stringResource(R.string.common_quality_fhd)
-    Quality.UHD_4K -> stringResource(R.string.common_quality_4k)
-    Quality.UHD_8K -> stringResource(R.string.common_quality_8k)
 }

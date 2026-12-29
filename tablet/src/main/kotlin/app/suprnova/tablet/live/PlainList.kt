@@ -33,9 +33,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.suprnova.core.R
-import app.suprnova.core.common.Quality
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.common.Topic
+import app.suprnova.core.screens.qualityName
 import app.suprnova.core.screens.LiveTvState
 import app.suprnova.core.screens.LocalChannelLogo
 import app.suprnova.core.storage.ChannelList
@@ -145,14 +145,4 @@ private fun ChannelRow(row: GridRow, isPlaying: Boolean, onClick: () -> Unit, mo
             )
         }
     }
-}
-
-@Composable
-private fun qualityName(quality: Quality): String = when (quality) {
-    Quality.NONE -> ""
-    Quality.SD -> stringResource(R.string.common_quality_sd)
-    Quality.HD -> stringResource(R.string.common_quality_hd)
-    Quality.FHD -> stringResource(R.string.common_quality_fhd)
-    Quality.UHD_4K -> stringResource(R.string.common_quality_4k)
-    Quality.UHD_8K -> stringResource(R.string.common_quality_8k)
 }

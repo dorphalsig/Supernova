@@ -17,3 +17,8 @@ internal fun CoreGraph.addMovies(count: Int) = runBlocking {
         MovieCatalog.additions(count).forEach { sql -> connection.usePrepared(sql) { it.step() } }
     }
 }
+
+/** Whether channels, movies and series were each read to their end, so that Home has no progress place any more. */
+internal fun CoreGraph.hasReadTheLists(): Boolean = runBlocking {
+    listOf(ListType.LIVE, ListType.MOVIE, ListType.SERIES).all { catalogStore.listState(AccountId(1), it).lastComplete != null }
+}

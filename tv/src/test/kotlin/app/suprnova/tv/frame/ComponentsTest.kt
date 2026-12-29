@@ -25,6 +25,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.screens.Page
 import app.suprnova.core.R
 import app.suprnova.core.common.Message
 import java.io.File
@@ -211,7 +212,7 @@ class ComponentsTest {
             NumberPad({}, {})
             PinBoxes(0, Modifier.offset(100.dp, 100.dp))
             ShortMessage(Message(R.string.common_loading))
-            MainMenu(MenuRail(), open = true, withSettings = true, onMoviesPage = false, {}, {}, {}, {})
+            MainMenu(MenuRail(), open = true, withSettings = true, page = Page.LIVE_TV, {}, {}, {}, {}, {})
         }
         val texts = compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes().flatMap {
             it.config.getOrNull(SemanticsProperties.Text).orEmpty().map { text -> text.text } +
@@ -230,10 +231,10 @@ class ComponentsTest {
             when (page) {
                 0 -> Form()
                 1 -> Pin(2, PadKey("Cancel", "key_cancel") {})
-                2 -> MainMenu(MenuRail(), open = true, withSettings = true, onMoviesPage = false, {}, {}, {}, {})
+                2 -> MainMenu(MenuRail(), open = true, withSettings = true, page = Page.LIVE_TV, {}, {}, {}, {}, {})
                 else -> {
                     ShowMenuRail()
-                    MainMenu(LocalMenuRail.current, open = false, withSettings = true, onMoviesPage = false, {}, {}, {}, {})
+                    MainMenu(LocalMenuRail.current, open = false, withSettings = true, page = Page.LIVE_TV, {}, {}, {}, {}, {})
                     ShortMessage(Message(R.string.live_still_loading))
                 }
             }

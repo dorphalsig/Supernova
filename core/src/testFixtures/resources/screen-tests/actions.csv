@@ -31,8 +31,8 @@ N029,tv,setup_pin,back,,,back,,stays,,T37
 N030,tablet,setup_pin,back,,,back,,stays,,T48
 N031,tv,setup_pin_repeat,choose,key_delete,,,,stays,,T37
 N032,tablet,setup_pin_repeat,choose,key_delete,,,,stays,,T48
-N033,tv,setup_pin_repeat,choose,key_1,"Fourth digit, the same PIN",enterPin,Finished,loading,,T37
-N034,tablet,setup_pin_repeat,choose,key_1,"Fourth digit, the same PIN",enterPin,Finished,loading,,T48
+N033,tv,setup_pin_repeat,choose,key_1,"Fourth digit, the same PIN",enterPin,Finished,home,,T37
+N034,tablet,setup_pin_repeat,choose,key_1,"Fourth digit, the same PIN",enterPin,Finished,home,,T48
 N035,tv,setup_pin_repeat,choose,key_1,"Fourth digit, another PIN",enterPin,ChoosePin(didNotMatch),setup_pin,,T37
 N036,tablet,setup_pin_repeat,choose,key_1,"Fourth digit, another PIN",enterPin,ChoosePin(didNotMatch),setup_pin,,T48
 N037,tv,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T37
@@ -43,10 +43,10 @@ N041,tv,loading,choose,start_live_tv,canStart,,,live_tv,,T37
 N042,tablet,loading,choose,start_live_tv,canStart,,,live_tv,,T48
 N043,tv,loading,choose,retry,A part failed,retry,Loading,stays,,T37
 N044,tablet,loading,choose,retry,A part failed,retry,Loading,stays,,T48
-N045,tv,loading,back,,First load,,,app_closed,,T37
-N046,tablet,loading,back,,First load,,,app_closed,,T48
-N047,tv,loading,back,,Opened from Settings,,,live_tv,,T37
-N048,tablet,loading,back,,Opened from Settings,,,live_tv,,T48
+N045,tv,loading,back,,Opened from Home,,,home,,T37
+N046,tablet,loading,back,,Opened from Home,,,home,,T48
+N047,tv,loading,back,,Opened from Settings,,,home,,T37
+N048,tablet,loading,back,,Opened from Settings,,,home,,T48
 N049,tv,live_menu,choose,menu_live_tv,,,,live_topics,,T76
 N050,tv,live_menu,choose,menu_settings,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T76
 N051,tv,live_menu,key_right,,,,,live_topics,,T76
@@ -57,7 +57,7 @@ N055,tv,live_topics,choose,topic_radio,A topic with a plain list,open,Plain list
 N056,tv,live_topics,key_left,,,,,live_menu,,T56
 N057,tv,live_topics,key_right,,A topic with the grid has the focus,open,Grid,live_grid,,T56
 N058,tv,live_topics,key_right,,A topic with a plain list has the focus,open,Plain list,live_list,,T56
-N059,tv,live_topics,back,,,,,app_closed,,T56
+N059,tv,live_topics,back,,,leave,,home,,T56
 N060,tv,live_time,choose,button_now,,jumpToNow,,stays,,T57
 N061,tv,live_time,choose,button_evening,,jumpToEvening,,stays,,T57
 N062,tv,live_time,choose,button_day,,,,live_days,,T57
@@ -92,12 +92,12 @@ N090,tv,small_picture,key_down,,,,,live_time,,T86
 N091,tv,small_picture,key_left,,,,,live_time,,T86
 N092,tv,small_picture,back,,,,,live_time,,T86
 N093,tablet,live_list,choose,row_1,,watch,playerOpens,player,,T49
-N094,tablet,live_list,back,,,,,app_closed,,T49
+N094,tablet,live_list,back,,,leave,,home,,T49
 N095,tablet,live_list,choose,row_menu_button,,,,live_row_menu,,T77
 N096,tablet,live_list,hold,row_1,,,,live_row_menu,,T77
 N097,tablet,live_grid,choose,menu_live_tv,,,,stays,,T77
 N098,tablet,live_grid,choose,menu_settings,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T77
-N099,tablet,live_grid,back,,,,,app_closed,,T77
+N099,tablet,live_grid,back,,,leave,,home,,T77
 N100,tablet,live_topics,choose,region,,,,live_regions,,T61
 N101,tablet,live_topics,choose,topic_sports,,open,,stays,,T61
 N102,tablet,live_topics,choose,chip_1,The row has chips,chooseChip,,stays,,T61
@@ -256,12 +256,12 @@ N254,tv,pin,choose,key_1,"Fourth digit, wrong PIN",enter,Enter(wrong) or Wait,st
 N255,tablet,pin,choose,key_1,"Fourth digit, wrong PIN",enter,Enter(wrong) or Wait,stays,,T72
 N256,tv,pin,choose,key_delete,,,,stays,,T70
 N257,tablet,pin,choose,key_delete,,,,stays,,T72
-N258,tv,pin,choose,key_cancel,Opened from Live TV or Movies,cancel,,live_tv,,T70
-N259,tablet,pin,choose,key_cancel,Opened from Live TV or Movies,cancel,,live_tv,,T72
+N258,tv,pin,choose,key_cancel,Opened from Live TV,cancel,,live_tv,,T70
+N259,tablet,pin,choose,key_cancel,Opened from Live TV,cancel,,live_tv,,T72
 N260,tv,pin,choose,forgot_pin,,forgotPin,ProveOwner,pin_login,,T70
 N261,tablet,pin,choose,forgot_pin,,forgotPin,ProveOwner,pin_login,,T72
-N262,tv,pin,back,,Opened from Live TV or Movies,cancel,,live_tv,,T70
-N263,tablet,pin,back,,Opened from Live TV or Movies,cancel,,live_tv,,T72
+N262,tv,pin,back,,Opened from Live TV,cancel,,live_tv,,T70
+N263,tablet,pin,back,,Opened from Live TV,cancel,,live_tv,,T72
 N264,tv,pin_login,choose,username,,,,stays,,T70
 N265,tablet,pin_login,choose,username,,,,stays,,T72
 N266,tv,pin_login,choose,password,,,,stays,,T70
@@ -302,8 +302,8 @@ N300,tv,settings_sections,choose,section_3,,,,settings_privacy,,T69
 N301,tablet,settings_sections,choose,section_3,,,,settings_privacy,,T71
 N302,tv,settings_sections,choose,section_4,,,,settings_about,,T69
 N303,tablet,settings_sections,choose,section_4,,,,settings_about,,T71
-N304,tv,settings_sections,back,,,leave,,live_tv,,T69
-N305,tablet,settings_sections,back,,,leave,,live_tv,,T71
+N304,tv,settings_sections,back,,,leave,,home,,T69
+N305,tablet,settings_sections,back,,,leave,,home,,T71
 N306,tv,settings_account,choose,loading,A load is not finished,leave,,loading,,T69
 N307,tablet,settings_account,choose,loading,A load is not finished,leave,,loading,,T71
 N308,tv,settings_account,choose,refresh,,refreshCatalog,,stays,,T69
@@ -312,7 +312,7 @@ N310,tv,settings_account,choose,edit_account,,editAccount(true),form is set,sett
 N311,tablet,settings_account,choose,edit_account,,editAccount(true),form is set,settings_form,,T71
 N312,tv,settings_account,back,,,,,settings_sections,,T69
 N313,tablet,settings_account,back,,Upright,,,settings_sections,,T71
-N314,tablet,settings_account,back,,Sideways,leave,,live_tv,,T71
+N314,tablet,settings_account,back,,Sideways,leave,,home,,T71
 N315,tv,settings_form,choose,server_address,,,,stays,,T69
 N316,tablet,settings_form,choose,server_address,,,,stays,,T71
 N317,tv,settings_form,choose,username,,,,stays,,T69
@@ -341,7 +341,7 @@ N339,tv,settings_regions,back,,"Opened by ""Edit regions and languages""",leave,
 N340,tablet,settings_regions,back,,"Opened by ""Edit regions and languages""",leave,,live_tv,,T71
 N341,tv,settings_regions,back,,,,,settings_sections,,T69
 N342,tablet,settings_regions,back,,Upright,,,settings_sections,,T71
-N343,tablet,settings_regions,back,,Sideways,leave,,live_tv,,T71
+N343,tablet,settings_regions,back,,Sideways,leave,,home,,T71
 N344,tv,settings_privacy,choose,public_guides,,setPublicGuides,,stays,,T69
 N345,tablet,settings_privacy,choose,public_guides,,setPublicGuides,,stays,,T71
 N346,tv,settings_privacy,choose,provider_pictures,,setProviderPictures,,stays,,T69
@@ -352,7 +352,7 @@ N350,tv,settings_privacy,choose,servers,,,,settings_servers,,T69
 N351,tablet,settings_privacy,choose,servers,,,,settings_servers,,T71
 N352,tv,settings_privacy,back,,,,,settings_sections,,T69
 N353,tablet,settings_privacy,back,,Upright,,,settings_sections,,T71
-N354,tablet,settings_privacy,back,,Sideways,leave,,live_tv,,T71
+N354,tablet,settings_privacy,back,,Sideways,leave,,home,,T71
 N355,tv,settings_servers,back,,,,,settings_privacy,,T69
 N356,tablet,settings_servers,back,,,,,settings_privacy,,T71
 N357,tv,settings_about,choose,privacy_notice,,,,settings_notice,,T69
@@ -367,15 +367,15 @@ N365,tv,settings_about,choose,save_log,No app can save a file,"saveLog, saveLogT
 N366,tablet,settings_about,choose,save_log,No app can save a file,"saveLog, saveLogToStorage",logPath,stays,,T71
 N367,tv,settings_about,back,,,,,settings_sections,,T69
 N368,tablet,settings_about,back,,Upright,,,settings_sections,,T71
-N369,tablet,settings_about,back,,Sideways,leave,,live_tv,,T71
+N369,tablet,settings_about,back,,Sideways,leave,,home,,T71
 N370,tv,settings_notice,back,,,,,settings_about,,T69
 N371,tablet,settings_notice,back,,,,,settings_about,,T71
 N372,tv,settings_licenses,back,,,,,settings_about,,T69
 N373,tablet,settings_licenses,back,,,,,settings_about,,T71
 N374,tv,live_empty,choose,show_progress,STILL_LOADING_CATALOG,,,loading,,T38
 N375,tablet,live_empty,choose,show_progress,STILL_LOADING_CATALOG,,,loading,,T49
-N376,tv,live_empty,back,,,,,app_closed,,T38
-N377,tablet,live_empty,back,,,,,app_closed,,T49
+N376,tv,live_empty,back,,,leave,,home,,T38
+N377,tablet,live_empty,back,,,leave,,home,,T49
 N378,tv,live_empty,key_left,,,,,live_menu,,T76
 N379,tablet,schedule,choose,back,Opened from Live TV,,,live_grid,,T62
 N380,tablet,settings_sections,choose,menu_live_tv,,leave,,live_tv,,T71
@@ -411,11 +411,11 @@ N409,tv,movies,choose,continue_1,A movie in progress,MoviePageViewModel.open,,mo
 N410,tablet,movies,choose,continue_1,A movie in progress,MoviePageViewModel.open,,movie_page,,S08
 N411,tv,movies,key_left,,First column,,,live_menu,,S05
 N412,tv,movies,back,,Not on the first card,,,stays,,S05
-N413,tv,movies,back,,On the first card,,,live_tv,,S05
+N413,tv,movies,back,,On the first card,,,home,,S05
 N414,tablet,movies,choose,menu_live_tv,,,,live_tv,,S05
 N415,tablet,movies,choose,menu_movies,,,,stays,,S05
 N416,tablet,movies,choose,menu_settings,With the feature SETTINGS,PinViewModel.open,,pin,,S05
-N417,tablet,movies,back,,,,,live_tv,,S05
+N417,tablet,movies,back,,,,,home,,S05
 N418,tv,movie_page,back,,,,,movies,,S06
 N419,tablet,movie_page,back,,,,,movies,,S06
 N420,tv,movie_page,choose,plot,Longer than 3 lines,,,stays,,S06
@@ -476,7 +476,7 @@ N474,tv,pin,back,,Opened from the loading screen,cancel,,loading,,S42
 N475,tablet,pin,back,,Opened from the loading screen,cancel,,loading,,S42
 N476,tv,settings_sections,back,,Opened from the loading screen,leave,,loading,,S42
 N477,tablet,settings_sections,back,,Opened from the loading screen,leave,,loading,,S42
-N478,tablet,settings_account,back,,"Upright, before S40",leave,,live_tv,,S42
+N478,tablet,settings_account,back,,"Upright, before S40",leave,,home,,S42
 N479,tablet,settings_account,back,,Opened from the loading screen,leave,,loading,,S42
 N480,tv,loading,choose,check_login,LOGIN_UNREADABLE,PinViewModel.open,,pin,,S41
 N481,tablet,loading,choose,check_login,LOGIN_UNREADABLE,PinViewModel.open,,pin,,S41
@@ -497,3 +497,39 @@ N495,tablet,player_info,choose,channel_down,,step(false),,stays,,S53
 N496,tablet,player_reconnecting,choose,arrow,,,,live_tv,,S53
 N497,tablet,player_problem,choose,arrow,,,,live_tv,,S53
 N498,tablet,player_locked,choose,arrow,,,,live_tv,,S53
+N499,tv,home,choose,topic_1,,open,Topic,live_tv,,S54
+N500,tablet,home,choose,topic_1,,open,Topic,live_tv,,S54
+N501,tv,home,choose,recent_1,,watch,playerOpens,player,,S54
+N502,tablet,home,choose,recent_1,,watch,playerOpens,player,,S54
+N503,tv,home,choose,favorite_1,,watch,playerOpens,player,,S54
+N504,tablet,home,choose,favorite_1,,watch,playerOpens,player,,S54
+N505,tv,home,choose,movie_1,,MoviePageViewModel.open,,movie_page,,S54
+N506,tablet,home,choose,movie_1,,MoviePageViewModel.open,,movie_page,,S54
+N507,tv,home,choose,loading_progress,The first load is not finished,,,loading,,S54
+N508,tablet,home,choose,loading_progress,The first load is not finished,,,loading,,S54
+N509,tv,home,back,,,,,app_closed,,S54
+N510,tablet,home,back,,,,,app_closed,,S54
+N511,tv,home,key_left,,On the first card of a row,,,live_menu,,S54
+N512,tablet,home,choose,menu_home,,,,stays,,S54
+N513,tablet,home,choose,menu_live_tv,,,,live_tv,,S54
+N514,tablet,home,choose,menu_movies,,MoviesViewModel.open,,movies,,S54
+N515,tablet,home,choose,menu_settings,With the feature SETTINGS,PinViewModel.open,,pin,,S54
+N516,tv,home_empty,choose,loading_progress,,,,loading,,S54
+N517,tablet,home_empty,choose,loading_progress,,,,loading,,S54
+N518,tv,home_empty,back,,,,,app_closed,,S54
+N519,tablet,home_empty,back,,,,,app_closed,,S54
+N520,tv,home_empty,key_left,,,,,live_menu,,S54
+N521,tablet,home_empty,choose,menu_live_tv,,,,live_tv,,S54
+N522,tv,live_menu,choose,menu_home,Opened from Live TV,leave,,home,,S54
+N523,tv,live_menu,choose,menu_home,Opened from Home,,,home,,S54
+N524,tablet,live_grid,choose,menu_home,,leave,,home,,S54
+N525,tablet,movies,choose,menu_home,,,,home,,S54
+N526,tablet,settings_sections,choose,menu_home,,leave,,home,,S54
+N527,tv,player,back,,Opened from Home,,,home,,S54
+N528,tablet,player,back,,Opened from Home,,,home,,S54
+N529,tv,movie_page,back,,Opened from Home,,,home,,S54
+N530,tablet,movie_page,back,,Opened from Home,,,home,,S54
+N531,tv,pin,back,,Opened from Home,cancel,,home,,S54
+N532,tablet,pin,back,,Opened from Home,cancel,,home,,S54
+N533,tv,pin,back,,Opened from Movies,cancel,,movies,,S54
+N534,tablet,pin,back,,Opened from Movies,cancel,,movies,,S54

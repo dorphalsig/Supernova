@@ -51,7 +51,8 @@ class TabletLoginChangeTest : TabletAppTest() {
         graph.assertNewPasswordAndSameFavorites(favorites)
 
         press(KeyEvent.KEYCODE_BACK)
-        waitFor("the list of the channels", LONG) { row() != null }
+        waitForHome()
+        openLiveTv()
         tap(row)
         assertEquals(channel, waitForPicture())
         graph.assertNewPasswordAndSameFavorites(favorites)
