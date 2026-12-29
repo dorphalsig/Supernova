@@ -119,6 +119,7 @@ class RealConnections : Connections {
     }
 
     private fun publish() {
+        for (permits in accounts.values) permits.open.forEach { it.isBesideOthers = permits.open.size > 1 }
         active.value = playback != null
         changes.value++
     }
