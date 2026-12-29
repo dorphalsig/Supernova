@@ -14,7 +14,9 @@ import app.suprnova.core.xc.StreamAddress
 import app.suprnova.core.xc.XcApi
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.slf4j.LoggerFactory
@@ -130,12 +132,18 @@ internal class Viewing(
         val breaks = Breaks()
         do {
             val since = parts.now()
-            val failure = checkNotNull(running).end()
+            val failure = endOf(checkNotNull(running), source.number)
             val playedFor = (parts.now() - since).seconds
             source.whilePaused()
             log.info("Stream {} stopped after {} s: {}", source.number, playedFor.inWholeSeconds, failure)
             breaks.played(playedFor)
         } while (reconnect(source, failure, breaks))
+    }
+
+    /** Waits until [stream] ends, and writes meanwhile how smoothly it plays. */
+    private suspend fun endOf(stream: OpenStream, number: Long): Failure = coroutineScope {
+        val lines = launch { stream.smoothness.follow(number) }
+        stream.end().also { lines.cancel() }
     }
 
     /** Tries a stream that stopped with [stopped] until it plays again. Returns false when no attempt is left. */

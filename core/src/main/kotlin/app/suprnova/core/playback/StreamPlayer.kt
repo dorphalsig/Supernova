@@ -81,6 +81,8 @@ internal class StreamPlayer(
     /** Ends the running stream, if there is one. The player stays for the next one. */
     fun stop() {
         val stream = running ?: return
+        // Before the player forgets its counters.
+        stream.smoothness.end()
         exo.removeAnalyticsListener(stream)
         exo.stop()
         running = null
@@ -126,7 +128,10 @@ internal fun bufferBytes(memoryClass: Int): Int =
  *
  * @param isMovie a movie has an end and can be paused. For a channel both are failures
  */
-internal class OpenStream(private val player: Player, private val isMovie: Boolean = false) : AnalyticsListener, TransferListener {
+internal class OpenStream(private val player: ExoPlayer, private val isMovie: Boolean = false) : AnalyticsListener, TransferListener {
+    /** How smoothly the stream plays, for the log. */
+    val smoothness = Smoothness({ player.videoDecoderCounters }, { player.videoSize })
+
     /** Whether any server was reached for this stream. Written by the network thread. */
     @Volatile var connected = false
 
@@ -179,6 +184,7 @@ internal class OpenStream(private val player: Player, private val isMovie: Boole
 
     /** A channel has no end, so a clean end is a failure too. */
     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
+        smoothness.buffering(state == Player.STATE_BUFFERING)
         if (state == Player.STATE_ENDED) fail(if (isMovie) Failure.ENDED else Failure.BROKEN_OFF)
     }
 
@@ -187,7 +193,16 @@ internal class OpenStream(private val player: Player, private val isMovie: Boole
         if (isMovie) onPlaying() else if (!playWhenReady) fail(Failure.PAUSED)
     }
 
-    override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) = onPlaying()
+    override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) {
+        smoothness.playing(isPlaying)
+        onPlaying()
+    }
+
+    override fun onPositionDiscontinuity(
+        eventTime: AnalyticsListener.EventTime, oldPosition: Player.PositionInfo, newPosition: Player.PositionInfo, reason: Int,
+    ) {
+        if (reason == Player.DISCONTINUITY_REASON_SEEK) smoothness.jumped(player.playbackState == Player.STATE_BUFFERING)
+    }
 
     override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
         val failure = failureOf(error, connected)
@@ -205,6 +220,7 @@ internal class OpenStream(private val player: Player, private val isMovie: Boole
     }
 
     private fun fail(failure: Failure) {
+        smoothness.end()
         firstData.complete(null)
         started.complete(failure)
         ended.complete(failure)
