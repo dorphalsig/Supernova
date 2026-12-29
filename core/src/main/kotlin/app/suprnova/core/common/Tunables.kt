@@ -47,6 +47,9 @@ object Tunables {
     /** A movie whose stream ends cleanly, but earlier than this before its length, was cut off. */
     val END_TOLERANCE = 60.seconds
 
+    /** Time between two log lines about dropped pictures, counted while a stream plays. */
+    val SMOOTHNESS_EVERY = 60.seconds
+
     const val BUFFER_MAX = 100 * MB
     const val OTHER_MEMORY = 105 * MB
 
