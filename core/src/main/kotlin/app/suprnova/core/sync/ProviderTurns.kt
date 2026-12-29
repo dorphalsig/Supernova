@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.update
 import org.slf4j.LoggerFactory
 
 /** What a provider may answer that does not take several requests at a time. A login check reads code 403 as a wrong login. */
-private val NOT_BESIDE_OTHERS = setOf(
+internal val NOT_BESIDE_OTHERS = setOf(
     SyncProblem.REFUSED, SyncProblem.TOO_MANY_REQUESTS, SyncProblem.NO_ANSWER, SyncProblem.NOT_A_LIST, SyncProblem.BROKEN_OFF,
     SyncProblem.WRONG_LOGIN,
 )

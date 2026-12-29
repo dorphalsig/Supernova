@@ -49,6 +49,7 @@ import app.suprnova.core.sync.PartState
 import app.suprnova.core.sync.SyncQueue
 import app.suprnova.fakeprovider.FakeProvider
 import java.io.File
+import java.io.IOException
 import java.net.Socket
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
@@ -59,7 +60,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.plus
 import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
 import org.junit.Assert.fail
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
@@ -154,6 +158,17 @@ internal class LoadRig : AutoCloseable {
         untilLoaded()
         val open = listOf(CatalogPart.CHANNELS, CatalogPart.MOVIES, CatalogPart.SERIES).filter { line(it) != PartState.Done }
         check(open.isEmpty()) { "not loaded: ${queue.status.value}" }
+    }
+
+    /** Asks for a poster on the provider's server, as [app.suprnova.core.images.RealPoster] does. */
+    fun startPoster() {
+        val permit = checkNotNull(connections.openForPicture(account))
+        val request = Request.Builder().url("${provider.address}/logo/m1.png").build()
+        permit.requests(graph.clients.client(ClientPurpose.PICTURE)).newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = permit.close()
+            override fun onResponse(call: Call, response: Response) = permit.use { response.use { runCatching { it.body.bytes() } } }.let {}
+        })
+        until("the poster is on its way") { provider.requests.any { "logo/m1" in it } }
     }
 
     // The channels

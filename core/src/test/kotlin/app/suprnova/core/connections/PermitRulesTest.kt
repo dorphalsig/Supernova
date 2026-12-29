@@ -3,6 +3,7 @@ package app.suprnova.core.connections
 import app.cash.turbine.test
 import app.suprnova.core.common.AccountId
 import kotlinx.coroutines.test.runTest
+import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -281,5 +282,20 @@ class PermitRulesTest {
         first.close()
         assertTrue(second.isOpen)
         assertNull(background())
+    }
+
+    @Test
+    fun aPermitKnowsWhetherAnotherOneWasOpenDuringItsRequest() {
+        limit(1, catalogCounts = false)
+        connections.openForPicture(other)
+        val list = background()!!
+        list.requests(OkHttpClient())
+        assertFalse("another account does not matter", list.wasBesideOthers)
+        val poster = picture()!!
+        assertTrue(list.wasBesideOthers)
+        poster.close()
+        assertTrue("it was there", list.wasBesideOthers)
+        list.requests(OkHttpClient())
+        assertFalse("the next request is alone", list.wasBesideOthers)
     }
 }

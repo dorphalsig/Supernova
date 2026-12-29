@@ -82,6 +82,30 @@ class LoadTest {
 
     @Test fun aConnectionThatBreaksBesideAnotherRequestCostsNoCategory() = loadWithSlowMovies(0, byCategory = true)
 
+    /** Issue 303: Movies is open while a list loads. Returns whether the app noted that catalog requests count. */
+    private fun loadSeriesBesideAPoster(code: Int): Boolean {
+        rig.loadOnce()
+        assertFalse(rig.catalogCounts())
+        rig.provider.catalogCounts = true
+        rig.provider.refusalCode = code
+        rig.provider.fail(Fault.Slow(3_000), Endpoint.PICTURE)
+        val before = rig.requests(SERIES)
+        rig.startPoster()
+        rig.queue.retry(rig.account, CatalogPart.SERIES)
+        rig.until("the series are asked for again") { rig.requests(SERIES) > before }
+        rig.untilLoaded()
+        assertTrue("the poster was in the way", rig.provider.refused.isNotEmpty())
+        assertEquals(PartState.Done, rig.line(CatalogPart.SERIES))
+        return rig.catalogCounts()
+    }
+
+    @Test fun aListThatIsRefusedBesideAPosterLoadsAgainAndIsNoted() = assertTrue(loadSeriesBesideAPoster(403))
+
+    @Test fun aListThatIsOneRequestTooManyBesideAPosterLoadsAgainAndIsNoted() = assertTrue(loadSeriesBesideAPoster(429))
+
+    /** The network may break off too, so this says nothing about the provider. */
+    @Test fun aListThatBreaksOffBesideAPosterLoadsAgain() = assertFalse(loadSeriesBesideAPoster(0))
+
     @Test
     fun ifCatalogRequestsCountTheChannelPlaysAtTheSecondTryAndTheLoadGoesOnAfterwards() {
         firstLoadUpToMovies()

@@ -24,6 +24,7 @@ class FakeConnections(val calls: Calls = Calls()) : Connections {
 
 class FakePermit(val calls: Calls = Calls()) : Permit {
     override val isOpen: Boolean get() = calls.answer("isOpen")
+    override val wasBesideOthers = false
     override fun requests(client: OkHttpClient): Call.Factory = calls.answer("requests", client)
     override fun close() = calls.done("close")
 }

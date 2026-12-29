@@ -42,6 +42,9 @@ private val LIST_TYPES = mapOf(SyncStep.CHANNELS to ListType.LIVE, SyncStep.MOVI
 /** The reasons of a failed read of a whole list that lead to reading it by category (DEC-46). `EMPTY` has its own condition. */
 private val COUNTED = setOf(SyncProblem.BROKEN_OFF, SyncProblem.REFUSED, SyncProblem.NOT_A_LIST, SyncProblem.EMPTY)
 
+/** Answers that say no. The other ones of [NOT_BESIDE_OTHERS] can also come from a bad network. */
+private val REFUSALS = setOf(SyncProblem.REFUSED, SyncProblem.TOO_MANY_REQUESTS, SyncProblem.WRONG_LOGIN)
+
 /** Ends the read of a list as soon as the storage takes no more entries. */
 private class StorageFullException : RuntimeException()
 
@@ -117,18 +120,79 @@ internal class ListSteps(
         }
     }
 
+    /**
+     * The tries of one request. If it failed beside another one, of the load or of a screen such as a poster, it may be sent
+     * again alone. If the provider refused it and takes it alone, catalog requests count towards the connections of the
+     * account from then on, as after [Connections.pauseCatalog] for a channel, and the permits keep them apart.
+     */
+    private inner class Tries(private val line: Line, private val account: AccountId, type: ListType) {
+        private val turn = providerTurns.Turn(account, type)
+        private var wasRefused = false
+
+        /** The limit of the account while screens may not ask, and nobody knows yet whether that helps. */
+        private var limitOnTrial: Int? = null
+        private var triedApart = false
+
+        suspend fun <T> use(work: suspend (Tries) -> T): T = try {
+            work(this)
+        } finally {
+            turn.close()
+            limitOnTrial?.let { connections.setLimit(account, it, catalogCounts = false) }
+        }
+
+        suspend fun permit(): Permit {
+            turn.take(onWait = line::giveBack)
+            return line.permit()
+        }
+
+        /** The answer has arrived completely, so the next request may start. Any thread may call it. */
+        fun arrived() {
+            line.giveBack()
+            turn.close()
+        }
+
+        /** True: the request may be sent again with the next [permit]. */
+        suspend fun mayTryAgain(permit: Permit, problem: SyncProblem): Boolean {
+            val again = turn.failedBesideAnother(problem) || keepScreensAway(permit, problem)
+            if (again && problem in REFUSALS) wasRefused = true
+            return again
+        }
+
+        private suspend fun keepScreensAway(permit: Permit, problem: SyncProblem): Boolean {
+            if (triedApart || problem !in NOT_BESIDE_OTHERS || !permit.wasBesideOthers || !permit.isOpen) return false
+            val stored = accounts().account(account).first()?.takeIf { !it.catalogCounts } ?: return false
+            log.info("A request of account {} failed beside one of a screen: {}. It is sent again alone", account.value, problem)
+            triedApart = true
+            line.giveBack()
+            turn.close()
+            limitOnTrial = stored.maxConnections
+            connections.setLimit(account, stored.maxConnections, catalogCounts = true)
+            return true
+        }
+
+        suspend fun succeeded() {
+            if (!wasRefused) return
+            val stored = accounts().account(account).first()?.takeIf { !it.catalogCounts } ?: return
+            log.info("Catalog requests count towards the connections of account {}", account.value)
+            limitOnTrial = null
+            connections.setLimit(account, stored.maxConnections, catalogCounts = true)
+            withContext(NonCancellable) { accounts().saveCatalogCounts(account, true) }
+        }
+    }
+
     /** Runs [work] when the list of [type] may write. */
     private suspend fun <T> store(type: ListType, work: suspend () -> T): T =
         if (type == ListType.LIVE) turns.forChannels(work) else turns.forOthers(work)
 
     /** Saves the status of the account and, after a right login, its facts and connection limit. */
     private suspend fun checkLogin(line: Line, account: AccountId): StepResult {
-        val check = providerTurns.Turn(account, ListType.LIVE).use { turn ->
+        val check = Tries(line, account, ListType.LIVE).use { tries ->
             var answer: LoginCheck
             do {
-                turn.take(onWait = line::giveBack)
-                answer = servers.check(line.permit(), account, Servers.From.FIRST)
-            } while (answer !is LoginCheck.Right && turn.failedBesideAnother(problemOf(answer)))
+                val permit = tries.permit()
+                answer = servers.check(permit, account, Servers.From.FIRST)
+            } while (answer !is LoginCheck.Right && tries.mayTryAgain(permit, problemOf(answer)))
+            if (answer is LoginCheck.Right) tries.succeeded()
             answer
         }
         if (check !is LoginCheck.Right) {
@@ -267,7 +331,6 @@ internal class ListSteps(
                         change { it.copy(found = found, total = found.takeIf { complete }) }
                         if (complete) {
                             if (type == ListType.LIVE) turn = turns.reserveForChannels()
-                            line.giveBack()
                             downloaded()
                         }
                     },
@@ -306,33 +369,35 @@ internal class ListSteps(
      */
     private suspend fun <T> atWorkingAddress(
         line: Line, account: AccountId, type: ListType, request: suspend (Permit, arrived: () -> Unit) -> ListResult<T>,
-    ): ListResult<T> = providerTurns.Turn(account, type).use { atWorkingAddress(it, line, account, request) }
+    ): ListResult<T> = Tries(line, account, type).use { atWorkingAddress(it, account, request) }
 
     private suspend fun <T> atWorkingAddress(
-        turn: ProviderTurns.Turn, line: Line, account: AccountId, request: suspend (Permit, arrived: () -> Unit) -> ListResult<T>,
+        tries: Tries, account: AccountId, request: suspend (Permit, arrived: () -> Unit) -> ListResult<T>,
     ): ListResult<T> {
         var address = servers.inUse(account)
         val asked = mutableSetOf<ServerNumber>()
         var failed: ListResult<T>? = null
         while (true) {
-            turn.take(onWait = line::giveBack)
-            val permit = line.permit()
+            val permit = tries.permit()
             when (val ready = servers.ready(permit, account, address)) {
                 is Ready.Stop -> {
                     val problem = problemOf(ready.cause)
-                    if (turn.failedBesideAnother(problem)) continue
+                    if (tries.mayTryAgain(permit, problem)) continue
                     return ListResult.Failed(problem)
                 }
                 is Ready.Go -> if (failed != null) return failed
                 is Ready.Other -> address = ready.address
             }
             if (!asked.add(address.number)) return checkNotNull(failed)
-            val result = request(permit, turn::close)
+            val result = request(permit, tries::arrived)
             // A request that was cancelled may answer with a failure of its own.
             currentCoroutineContext().ensureActive()
             when {
-                result !is ListResult.Failed -> return result
-                turn.failedBesideAnother(result.problem) -> asked -= address.number
+                result !is ListResult.Failed -> {
+                    tries.succeeded()
+                    return result
+                }
+                tries.mayTryAgain(permit, result.problem) -> asked -= address.number
                 else -> failed = result
             }
         }

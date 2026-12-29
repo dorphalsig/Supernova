@@ -317,7 +317,10 @@ class OneRequestAtATimeTest {
                 if (byCategory) state = state.copy(byCategorySince = NOW)
             }
             val connections = FakeConnections().apply { calls.set("openForSync", FakePermit()) }
-            val steps = ListSteps(connections, provider, { provider }, { storage }, { FakeAccountStore() }, { NOW })
+            val accounts = FakeAccountStore()
+            accounts.calls.set("account", flowOf(Account(ID, "", 0, AccountStatus.ACTIVE, null, 1, true, true, false, null, emptyList())))
+            accounts.calls.set("saveCatalogCounts", Written.Ok(Unit))
+            val steps = ListSteps(connections, provider, { provider }, { storage }, { accounts }, { NOW })
             val ends = listOf(SyncStep.CHANNELS, SyncStep.MOVIES, SyncStep.SERIES).map { async { steps.run(DueStep(ID, it)) {} } }.awaitAll()
 
             assertEquals("$problem, seed $seed", List(3) { StepResult.Done }, ends)
