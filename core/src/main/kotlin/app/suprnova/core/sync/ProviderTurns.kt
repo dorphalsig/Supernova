@@ -43,9 +43,28 @@ internal class ProviderTurns {
         }
     }
 
+    /** From now on, as after a request that failed beside another one. */
+    fun oneAtATime(account: AccountId) = state.update { it.copy(alone = it.alone + account) }
+
+    /** Runs [wait], a long wait of the step in [channels]. The other lists get turns meanwhile. */
+    suspend fun letOthersPass(account: AccountId, type: ListType, wait: suspend () -> Unit) {
+        if (type != ListType.LIVE || account !in state.value.channels) return wait()
+        state.update { it.copy(channels = it.channels - account) }
+        try {
+            wait()
+        } finally {
+            state.update { it.copy(channels = it.channels + account) }
+        }
+    }
+
     /** The turns of one piece of work, one after another. */
     inner class Turn(private val account: AccountId, private val type: ListType) : AutoCloseable {
-        private var beside = false
+        /** Another turn of the account ran at the same time as the last one of this. */
+        var beside = false
+            private set
+
+        /** Now, not since the start of the turn, as [beside]. */
+        val isAlone: Boolean get() = state.value.running.none { it !== this && it.account == account }
 
         /** Waits for the turn, unless it is still held. [onWait] is called if that takes time, and [waiting] runs the wait. */
         suspend fun take(onWait: () -> Unit, waiting: suspend (wait: suspend () -> Unit) -> Unit) {

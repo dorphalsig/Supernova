@@ -121,12 +121,15 @@ internal class ListSteps(
         @Volatile
         private var givenBack = false
 
-        /** Waits for a new permit if the last one was given back. */
-        suspend fun permit(): Permit {
+        /** Waits for a new permit if the last one was given back. Null: a channel plays, and [unlessPlaying] is true. */
+        suspend fun permit(unlessPlaying: Boolean): Permit? {
             while (givenBack) {
                 val next = connections.openForSync(account, onScreen = false)
                 if (next == null) {
-                    waiting { connections.catalogFree(account).first { it } }
+                    if (unlessPlaying && connections.playbackActive.value) return null
+                    waiting {
+                        combine(connections.playbackActive, connections.catalogFree(account)) { playing, free -> free || (unlessPlaying && playing) }.first { it }
+                    }
                 } else {
                     permit = next
                     givenBack = false
@@ -148,6 +151,17 @@ internal class ListSteps(
             }
         }
 
+        /** Waits until no channel plays, whether or not there is a permit. */
+        suspend fun untilPlaybackEnds() {
+            if (!connections.playbackActive.value) return
+            waits(true)
+            try {
+                connections.playbackActive.first { !it }
+            } finally {
+                waits(false)
+            }
+        }
+
         /** Any thread may call it. */
         fun giveBack() {
             givenBack = true
@@ -160,30 +174,47 @@ internal class ListSteps(
     }
 
     /**
-     * The tries of one request. If it failed beside another one, of the load or of a screen such as a poster, it may be sent
-     * again alone. If the provider refused it and takes it alone, catalog requests count towards the connections of the
-     * account from then on, as after [Connections.pauseCatalog] for a channel, and the permits keep them apart.
+     * The tries of one request. If it failed beside another one, it may be sent again: beside another one of the load, as
+     * [ProviderTurns] says; beside a channel, after the channel has ended; beside a screen, such as a poster, while the
+     * screens may not ask. Only this request waits. The other lists go on until they are refused themselves.
+     *
+     * If the provider refused it and takes it alone, catalog requests count towards the connections of the account from then
+     * on, as after [Connections.pauseCatalog] for a channel, and the permits keep them apart.
      */
-    private inner class Tries(private val line: Line, private val account: AccountId, type: ListType) {
+    private inner class Tries(private val line: Line, private val account: AccountId, private val type: ListType) {
         private val turn = providerTurns.Turn(account, type)
         private var wasRefused = false
+        private var afterPlayback = false
+        private var withoutScreens = false
 
-        /** The limit of the account is 1 for now, and nobody knows yet whether that helps. */
-        private var onTrial = false
+        /** The limit of the account is 1 for this request. That closes the permits of the screens. Never while a channel plays. */
+        private var limited = false
 
         suspend fun <T> use(work: suspend (Tries) -> T): T = try {
             work(this)
         } finally {
             turn.close()
-            // Playback may have found out in the meantime that requests count.
-            if (onTrial) withContext(NonCancellable) {
-                accounts().account(account).first()?.let { connections.setLimit(account, it.maxConnections, it.catalogCounts) }
-            }
+            endLimit()
         }
 
         suspend fun permit(): Permit {
-            turn.take(onWait = line::giveBack, waiting = { line.waiting(it) })
-            return line.permit()
+            while (true) {
+                if (afterPlayback) {
+                    providerTurns.letOthersPass(account, type, line::untilPlaybackEnds)
+                    afterPlayback = false
+                }
+                turn.take(onWait = line::giveBack, waiting = { line.waiting(it) })
+                // With another list in work the limit would end it. If this request is refused again, it gets its turn alone.
+                if (withoutScreens && !limited && turn.isAlone && !connections.playbackActive.value) {
+                    limited = true
+                    connections.setLimit(account, 1, catalogCounts = true)
+                }
+                line.permit(unlessPlaying = limited)?.let { return it }
+                // A channel started, and the limit must not hold up the other lists as long as it plays.
+                turn.close()
+                endLimit()
+                afterPlayback = true
+            }
         }
 
         /** The answer has arrived completely, so the next request may start. Any thread may call it. */
@@ -194,29 +225,40 @@ internal class ListSteps(
 
         /** True: the request may be sent again with the next [permit]. */
         suspend fun mayTryAgain(permit: Permit, problem: SyncProblem): Boolean {
-            val again = turn.failedBesideAnother(problem) || keepOthersAway(permit, problem)
-            if (again && problem in REFUSALS) wasRefused = true
-            return again
+            val again = turn.failedBesideAnother(problem) || failedBesideScreen(permit, problem)
+            if (!again) return false
+            if (problem in REFUSALS) wasRefused = true
+            endLimit()
+            return true
         }
 
-        /** Closes the permits of the screens. A channel keeps its own, so the next [permit] comes after it has ended. */
-        private suspend fun keepOthersAway(permit: Permit, problem: SyncProblem): Boolean {
+        private suspend fun failedBesideScreen(permit: Permit, problem: SyncProblem): Boolean {
             if (problem !in NOT_BESIDE_OTHERS || !permit.wasBesideOthers || !permit.isOpen) return false
-            log.info("A request of account {} failed beside a screen or a channel: {}. It is sent again alone", account.value, problem)
+            if (connections.playbackActive.value) afterPlayback = true else withoutScreens = true
+            log.info("A request for {} of account {} failed beside a {}: {}. It is sent again later", type, account.value, if (afterPlayback) "channel" else "screen", problem)
             line.giveBack()
             turn.close()
-            onTrial = true
-            connections.setLimit(account, 1, catalogCounts = true)
+            // With one connection the refused requests would meet each other after playback, and none could show that it is taken alone.
+            if (afterPlayback && problem in REFUSALS && accounts().account(account).first()?.maxConnections == 1) providerTurns.oneAtATime(account)
             return true
         }
 
         suspend fun succeeded() {
-            if (!wasRefused) return
+            if (!wasRefused || turn.beside) return
             val stored = accounts().account(account).first()?.takeIf { !it.catalogCounts } ?: return
             log.info("Catalog requests count towards the connections of account {}", account.value)
-            onTrial = false
+            limited = false
             connections.setLimit(account, stored.maxConnections, catalogCounts = true)
             withContext(NonCancellable) { accounts().saveCatalogCounts(account, true) }
+        }
+
+        /** Back to the stored limit. Playback may have found out in the meantime that requests count. */
+        private suspend fun endLimit() {
+            if (!limited) return
+            limited = false
+            withContext(NonCancellable) {
+                accounts().account(account).first()?.let { connections.setLimit(account, it.maxConnections, it.catalogCounts) }
+            }
         }
     }
 

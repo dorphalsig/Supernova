@@ -115,7 +115,9 @@ class LoadTest {
         rig.provider.refusalCode = code
         rig.queue.start(rig.account, Reason.MANUAL)
         val parts = listOf(CatalogPart.CHANNELS, CatalogPart.MOVIES, CatalogPart.SERIES)
-        rig.until("the lists wait for the end of playback") { rig.provider.refused.isNotEmpty() && rig.line(CatalogPart.CHANNELS) == PartState.WaitingForPlayback }
+        rig.until("the lists wait for the end of playback") { rig.provider.refused.isNotEmpty() && parts.all { rig.line(it) == PartState.WaitingForPlayback } }
+        // Each step asks once before it waits.
+        rig.letRun(5_000)
         val refused = rig.provider.refused.size
         rig.tuner.step(up = true)
         rig.untilPlaying("the next channel plays")
@@ -126,8 +128,8 @@ class LoadTest {
         rig.tuner.stop()
         rig.untilLoaded()
         assertEquals(parts.map { PartState.Done }, parts.map(rig::line))
-        // Without an answer the address is in doubt, which asks for one more.
-        assertEquals("the same round", if (code == 0) 3 else 2, rig.loginChecks())
+        // Without an answer the address is in doubt, and each of those requests asks for a login check of its own.
+        if (code != 0) assertEquals("the same round", 2, rig.loginChecks())
         return rig.catalogCounts()
     }
 
@@ -136,6 +138,44 @@ class LoadTest {
     @Test fun listsThatAreOneRequestTooManyBesideAChannelWaitForItsEndAndThatIsNoted() = assertTrue(loadBesideAChannel(429))
 
     @Test fun listsThatBreakOffBesideAChannelWaitForItsEnd() = assertFalse(loadBesideAChannel(0))
+
+    /**
+     * The provider allows several requests and says no once while a channel plays. Only that request waits for the channel.
+     *
+     * @param waits the line of the refused request
+     */
+    private fun refreshWithOneRefusal(fault: Fault, refused: Endpoint, waits: CatalogPart) {
+        rig.provider.maxConnections = 4
+        rig.loadOnce()
+        rig.tune(rig.channels().first())
+        rig.untilPlaying()
+        val before = listOf(LIVE, MOVIES, SERIES).associateWith(rig::requests)
+        fun loadedAgain(list: String) = rig.requests(list) > before.getValue(list)
+        rig.provider.fail(fault, refused, times = 1)
+        rig.queue.start(rig.account, Reason.MANUAL)
+        rig.until("the other lists load beside the channel") {
+            rig.line(waits) == PartState.WaitingForPlayback && loadedAgain(SERIES) && loadedAgain(MOVIES) && loadedAgain(LIVE) &&
+                CatalogPart.entries.filter { it != waits }.mapNotNull(rig::line).all { it == PartState.Done }
+        }
+        rig.letRun(2_000)
+        assertEquals("the request still waits", PartState.WaitingForPlayback, rig.line(waits))
+        assertTrue(rig.tuner.state.value is PlayerState.Playing)
+        assertEquals("the channel was not disturbed", 1, rig.streamRequests())
+
+        rig.tuner.stop()
+        rig.untilLoaded()
+        assertEquals(PartState.Done, rig.line(waits))
+    }
+
+    @Test fun oneRefusedListBesideAChannelHoldsUpNoOtherList() =
+        refreshWithOneRefusal(Fault.Status(403), Endpoint.MOVIES, CatalogPart.MOVIES)
+
+    @Test fun oneListThatBreaksOffBesideAChannelHoldsUpNoOtherList() =
+        refreshWithOneRefusal(Fault.BreakOff, Endpoint.MOVIES, CatalogPart.MOVIES)
+
+    @Test fun refusedChannelsHoldUpNoOtherList() = refreshWithOneRefusal(Fault.Status(403), Endpoint.LIVE, CatalogPart.CHANNELS)
+
+    @Test fun refusedCategoriesHoldUpNoList() = refreshWithOneRefusal(Fault.Status(403), Endpoint.CATEGORIES, CatalogPart.CHANNELS)
 
     /** The channel starts while the movies load and the series still have to. */
     @Test
