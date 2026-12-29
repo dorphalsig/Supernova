@@ -163,7 +163,7 @@ fun PlayerScreen(
  * them back for a moment. They show again when the caller leaves.
  */
 @Composable
-private fun HideSystemBars(hidden: Boolean) {
+internal fun HideSystemBars(hidden: Boolean) {
     val window = LocalActivity.current?.window ?: return
     LifecycleStartEffect(window, hidden) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)
@@ -186,46 +186,78 @@ private fun Problem(
     Box(Modifier.testTag("screen:$screen").fillMaxSize().windowInsetsPadding(controlInsets())) {
         BackArrow(onBack, Modifier.padding(start = 20.dp, top = 4.dp).testTag("arrow"))
         channelOf(player)?.let { Channel(it) }
-        Column(Modifier.align(Alignment.BottomStart).padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
-            val (icon, tint) = iconOf(player)
-            Icon(icon, contentDescription = null, Modifier.size(40.dp), tint = tint)
-            Spacer(Modifier.height(16.dp))
-            Text(textOf(problem.title), Modifier.testTag("title").widthIn(max = 700.dp), style = AppText.Title, color = AppColors.Text)
-            problem.text?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    textOf(it), Modifier.testTag("text").widthIn(max = 560.dp).fillMaxWidth().heightIn(min = 48.dp),
-                    style = AppText.Body, color = AppColors.SecondText,
-                )
-            }
-            if (player is PlayerState.Reconnecting) {
-                ActivityBar()
-                Spacer(Modifier.height(34.dp))
-            } else {
-                Spacer(Modifier.height(38.dp))
-            }
-            Buttons(problem, player, model, onCheckLogin, onBack)
+        val (icon, tint) = when (player) {
+            is PlayerState.Reconnecting -> AppIcons.Replay to AppColors.Text
+            is PlayerState.Locked -> AppIcons.Lock to AppColors.Text
+            else -> iconOf((player as? PlayerState.Stopped)?.cause) to AppColors.Error
         }
+        ProblemPart(
+            problem, icon, tint, isDrop = player is PlayerState.Reconnecting, model::retry, model::stopTrying, onCheckLogin, onBack,
+            Modifier.align(Alignment.BottomStart),
+        ) { (player as? PlayerState.Stopped)?.otherListing?.let { OtherListingButton(it.quality, model::otherListing) } }
     }
 }
 
+/**
+ * Icon, texts and buttons of a problem of a channel or a movie. Without [onCheckLogin] there is no button for it.
+ * [otherListing] draws the button for another listing, which a movie does not have.
+ */
 @Composable
-private fun iconOf(player: PlayerState): Pair<ImageVector, Color> = when (player) {
-    is PlayerState.Reconnecting -> AppIcons.Replay to AppColors.Text
-    is PlayerState.Locked -> AppIcons.Lock to AppColors.Text
-    else -> when ((player as? PlayerState.Stopped)?.cause) {
-        is StopCause.AllConnectionsInUse -> AppIcons.Connections
-        is StopCause.AccountExpired -> AppIcons.Clock
-        StopCause.ChannelNotResponding, StopCause.UserStopped, StopCause.ProviderUnreachable, StopCause.NoNetwork -> AppIcons.Offline
-        // No frame shows these causes.
-        else -> AppIcons.Warning
-    } to AppColors.Error
+internal fun ProblemPart(
+    problem: PlayerProblem, icon: ImageVector, tint: Color, isDrop: Boolean, onRetry: () -> Unit, onStopTrying: () -> Unit,
+    onCheckLogin: (() -> Unit)?, onBack: () -> Unit, modifier: Modifier, otherListing: @Composable () -> Unit = {},
+) {
+    Column(modifier.padding(start = 24.dp, end = 24.dp, bottom = 48.dp)) {
+        Icon(icon, contentDescription = null, Modifier.size(40.dp), tint = tint)
+        Spacer(Modifier.height(16.dp))
+        Text(textOf(problem.title), Modifier.testTag("title").widthIn(max = 700.dp), style = AppText.Title, color = AppColors.Text)
+        problem.text?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                textOf(it), Modifier.testTag("text").widthIn(max = 560.dp).fillMaxWidth().heightIn(min = 48.dp),
+                style = AppText.Body, color = AppColors.SecondText,
+            )
+        }
+        if (isDrop) {
+            ActivityBar()
+            Spacer(Modifier.height(34.dp))
+        } else {
+            Spacer(Modifier.height(38.dp))
+        }
+        Buttons(problem, onRetry, onStopTrying, onCheckLogin, onBack, otherListing)
+    }
+}
+
+/** The icon for why a channel or a movie stopped. */
+internal fun iconOf(cause: StopCause?): ImageVector = when (cause) {
+    is StopCause.AllConnectionsInUse -> AppIcons.Connections
+    is StopCause.AccountExpired -> AppIcons.Clock
+    StopCause.ChannelNotResponding, StopCause.UserStopped, StopCause.ProviderUnreachable, StopCause.NoNetwork -> AppIcons.Offline
+    // No frame shows these causes.
+    else -> AppIcons.Warning
+}
+
+@Composable
+private fun OtherListingButton(quality: Quality, onClick: () -> Unit) {
+    val name = when (quality) {
+        Quality.NONE -> null
+        Quality.SD -> R.string.common_quality_sd
+        Quality.HD -> R.string.common_quality_hd
+        Quality.FHD -> R.string.common_quality_fhd
+        Quality.UHD_4K -> R.string.common_quality_4k
+        Quality.UHD_8K -> R.string.common_quality_8k
+    }
+    AppButton(
+        if (name == null) stringResource(R.string.player_try_other) else stringResource(R.string.player_try_quality, stringResource(name)),
+        onClick, Modifier.testTag("other_listing"), AppIcons.OtherListing,
+    )
 }
 
 /** The buttons of the problem. Retry is the white one. */
 @Composable
 private fun Buttons(
-    problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onCheckLogin: (() -> Unit)?, onBack: () -> Unit,
+    problem: PlayerProblem, onRetry: () -> Unit, onStopTrying: () -> Unit, onCheckLogin: (() -> Unit)?, onBack: () -> Unit,
+    otherListing: @Composable () -> Unit,
 ) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -234,26 +266,12 @@ private fun Buttons(
         for (button in problem.buttons) {
             when (button) {
                 ProblemButton.STOP_TRYING -> AppButton(
-                    stringResource(R.string.player_stop_trying), model::stopTrying, Modifier.testTag("stop_trying"), AppIcons.Back,
+                    stringResource(R.string.player_stop_trying), onStopTrying, Modifier.testTag("stop_trying"), AppIcons.Back,
                 )
                 ProblemButton.RETRY -> AppButton(
-                    stringResource(R.string.common_retry), model::retry, Modifier.testTag("retry"), AppIcons.Retry, primary = true,
+                    stringResource(R.string.common_retry), onRetry, Modifier.testTag("retry"), AppIcons.Retry, primary = true,
                 )
-                ProblemButton.OTHER_LISTING -> (player as? PlayerState.Stopped)?.otherListing?.let {
-                    val name = when (it.quality) {
-                        Quality.NONE -> null
-                        Quality.SD -> R.string.common_quality_sd
-                        Quality.HD -> R.string.common_quality_hd
-                        Quality.FHD -> R.string.common_quality_fhd
-                        Quality.UHD_4K -> R.string.common_quality_4k
-                        Quality.UHD_8K -> R.string.common_quality_8k
-                    }
-                    AppButton(
-                        if (name == null) stringResource(R.string.player_try_other)
-                        else stringResource(R.string.player_try_quality, stringResource(name)),
-                        model::otherListing, Modifier.testTag("other_listing"), AppIcons.OtherListing,
-                    )
-                }
+                ProblemButton.OTHER_LISTING -> otherListing()
                 ProblemButton.BROWSE_CATALOG -> AppButton(
                     stringResource(R.string.common_browse_catalog), onBack, Modifier.testTag("browse"), AppIcons.Browse,
                 )

@@ -34,6 +34,7 @@ class Hand internal constructor(val compose: ComposeUiTest, val device: Device) 
     private val keys = mapOf(
         "key_up" to Key.DirectionUp, "key_down" to Key.DirectionDown, "key_left" to Key.DirectionLeft, "key_right" to Key.DirectionRight,
         "key_channel_up" to Key.ChannelUp, "key_channel_down" to Key.ChannelDown, "key_digit" to Key.One,
+        "key_ok" to Key.DirectionCenter, "key_play_pause" to Key.MediaPlayPause, "key_rewind" to Key.MediaRewind, "key_forward" to Key.MediaFastForward,
     )
 
     /** OK on the TV, a tap on the tablet. */

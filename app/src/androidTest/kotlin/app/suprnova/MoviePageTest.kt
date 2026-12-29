@@ -40,18 +40,6 @@ class MoviePageTest : TvAppTest() {
 
     private fun shown(): List<String> = nodes().mapNotNull { (it.text ?: it.contentDescription)?.toString() }
 
-    private fun openMovies() {
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        waitForFocus("the topics") { node -> node.texts().none { "Sample" in it } }
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        waitForFocus("the menu") { text(R.string.common_live_tv) in it.texts() }
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        waitForFocus("the movies of the menu") { text(R.string.common_movies) in it.texts() }
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-    }
-
-    private fun waitForCard(title: String) = waitForFocus("the card of $title") { title in it.texts() }
-
     /** From the card at [from] of the wall to the one at [to]: to the start of the row, then down or up, then right. */
     private fun move(from: Int, to: Int) {
         repeat(from % COLUMNS) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
@@ -61,9 +49,11 @@ class MoviePageTest : TvAppTest() {
         repeat(to % COLUMNS) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
     }
 
-    /** The long plot has the focus, shows three lines and all of it after OK. */
+    /** Up from Play leads to the long plot. It shows three lines and all of it after OK. */
     private fun showAllOfThePlot() {
         fun height() = focused()?.let { node -> Rect().also(node::getBoundsInScreen).height() } ?: 0
+        waitForFocus("Play") { text(R.string.common_play) in it.texts() }
+        press(KeyEvent.KEYCODE_DPAD_UP)
         waitForFocus("the plot") { node -> node.texts().any { it.startsWith(LONG_PLOT_START) && it.endsWith(LONG_PLOT_END) } }
         val short = height()
         press(KeyEvent.KEYCODE_DPAD_CENTER)

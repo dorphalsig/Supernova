@@ -43,6 +43,7 @@ import app.suprnova.core.checks.checkLayout
 import app.suprnova.core.checks.checkNavigation
 import app.suprnova.core.common.Message
 import app.suprnova.core.common.MovieDetails
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LocalVideoArea
@@ -110,6 +111,11 @@ class MoviePageScreenTest : ScreenChecks() {
     }
 
     @Test
+    fun playLeadsToThePlayer() {
+        checkNavigation(Device.TV, "S07", screens = setOf("movie_page")) { AppOnMoviePage() }
+    }
+
+    @Test
     fun okShowsAllOfALongPlotAndBackReturnsToTheSameCard() = runAndroidComposeUiTest<ComponentActivity> {
         val models = appModels()
         setContent { Frame(models) }
@@ -121,6 +127,8 @@ class MoviePageScreenTest : ScreenChecks() {
         press(Key.DirectionRight, 4)
         press(Key.DirectionCenter)
         assertEquals(listOf("open(MovieId(value=5))"), models.moviePageModel.calls)
+        onNodeWithTag("play").assertIsFocused()
+        press(Key.DirectionUp)
         onNodeWithTag("plot").assertIsFocused()
         val short = onNodeWithTag("plot").getUnclippedBoundsInRoot().height
         val cast = onNodeWithTag("cast").getUnclippedBoundsInRoot().top
@@ -139,6 +147,7 @@ class MoviePageScreenTest : ScreenChecks() {
         val long = "A sentence about the harbor and its boats. ".repeat(60)
         setContent { PageOnly(page(ExampleStates.moviePage(long))) }
         waitForIdle()
+        press(Key.DirectionUp)
         press(Key.DirectionCenter)
         val top = onNodeWithTag("plot").getUnclippedBoundsInRoot().top
         press(Key.DirectionDown, 10)
@@ -149,10 +158,27 @@ class MoviePageScreenTest : ScreenChecks() {
     }
 
     @Test
-    fun aShortPlotTakesNoFocus() = runComposeUiTest {
+    fun aShortPlotTakesNoFocusAndPlayKeepsIt() = runComposeUiTest {
         setContent { PageOnly(page(example())) }
         waitForIdle()
-        onAllNodes(isFocused()).fetchSemanticsNodes().let { assertEquals(emptyList<Any>(), it) }
+        onNodeWithTag("play").assertIsFocused()
+        press(Key.DirectionUp)
+        onNodeWithTag("play").assertIsFocused()
+    }
+
+    @Test
+    fun playShowsBeforeTheDetailsAndKeepsTheFocusWhenTheyCome() = runComposeUiTest {
+        val full = ExampleStates.frames.getValue("04").let { frame -> FakeViewModels().also(frame.setUp) }.moviePageModel.state.value
+        val models = page(full.copy(details = null, reading = true))
+        setContent { PageOnly(models) }
+        waitForIdle()
+        onNodeWithTag("play").assertIsFocused()
+        models.moviePageModel.state.value = full
+        waitForIdle()
+        onNodeWithTag("play").assertIsFocused()
+        models.moviePageModel.state.value = MoviePageState(null, null, reading = false, problem = null)
+        waitForIdle()
+        onNodeWithTag("play").assertDoesNotExist()
     }
 
     @Test
@@ -246,5 +272,7 @@ private class AppOnMoviePage : AppUnderTest {
         return seen.toList()
     }
 
-    override fun answer(row: ActionRow) = Unit
+    override fun answer(row: ActionRow) {
+        models.moviePlayerModel.state.value = ExampleStates.moviePlayer(TitleState.Loading(ExampleStates.playedMovie), controlsVisible = false)
+    }
 }

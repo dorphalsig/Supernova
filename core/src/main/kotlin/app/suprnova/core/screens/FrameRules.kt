@@ -7,6 +7,7 @@ import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.profiles.Purpose
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
@@ -65,9 +66,9 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
         }
     }
 
-    /** Where the video of the channel stands while [page] shows. [playing] says whether a channel plays. */
+    /** Where the video of the channel or the movie stands while [page] shows. [playing] says whether a channel plays. */
     fun videoPlace(page: String?, playing: Boolean): VideoPlace = when {
-        page == Page.PLAYER -> VideoPlace.FULL
+        page == Page.PLAYER || page == Page.MOVIE_PLAYER -> VideoPlace.FULL
         (page == Page.LIVE_TV || page == Page.SCHEDULE) && playing && Feature.PLAYER_PANELS in features -> VideoPlace.SMALL
         else -> VideoPlace.HIDDEN
     }
@@ -123,6 +124,25 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
     /** Hands the movie of the last [openMovie] to the model of its page. */
     fun loadMoviePage(model: MoviePageViewModel) {
         movieChosen?.let(model::open)
+    }
+
+    /** `MoviePageViewModel.play` was called: the player over the page of the movie. */
+    fun openMoviePlayer() = pages.open(Page.MOVIE_PLAYER)
+
+    /** Stops the movie and returns to its page. A second call, such as for the `Idle` that follows, changes nothing. */
+    fun closeMoviePlayer(model: MoviePlayerViewModel) {
+        if (pages.current != Page.MOVIE_PLAYER) return
+        model.leave()
+        pages.back()
+    }
+
+    /** Returns when the movie player is to close by itself: at `Ended`, and at an `Idle` after another state. */
+    suspend fun awaitMoviePlayerEnd(player: Flow<TitleState>) {
+        var seenOther = false
+        player.first { state ->
+            if (state != TitleState.Idle) seenOther = true
+            state is TitleState.Ended || (state == TitleState.Idle && seenOther)
+        }
     }
 
     /** `LiveTvViewModel.playerOpens`: the player, unless the user has left Live TV in the meantime. */
@@ -188,7 +208,7 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
     /**
      * "Check login and address": the way to the form over the PIN prompt. The page closes as with Back, but the loading screen
      * stays below. [liveTv] stops the channel, and is null where none plays: on the loading screen and on Movies.
-     * Back closes the player to the page below it, and Live TV and Movies to Home.
+     * Back closes a player to the page below it, the movie player to the page of its movie, and Live TV and Movies to Home.
      */
     fun checkLogin(liveTv: LiveTvViewModel?) {
         val fromLoading = pages.current == Page.LOADING

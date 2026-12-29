@@ -41,6 +41,7 @@ class PartLinksTest {
      */
     private val forScreensOfTvAndTablet = setOf(
         "playback.VideoArea", "playback.PlayerState", "playback.StopCause",
+        "playback.TitleState", "playback.Progress",
         "images.ChannelLogo", "images.Poster", "images.Backdrop",
         "storage.ChannelCard", "storage.ChannelList", "storage.Chip", "storage.GridRow", "storage.OpenList",
         "storage.MovieCard", "storage.MovieInProgress", "storage.MovieKey", "storage.TopicRow",

@@ -18,6 +18,7 @@ import app.suprnova.core.parts.FakeConnections
 import app.suprnova.core.parts.FakeGate
 import app.suprnova.core.parts.FakeJobStore
 import app.suprnova.core.parts.FakeSyncQueue
+import app.suprnova.core.parts.FakeTitlePlayer
 import app.suprnova.core.parts.FakeXcApi
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.DetailsStore
@@ -55,6 +56,9 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class RealMoviePageViewModelTest {
     private val calls = Calls()
+
+    /** What the player was told. */
+    private val player = Calls()
     private val settings = SettingsInMemory(calls)
     private val movies = Movies()
     private val details = Details()
@@ -66,6 +70,7 @@ class RealMoviePageViewModelTest {
     private val main = StandardTestDispatcher()
     private val permit = OpenPermit()
     private val kept = Tunables.DETAILS_KEPT.inWholeSeconds
+    private val filter = Filter(ProfileId(2), showsAdult = false, kidsOnly = false, ageLimit = null)
     private val movie = MovieId(1)
     private val card = MovieCard(movie, MovieName("Paper Harbor", null, 2024, null), 2024, "Drama", 7.0, PosterSource(AccountId(5), null, "Paper Harbor"))
     private val told = MovieDetails("Plot", "Cast", "Drama", 2024, 7.4, 6600, null, null, "mkv")
@@ -73,7 +78,7 @@ class RealMoviePageViewModelTest {
     @Before fun prepare() {
         Dispatchers.setMain(main)
         settings.values[SettingName.PROFILE_IN_USE] = "2"
-        calls.set("filter", Filter(ProfileId(2), showsAdult = false, kidsOnly = false, ageLimit = null))
+        calls.set("filter", filter)
         calls.set("status", status)
         calls.set("jobs", jobs)
         calls.set("openForSync", permit)
@@ -127,7 +132,7 @@ class RealMoviePageViewModelTest {
     }
 
     private fun model() = RealMoviePageViewModel(
-        FakeGate(calls), settings, movies, details, api, connections, FakeJobStore(calls), FakeSyncQueue(calls), clock,
+        FakeGate(calls), settings, movies, details, api, connections, FakeJobStore(calls), FakeSyncQueue(calls), FakeTitlePlayer(player), clock,
     )
 
     /** Also ends the models, so that no test leaves a collector behind. */
@@ -234,4 +239,28 @@ class RealMoviePageViewModelTest {
     }
 
     private fun status(movies: PartState) = CatalogStatus(mapOf(CatalogPart.MOVIES to movies), running = true, catalogSuccess = null, guideSuccess = null, guideMissed = false)
+
+    @Test
+    fun playStartsTheMovieFromItsBeginningAndEndsTheRequest() = pageTest { _, model ->
+        model.play()
+        assertEquals("nothing is shown yet", emptyList<Any>(), player.made)
+        api.answer = CompletableDeferred()
+        opened(model)
+        model.play()
+        advanceUntilIdle()
+        assertEquals(listOf("play" to listOf(filter, movie, 0L)), player.made)
+        assertEquals(1, api.canceled)
+        assertEquals(1, permit.closed)
+    }
+
+    @Test
+    fun aMovieThatIsGoneDoesNotPlay() = pageTest { _, model ->
+        opened(model)
+        movies.there = null
+        status.value = status(PartState.Done)
+        advanceUntilIdle()
+        assertNull(model.state.value.card)
+        model.play()
+        assertEquals(emptyList<Any>(), player.made)
+    }
 }

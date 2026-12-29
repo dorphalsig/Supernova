@@ -6,8 +6,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.playback.LeaveAction
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.playback.RealLeaving
+import app.suprnova.core.playback.RealTitlePlayer
 import app.suprnova.core.playback.RealTuner
 import app.suprnova.core.playback.RealVideoArea
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.playback.Tuner
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -46,6 +48,8 @@ class PlaybackPartsTest {
             return
         }
         assertTrue(tuner is RealTuner)
+        assertTrue(graph.titlePlayer is RealTitlePlayer)
+        assertEquals(TitleState.Idle, graph.titlePlayer.state.value)
         assertEquals(PlayerState.Idle, tuner.state.value)
         assertNull(graph.playerHolder.player)
     }

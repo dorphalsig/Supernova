@@ -153,8 +153,6 @@ class HomeTest : TvAppTest() {
         SystemClock.sleep(SECOND)
     }
 
-    private fun waitForCard(name: String) = waitForFocus("the card of $name") { name in it.texts() }
-
     /** The channel cards of the row under the heading [row], from left to right. None if the row is not there. */
     private fun cards(row: Int): List<AccessibilityNodeInfo> {
         val all = nodes()

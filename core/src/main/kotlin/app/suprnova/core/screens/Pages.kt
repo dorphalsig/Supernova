@@ -18,6 +18,7 @@ object Page {
     const val SETTINGS = "settings"
     const val MOVIES = "movies"
     const val MOVIE_PAGE = "movie_page"
+    const val MOVIE_PLAYER = "movie_player"
 }
 
 /** The back stack as [FrameRules] changes it. A test replaces it, the apps use [NavPages]. */

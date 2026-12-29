@@ -4,11 +4,14 @@ import android.content.Context
 import android.os.Looper
 import androidx.media3.common.C
 import androidx.test.core.app.ApplicationProvider
+import app.suprnova.core.catalog.MovieName
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AccountStatus
 import app.suprnova.core.common.HostRefusedException
 import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.LogoSource
+import app.suprnova.core.common.MovieId
+import app.suprnova.core.common.PosterSource
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Quality
 import app.suprnova.core.common.Scope
@@ -20,8 +23,10 @@ import app.suprnova.core.common.TitleId
 import app.suprnova.core.common.Written
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeAccountStore
+import app.suprnova.core.parts.FakeDetailsStore
 import app.suprnova.core.parts.FakeDeviceFacts
 import app.suprnova.core.parts.FakeLiveStore
+import app.suprnova.core.parts.FakeMovieStore
 import app.suprnova.core.parts.FakeSettings
 import app.suprnova.core.parts.FakeUserStore
 import app.suprnova.core.parts.FakeXcApi
@@ -30,9 +35,11 @@ import app.suprnova.core.storage.Account
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.LiveStore
+import app.suprnova.core.storage.MovieCard
 import app.suprnova.core.storage.OpenList
 import app.suprnova.core.storage.PlayableChannel
 import app.suprnova.core.storage.PlayableListing
+import app.suprnova.core.storage.PlayableMovie
 import app.suprnova.core.xc.StreamAddress
 import app.suprnova.core.xc.XcApi
 import app.suprnova.fakeprovider.FakeProvider
@@ -79,11 +86,17 @@ internal class TunerRig(
     /** The channels by title. A title that is missing is gone. */
     val channels = sortedMapOf<Long, PlayableChannel>()
 
+    val movieStore = Calls()
+    val details = Calls()
+
     /** Runs while a channel is being read. */
     var whileReading: suspend () -> Unit = {}
 
     /** Every state in order. */
     val states = mutableListOf<PlayerState>()
+
+    /** Every state of the movie in order. */
+    val movieStates = mutableListOf<TitleState>()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val serverList = addresses(provider).mapIndexed { i, url -> ServerAddress(ServerNumber(i + 1), url) }
@@ -119,23 +132,34 @@ internal class TunerRig(
             val ending = if (format == StreamFormat.HLS) "m3u8" else "ts"
             return StreamAddress("${server.url}/live/${FakeProvider.USER}/${FakeProvider.PASSWORD}/$channel.$ending".toHttpUrl(), format == StreamFormat.HLS)
         }
+        override suspend fun movieAddress(account: AccountId, movie: Long, server: ServerAddress, extension: String?): StreamAddress? {
+            if (loginUnreadable) return null
+            return StreamAddress("${server.url}/movie/${FakeProvider.USER}/${FakeProvider.PASSWORD}/$movie.$extension".toHttpUrl(), isHls = false)
+        }
     }
     var loginUnreadable = false
 
+    private val parts = PlaybackParts(
+        FakeAccountStore(accounts), connections, servers, api, FakeDeviceFacts(device), { client },
+        StreamPlayer(context, holder, renderers), { android.os.SystemClock.elapsedRealtime() / 1000 },
+    )
+
     val tuner = RealTuner(
-        live, FakeUserStore(users), FakeSettings(Calls().apply { set("get", "1") }), holder,
-        PlaybackParts(
-            FakeAccountStore(accounts), connections, servers, api, FakeDeviceFacts(device), { client },
-            StreamPlayer(context, holder, renderers), { android.os.SystemClock.elapsedRealtime() / 1000 },
-        ),
+        live, FakeUserStore(users), FakeSettings(Calls().apply { set("get", "1") }), holder, parts,
         Tracks(), programLock, { setOf(Quality.NONE, Quality.SD, Quality.HD, Quality.FHD) }, scope,
     )
 
+    /** Plays movies on the same player as [tuner]. */
+    val movies = RealTitlePlayer(holder, parts, tuner::stop, FakeMovieStore(movieStore), FakeDetailsStore(details), Tracks(), scope)
+
     init {
+        movieStore.set("movieToPlay", movie(MOVIE))
+        details.set("details", null)
         catalogCounts(false)
         for (title in 1L..5L) channels[title] = channel(title)
         // Unconfined, so that no state is skipped.
         scope.launch(Dispatchers.Unconfined) { tuner.state.collect { states += it } }
+        scope.launch(Dispatchers.Unconfined) { movies.state.collect { movieStates += it } }
     }
 
     fun catalogCounts(on: Boolean) = accounts.set(
@@ -148,7 +172,7 @@ internal class TunerRig(
     fun until(what: String, condition: () -> Boolean) {
         val end = System.nanoTime() + TimeUnit.SECONDS.toNanos(REAL_LIMIT_SECONDS)
         while (!condition()) {
-            if (System.nanoTime() > end) fail("waited in vain for: $what. State: ${tuner.state.value}, provider: ${provider.requests}")
+            if (System.nanoTime() > end) fail("waited in vain for: $what. State: ${tuner.state.value}, movie: ${movies.state.value}, ${movies.progress.value}, provider: ${provider.requests}")
             work()
         }
     }
@@ -156,8 +180,11 @@ internal class TunerRig(
     /** Lets the player and the tuner work for some of their time. */
     fun letRun(millis: Long) = repeat((millis / STEP_MILLIS).toInt()) { work() }
 
-    private fun work() {
-        ShadowSystemClock.advanceBy(Duration.ofMillis(STEP_MILLIS))
+    /** Lets much time pass in large steps, while nothing plays. */
+    fun letRest(time: kotlin.time.Duration) = repeat(time.inWholeSeconds.toInt()) { work(1_000) }
+
+    private fun work(millis: Long = STEP_MILLIS) {
+        ShadowSystemClock.advanceBy(Duration.ofMillis(millis))
         shadowOf(Looper.getMainLooper()).idle()
         Thread.sleep(2)
     }
@@ -176,6 +203,7 @@ internal class TunerRig(
     fun tries(providerId: Long) = provider.requests.count { it.startsWith("live/$providerId.") }
 
     override fun close() {
+        movies.stop()
         tuner.stop()
         holder.player?.release()
         scope.cancel()
@@ -184,6 +212,12 @@ internal class TunerRig(
 
     companion object {
         val FILTER = Filter(ProfileId(1), showsAdult = false, kidsOnly = false, ageLimit = null)
+        const val MOVIE = 1000L
+
+        /** The movie has the number of the provider's movie. */
+        fun movie(id: Long) = PlayableMovie(
+            MovieCard(MovieId(id), MovieName("Sample", null, null, null), null, null, null, PosterSource(ACCOUNT, null, "")), ACCOUNT, id, "mkv",
+        )
         val VIDEO_AND_AUDIO = setOf(C.TRACK_TYPE_VIDEO, C.TRACK_TYPE_AUDIO)
         private const val READ_LIMIT_MILLIS = 700L
         private const val REAL_LIMIT_SECONDS = 30L

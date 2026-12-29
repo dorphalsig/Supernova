@@ -21,6 +21,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -31,6 +33,7 @@ import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.tv.movies.MoviePageScreen
 import app.suprnova.tv.movies.MoviesScreen
 import app.suprnova.core.common.TitleId
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.screens.FrameRules
 import app.suprnova.core.screens.HomeViewModel
 import app.suprnova.core.storage.ChannelList
@@ -38,6 +41,7 @@ import app.suprnova.tv.home.HomeScreen
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LoadingViewModel
 import app.suprnova.core.screens.MoviePageViewModel
+import app.suprnova.core.screens.MoviePlayerViewModel
 import app.suprnova.core.screens.NavPages
 import app.suprnova.core.screens.Page
 import app.suprnova.core.screens.PinViewModel
@@ -49,6 +53,7 @@ import app.suprnova.core.screens.ViewModels
 import app.suprnova.core.storage.OpenList
 import app.suprnova.tv.live.LiveTvScreen
 import app.suprnova.tv.pin.PinPrompt
+import app.suprnova.tv.player.MoviePlayerScreen
 import app.suprnova.tv.player.PlayerScreen
 import app.suprnova.tv.schedule.ScheduleScreen
 import app.suprnova.tv.settings.SettingsScreen
@@ -72,6 +77,8 @@ internal class Screens(
     ) -> Unit = { model, features, movie, check, menu, back -> MoviesScreen(model, features, movie, check, menu, back) },
     val moviePage: @Composable (MoviePageViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> MoviePageScreen(model, player, back) },
+    val moviePlayer: @Composable (MoviePlayerViewModel, Set<Feature>, onCheckLogin: () -> Unit, onBack: () -> Unit) -> Unit =
+        { model, features, check, back -> MoviePlayerScreen(model, features, check, back) },
     val schedule: @Composable (ScheduleViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> ScheduleScreen(model, player, back) },
     val player: @Composable (
@@ -217,9 +224,9 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         composable(Page.MOVIE_PAGE) {
                             val model = models.moviePage()
                             LaunchedEffect(model) { rules.loadMoviePage(model) }
-                            // The player of a movie comes with a later story.
-                            PageBox(Page.MOVIE_PAGE) { screens.moviePage(model, {}, { pages.back() }) }
+                            PageBox(Page.MOVIE_PAGE) { screens.moviePage(model, { rules.openMoviePlayer() }, { pages.back() }) }
                         }
+                        composable(Page.MOVIE_PLAYER) { Box(Modifier.fillMaxSize()) }
                         composable(Page.SCHEDULE) {
                             val model = models.schedule()
                             LaunchedEffect(model) { rules.loadSchedule(model) }
@@ -227,7 +234,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                                 screens.schedule(model, { rules.watchFromSchedule() }, { rules.leaveSchedule() })
                             }
                         }
-                        // The player is drawn above the video, see below.
+                        // The players are drawn above the video, see below.
                         composable(Page.PLAYER) { Box(Modifier.fillMaxSize()) }
                         composable(Page.PIN) {
                             val pin = models.pin()
@@ -253,6 +260,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         models, screens, rules, onCheckLogin = { rules.checkLogin(liveTv) }, onBack = { rules.closePlayer(liveTv) },
                     )
                 }
+                if (current == Page.MOVIE_PLAYER) MoviePlayerPage(models, screens, rules)
                 // Home, Live TV and Movies have the side menu on the TV.
                 if (current == Page.HOME || current == Page.LIVE_TV || current == Page.MOVIES) {
                     fun close() {
@@ -299,6 +307,25 @@ private fun PlayerPage(
         onBack()
     }
     PageBox(Page.PLAYER) { screens.player(model, models.features, rules::openSchedule, onCheckLogin, onBack) }
+}
+
+@Composable
+private fun MoviePlayerPage(models: ViewModels, screens: Screens, rules: FrameRules) {
+    val model = models.moviePlayer()
+    val close = { rules.closeMoviePlayer(model) }
+    LaunchedEffect(model) {
+        rules.awaitMoviePlayerEnd(model.state.map { it.player })
+        close()
+    }
+    // Leaving the app stops the movie. If it was still being read, its state was Idle all the time, so nothing else closes the page.
+    var wasLeft by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { wasLeft = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (wasLeft && model.state.value.player == TitleState.Idle) close() }
+    PageBox(Page.MOVIE_PLAYER) {
+        // The movie stops before the prompt opens, and the player closes to the page of the movie, as with Back. Live TV was
+        // left on the way to Home.
+        screens.moviePlayer(model, models.features, { model.leave(); rules.checkLogin(null) }, close)
+    }
 }
 
 @Composable

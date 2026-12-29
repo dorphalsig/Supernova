@@ -57,16 +57,6 @@ class MovieLanguageTest : TvAppTest() {
         assertEquals(emptyList<String>(), wrong)
     }
 
-    private fun openMovies() {
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        waitForFocus("the topics") { node -> node.texts().none { "Sample" in it } }
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        waitForFocus("the menu") { text(R.string.common_live_tv) in it.texts() }
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        waitForFocus("the movies of the menu") { text(R.string.common_movies) in it.texts() }
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-    }
-
     private fun nameOf(language: Locale): String = language.getDisplayLanguage(Locale.ENGLISH)
 
     /** Waits until there are movies on the screen, and all are of odd years, or all of even ones. */

@@ -9,6 +9,7 @@ import kotlinx.coroutines.plus
 internal fun leavingPart(graph: CoreGraph): Leaving = RealLeaving(
     context = graph.context,
     tuner = graph.tuner,
+    movies = graph.titlePlayer,
     holder = graph.playerHolder,
     gate = graph.gate,
     users = graph.userStore,

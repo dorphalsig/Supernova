@@ -128,6 +128,7 @@ class XcSyncGuideFakesTest {
         calls.set("guideFile", ListResult.Complete(Unit))
         calls.set("shortGuide", ListResult.Complete(emptyList<GuideEntry>()))
         calls.set("liveAddress", null)
+        calls.set("movieAddress", null)
         runBlocking {
             assertEquals(ListResult.Failed(SyncProblem.NO_ANSWER), fake.categories(permit, account, ListType.LIVE))
             assertEquals(ListResult.Failed(SyncProblem.WRONG_LOGIN), fake.categoriesAt(permit, "a", LoginSource.Saved(account), ListType.LIVE))
@@ -135,8 +136,9 @@ class XcSyncGuideFakesTest {
             assertEquals(ListResult.Complete(Unit), fake.guideFile(permit, account, File("guide.xml")))
             assertTrue((fake.shortGuide(permit, account, 1L, 2) as ListResult.Complete).value.isEmpty())
             assertNull(fake.liveAddress(account, 1L, server, StreamFormat.TS))
+            assertNull(fake.movieAddress(account, 1L, server, "mkv"))
         }
-        assertEquals(listOf("categories", "categoriesAt", "readList", "guideFile", "shortGuide", "liveAddress"), calls.names())
+        assertEquals(listOf("categories", "categoriesAt", "readList", "guideFile", "shortGuide", "liveAddress", "movieAddress"), calls.names())
         assertNoAnswer("guideFile") { runBlocking { FakeXcApi().guideFile(permit, account, File("g")) } }
     }
 

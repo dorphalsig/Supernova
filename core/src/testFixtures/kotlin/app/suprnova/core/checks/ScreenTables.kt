@@ -91,6 +91,7 @@ internal fun pageOf(screen: String): String = when (screen) {
     "movie_languages" -> "movies"
     // Pages of their own, whose names have two words.
     "movie_page", "movie_player" -> screen
+    "movie_player_reconnecting", "movie_player_problem" -> "movie_player"
     else -> when (val first = screen.substringBefore('_')) {
         "live", "small" -> "live_tv"
         else -> first

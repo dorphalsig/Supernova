@@ -13,15 +13,19 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.DeviceType
 import app.suprnova.core.common.ListingId
+import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.ProfileType
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeDeviceFacts
 import app.suprnova.core.parts.FakeGate
 import app.suprnova.core.parts.FakeSettings
+import app.suprnova.core.parts.FakeTitlePlayer
 import app.suprnova.core.parts.FakeTuner
 import app.suprnova.core.parts.FakeUserStore
 import app.suprnova.core.storage.Profile
+import app.suprnova.fakeprovider.Endpoint
+import app.suprnova.fakeprovider.Fault
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +37,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,6 +55,7 @@ class LeavingTest {
         set("state", state)
         set("stream", stream)
     }
+    private val movies = Calls()
     private val gate = Calls()
     private val users = Calls().apply { set("profile", flowOf(profile(ProfileType.OWNER))) }
     private val settings = Calls().apply { set("get", "1") }
@@ -68,7 +74,7 @@ class LeavingTest {
     }
 
     private fun leaving(context: Context = app): Leaving = RealLeaving(
-        context, FakeTuner(tuner), holder, FakeGate(gate), FakeUserStore(users), FakeSettings(settings), FakeDeviceFacts(device), visible, scope,
+        context, FakeTuner(tuner), FakeTitlePlayer(movies), holder, FakeGate(gate), FakeUserStore(users), FakeSettings(settings), FakeDeviceFacts(device), visible, scope,
     )
 
     private fun idle() = shadowOf(Looper.getMainLooper()).idle()
@@ -270,7 +276,7 @@ class LeavingTest {
     @Test fun stopClosesTheConnectionToTheProvider() = TunerRig().use { rig ->
         rig.channels[RADIO] = TunerRig.channel(RADIO, radio = true)
         val leaving = RealLeaving(
-            app, rig.tuner, rig.holder, FakeGate(gate), FakeUserStore(users), FakeSettings(settings), FakeDeviceFacts(device), visible, scope,
+            app, rig.tuner, rig.movies, rig.holder, FakeGate(gate), FakeUserStore(users), FakeSettings(settings), FakeDeviceFacts(device), visible, scope,
         )
         rig.tune(RADIO)
         rig.untilPlaying(RADIO)
@@ -285,6 +291,49 @@ class LeavingTest {
         assertFalse(rig.connections.permit!!.isOpen)
         rig.until("the connection is closed") { rig.connections.openSockets == 0 }
         assertTrue(serviceStopped())
+    }
+
+    // A movie, with the real player
+
+    private fun leaveWithAMovie(before: (TunerRig) -> Unit) = TunerRig().use { rig ->
+        // Even where a channel would go on in the floating window.
+        val leaving = RealLeaving(
+            app, rig.tuner, rig.movies, rig.holder, FakeGate(gate), FakeUserStore(users), FakeSettings(settings), FakeDeviceFacts(device), visible, scope,
+        )
+        rig.movies.play(TunerRig.FILTER, MovieId(TunerRig.MOVIE), 0)
+        before(rig)
+        assertEquals(LeaveAction.STOP, leaving.leave(pipAllowed = true))
+        assertEquals(TitleState.Idle, rig.movies.state.value)
+        assertEquals(false, rig.connections.permit?.isOpen ?: false)
+        rig.until("the connection is given back") { rig.connections.openSockets == 0 }
+        val permit = rig.connections.permit
+        // The provider can read a request that was sent just before the end a moment after it.
+        rig.letRun(500)
+        val requests = rig.provider.requests.size
+        rig.letRun(2_000)
+        assertEquals("nothing starts again", requests, rig.provider.requests.size)
+        assertSame("nothing starts again", permit, rig.connections.permit)
+        assertEquals(TitleState.Idle, rig.movies.state.value)
+    }
+
+    private fun untilTheMoviePlays(rig: TunerRig) = rig.until("the movie plays") { (rig.movies.state.value as? TitleState.Playing)?.waiting == false }
+
+    @Test fun aPlayingMovieStops() = leaveWithAMovie(::untilTheMoviePlays)
+
+    @Test fun aPausedMovieStops() = leaveWithAMovie { rig ->
+        untilTheMoviePlays(rig)
+        rig.movies.pause()
+        rig.letRun(500)
+        assertTrue(rig.movies.state.value is TitleState.Paused)
+    }
+
+    @Test fun aLoadingMovieStops() = leaveWithAMovie { rig -> assertTrue(rig.movies.state.value is TitleState.Loading) }
+
+    @Test fun aMovieThatReconnectsStops() = leaveWithAMovie { rig ->
+        untilTheMoviePlays(rig)
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM)
+        rig.movies.seekTo(400_000)
+        rig.until("the movie reconnects") { rig.movies.state.value is TitleState.Reconnecting }
     }
 
     private fun pressStops(button: String) {

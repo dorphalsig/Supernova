@@ -89,7 +89,8 @@ class LoadTest {
         rig.tune(rig.channels().first())
         rig.untilPlaying()
         assertEquals("one refused try and one that plays", 2, rig.streamRequests())
-        assertTrue(rig.catalogCounts())
+        // The channel plays a moment before this is saved.
+        rig.until("it is saved that catalog requests count") { rig.catalogCounts() }
 
         rig.letRun(5_000)
         assertTrue(rig.tuner.state.value is PlayerState.Playing)

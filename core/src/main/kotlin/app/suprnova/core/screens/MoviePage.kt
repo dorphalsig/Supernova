@@ -22,6 +22,9 @@ interface MoviePageViewModel {
      * details or they are too old. The request ends when the page is left.
      */
     fun open(movie: MovieId)
+
+    /** Plays the movie of the page from its start. The page has to show a movie. */
+    fun play()
 }
 
 /**

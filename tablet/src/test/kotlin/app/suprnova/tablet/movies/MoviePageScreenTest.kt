@@ -86,6 +86,7 @@ class MoviePageScreenTest : ScreenChecks() {
     @Test
     fun theActionsAreThoseOfTheTable() {
         checkNavigation(Device.TABLET, "S06") { AppOnMoviePage() }
+        checkNavigation(Device.TABLET, "S07", setOf("movie_page")) { AppOnMoviePage() }
     }
 
     @Test

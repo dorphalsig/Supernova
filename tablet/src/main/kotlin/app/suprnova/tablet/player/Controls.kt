@@ -49,7 +49,7 @@ import app.suprnova.tablet.frame.AppIcons
 import app.suprnova.tablet.frame.AppText
 
 /** Behind the buttons and the hint. */
-private val OverPicture = Color(0xB81C1C21)
+internal val OverPicture = Color(0xB81C1C21)
 
 /**
  * The distances from the edges for everything over the picture. They are the same while the system bars are hidden, so that
@@ -105,7 +105,7 @@ internal fun PlayerControls(card: ChannelCard?, onBack: () -> Unit, onStep: (up:
  */
 internal fun Modifier.aboveTheMiddle(): Modifier = padding(bottom = 28.dp)
 
-/** The arrow at the upper left that leads to Live TV. [modifier] carries the test tag. */
+/** The arrow at the upper left that leads out of the player. [modifier] carries the test tag. */
 @Composable
 internal fun BackArrow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.common_back)

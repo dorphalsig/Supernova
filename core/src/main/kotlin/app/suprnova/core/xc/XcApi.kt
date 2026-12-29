@@ -29,6 +29,9 @@ interface XcApi {
     suspend fun shortGuide(permit: Permit, account: AccountId, channel: Long, limit: Int): ListResult<List<GuideEntry>>
     suspend fun liveAddress(account: AccountId, channel: Long, server: ServerAddress, format: StreamFormat): StreamAddress?   // null: login unreadable
 
+    /** The stream of the movie with the provider's number [movie]. [extension] null: `mp4`. The answer is null if the login is unreadable. */
+    suspend fun movieAddress(account: AccountId, movie: Long, server: ServerAddress, extension: String?): StreamAddress?
+
     /** The details of the movie with the provider's number [movie]. A provider without details gives empty fields. */
     suspend fun movieDetails(permit: Permit, account: AccountId, movie: Long): ListResult<MovieDetails>
 }
