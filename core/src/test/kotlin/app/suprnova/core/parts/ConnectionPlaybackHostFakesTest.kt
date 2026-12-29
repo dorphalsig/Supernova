@@ -135,7 +135,6 @@ class ConnectionPlaybackHostFakesTest {
         calls.set("allowedAddress", true)
         calls.set("allowTyped", AutoCloseable { })
         calls.set("pictureHosts", MutableStateFlow(emptyList<String>()))
-        calls.set("pictureNoticeNeeded", MutableStateFlow<Boolean?>(null))
         calls.set("publicHosts", listOf("guide.example.test"))
         calls.set("providerHosts", MutableStateFlow(listOf(ProviderHost("p.example.test", ProviderHost.Source.FIRST_ADDRESS))))
         calls.set("setProviderPictures", true)
@@ -145,18 +144,16 @@ class ConnectionPlaybackHostFakesTest {
         assertTrue(fake.allowedAddress("p.example.test", InetAddress.getLoopbackAddress(), ClientPurpose.PROVIDER))
         fake.allowTyped("10.0.0.1").close()
         assertEquals(emptyList<String>(), fake.pictureHosts.value)
-        assertNull(fake.pictureNoticeNeeded.value)
         assertEquals(listOf("guide.example.test"), fake.publicHosts)
         assertEquals("p.example.test", fake.providerHosts.value.single().host)
         runBlocking {
-            fake.pictureNoticeSeen()
             assertTrue(fake.setProviderPictures(pass, true))
             assertTrue(fake.setPublicGuides(pass, true))
             assertTrue(fake.setChannelReference(pass, true))
         }
         assertEquals(
-            listOf("allowed", "allowedAddress", "allowTyped", "pictureHosts", "pictureNoticeNeeded", "publicHosts",
-                "providerHosts", "pictureNoticeSeen", "setProviderPictures", "setPublicGuides", "setChannelReference"),
+            listOf("allowed", "allowedAddress", "allowTyped", "pictureHosts", "publicHosts",
+                "providerHosts", "setProviderPictures", "setPublicGuides", "setChannelReference"),
             calls.names(),
         )
         assertNoAnswer("allowed") { FakeHostList().allowed("h", ClientPurpose.PROVIDER) }

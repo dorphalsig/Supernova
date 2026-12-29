@@ -113,21 +113,8 @@ private fun PrivacyNotice(modifier: Modifier) {
     Column(modifier) {
         Text(stringResource(R.string.setup_welcome), Modifier.testTag("title"), style = AppText.Title, color = AppColors.Text)
         Spacer(Modifier.height(12.dp))
-        PrivacyPoint(R.string.setup_privacy_device_title, R.string.setup_privacy_device_text)
-        Spacer(Modifier.height(20.dp))
-        PrivacyPoint(R.string.setup_privacy_provider_title, R.string.setup_privacy_provider_text)
-        Spacer(Modifier.height(20.dp))
-        PrivacyPoint(R.string.setup_privacy_guides_title, R.string.common_guide_sites_note)
-        Spacer(Modifier.height(20.dp))
-        PrivacyPoint(R.string.setup_privacy_download_title, R.string.setup_privacy_download_text)
+        Text(stringResource(R.string.setup_privacy_line), Modifier.testTag("privacy_line"), style = AppText.Body, color = AppColors.SecondText)
     }
-}
-
-@Composable
-private fun PrivacyPoint(title: Int, text: Int) {
-    Text(stringResource(title), style = AppText.Row.copy(lineHeight = 20.sp), color = AppColors.Text)
-    Spacer(Modifier.height(4.dp))
-    Text(stringResource(text), style = AppText.Body, color = AppColors.SecondText)
 }
 
 @Composable

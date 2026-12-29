@@ -84,8 +84,8 @@ private fun form(
     List(addresses) { field() }, field(), field(error = error), field(), checking, message?.let { Message(it) },
 )
 
-private fun loading(vararg parts: Pair<CatalogPart, PartState>, canStart: Boolean = false, hosts: List<String> = emptyList()) =
-    LoadingState(parts.toMap(), canStart, hosts, waitsForPlayback = false)
+private fun loading(vararg parts: Pair<CatalogPart, PartState>, canStart: Boolean = false) =
+    LoadingState(parts.toMap(), canStart, waitsForPlayback = false)
 
 @OptIn(ExperimentalTestApi::class)
 class SetupScreensTest : ScreenChecks() {
@@ -230,7 +230,7 @@ class SetupScreensTest : ScreenChecks() {
         focusIsOn("retry")
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
-        assertEquals("startLiveTv()", models.loadingModel.calls.last())
+        assertEquals(listOf("retry(CHANNELS)"), models.loadingModel.calls)
         assertEquals(1, left)
     }
 
@@ -331,10 +331,14 @@ class SetupScreensTest : ScreenChecks() {
             fromSettings = row.condition == "Opened from Settings"
             models.appModel.start.value = when {
                 fromSettings -> StartScreen.LIVE_TV
-                row.screen == "loading" -> StartScreen.LOADING
                 else -> StartScreen.SETUP
             }
             hand.compose.waitForIdle()
+            // The loading screen follows the end of a setup.
+            if (row.screen == "loading" && !fromSettings) {
+                models.setupModel.state.value = SetupState.Finished
+                hand.compose.waitForIdle()
+            }
             if (row.condition.startsWith("Fourth digit")) repeat(3) { hand.choose("key_1") }
         }
 

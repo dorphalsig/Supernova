@@ -50,7 +50,7 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
 
     private val app = model<AppViewModel>("app", "getStart" to this.start)
     private val setup = model<SetupViewModel>("setup", "getState" to MutableStateFlow<SetupState>(SetupState.MemoryNotice))
-    private val loading = model<LoadingViewModel>("loading", "getState" to MutableStateFlow(LoadingState(emptyMap(), false, emptyList(), false)))
+    private val loading = model<LoadingViewModel>("loading", "getState" to MutableStateFlow(LoadingState(emptyMap(), false, false)))
     private val live = model<LiveTvViewModel>("liveTv", "getState" to liveState, "getPlayerOpens" to playerOpens)
     private val schedule = model<ScheduleViewModel>("schedule", "getState" to MutableStateFlow<ScheduleState?>(null))
     private val playerModel = model<PlayerViewModel>("player", "getState" to playerState)

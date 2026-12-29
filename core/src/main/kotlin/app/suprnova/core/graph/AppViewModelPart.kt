@@ -7,7 +7,6 @@ internal fun appViewModelPart(graph: CoreGraph): AppViewModel = RealAppViewModel
     settings = graph.settings,
     logFile = graph.logFile,
     accounts = graph.accountStore,
-    hosts = { graph.hostList },
     connections = graph.connections,
     sync = graph.syncQueue,
     // The tuner creates the player itself, at the first channel.

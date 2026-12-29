@@ -147,7 +147,8 @@ class AppFrameTest {
 
     @Test
     fun loadingLeadsToLiveTvAsTheOnlyScreen() {
-        val models = show(FakeModels(start = StartScreen.LOADING))
+        val models = show(FakeModels(start = StartScreen.SETUP))
+        run { setupDone() }
         assertPage("loading")
         assertBackLeaves()
         run { loadingDone() }
