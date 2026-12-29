@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -20,11 +19,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,12 +32,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -66,7 +60,7 @@ import app.suprnova.core.storage.ChannelList
 import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppIcons
-import app.suprnova.tablet.frame.AppText
+import app.suprnova.tablet.frame.MenuRow
 import app.suprnova.tablet.frame.RailWidth
 
 /** Below these widths of the screen the topics are closed, because the guide needs their place (screens.md, "Below 812 dp"). */
@@ -211,26 +205,5 @@ private fun RegionButton(state: LiveTvState, onChoose: (ScopeChoice) -> Unit, on
                 }
             }
         }
-    }
-}
-
-/**
- * A row of the topics or of the regions. It grows with a text that is too long for one line.
- *
- * @param isMarked a selected row has a check mark, as in the menu of the regions, instead of a box around it
- */
-@Composable
-private fun MenuRow(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, value: String? = null, isMarked: Boolean = false) {
-    Row(
-        modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
-            .background(if (selected && !isMarked) AppColors.High else Color.Transparent)
-            .selectable(selected = selected, onClick = onClick, role = Role.Button)
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label, Modifier.weight(1f), color = AppColors.Text, style = AppText.Row)
-        if (value != null) Text(value, color = AppColors.SecondText, style = AppText.Label, maxLines = 1)
-        if (selected && isMarked) Icon(AppIcons.Check, contentDescription = null, Modifier.size(24.dp), tint = AppColors.Text)
     }
 }

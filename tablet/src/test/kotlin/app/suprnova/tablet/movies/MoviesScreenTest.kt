@@ -67,18 +67,6 @@ private fun Frame(models: FakeViewModels) {
     CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models) }
 }
 
-/** Runs a layout check of which only the faults in [expected] may come out. */
-private fun expectOnly(vararg expected: Regex, check: () -> Unit) {
-    val message = try {
-        check()
-        return
-    } catch (e: AssertionError) {
-        e.message.orEmpty()
-    }
-    val faults = message.lines().drop(1)
-    assertEquals(message, emptyList<String>(), faults.filterNot { fault -> expected.any { it.containsMatchIn(fault) } })
-}
-
 @OptIn(ExperimentalTestApi::class)
 class MoviesScreenTest : ScreenChecks() {
     private fun models(state: MoviesState) = FakeViewModels().also {
@@ -99,21 +87,48 @@ class MoviesScreenTest : ScreenChecks() {
     @Test
     fun theLayoutIsThatOfTheFrame() {
         val models = FakeViewModels().also { ExampleStates.frames.getValue("T9").setUp(it) }
-        // The rows of layout.csv do not fit the build spec in two places: the cards may not cut their texts, and upright
-        // sizes are compared with the rail and the margin of the sideways frame, while screens.md has a bar and 24 dp there.
-        expectOnly(
-            Regex("the text .* in `movie_\\d+` is cut off"),
-            Regex("(800x1252|600x932).*`rail` is missing"),
-            Regex("(800x1252|600x932).*`title`: distance to the left edge is 24.0 dp, not 120\\.\\d dp"),
-        ) {
-            checkLayout(Device.TABLET, "S05", states = listOf(ScreenState("T9", "movies", longNames = null) { Screen(models) }))
-        }
+        val wall = ScreenState("T9", "movies", longNames = null) { Screen(models) }
+        checkLayout(Device.TABLET, "S05", states = listOf(wall))
+        checkLayout(Device.TABLET, "S09", states = listOf(wall))
+        // The menu has no frame, so only the general checks apply to it.
+        val menu = ScreenState("T9 languages", "movie_languages", longNames = null, open = { choose("language") }) { Screen(models) }
+        checkLayout(Device.TABLET, task = null, screens = setOf("movie_languages"), states = listOf(menu))
     }
 
     @Test
     fun theActionsAreThoseOfTheTable() {
         // N396 starts on the sections of Settings, which the tablet does not draw yet. N398 opens the model of the movie page (S06).
         checkNavigation(Device.TABLET, "S05", only = { it.id !in setOf("N396", "N398") }) { AppOnMovies() }
+        checkNavigation(Device.TABLET, "S09") { AppOnMovies() }
+    }
+
+    @Test
+    fun anotherLanguageStartsAtTheTopOfItsList() = runAndroidComposeUiTest<ComponentActivity> {
+        fun inLanguages(language: String?) = wall(300).copy(language = language, languages = listOf("de", "en"), own = listOf("en"))
+        val models = models(inLanguages("en"))
+        setContent { Screen(models) }
+        waitForIdle()
+        onNodeWithTag("list:movies").performScrollToIndex(200)
+        tap("language")
+        onNodeWithTag("language_1").assertIsSelected()
+        // English, all languages, German.
+        tap("language_3")
+        onNodeWithTag("screen:movie_languages").assertDoesNotExist()
+        assertEquals(listOf("chooseLanguage(de)"), models.moviesModel.calls.filter { it.startsWith("choose") })
+        // The old posters stay until the new ones are there.
+        onNodeWithTag("movie_201").assertIsDisplayed()
+        models.moviesModel.state.value = inLanguages("de")
+        waitForIdle()
+        onNodeWithText("German").assertIsDisplayed()
+        onNodeWithTag("movie_1").assertIsDisplayed()
+    }
+
+    @Test
+    fun thereIsNoButtonWithOneLanguage() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(wall(12).copy(languages = listOf("en"), own = listOf("en")))
+        setContent { Screen(models) }
+        waitForIdle()
+        onNodeWithTag("language").assertDoesNotExist()
     }
 
     @Test
@@ -204,6 +219,10 @@ private class AppOnMovies : AppUnderTest {
         if (row.screen == "live_grid") return
         hand.choose("menu_movies")
         hand.compose.waitForIdle()
+        if (row.screen == "movie_languages") {
+            hand.choose("language")
+            hand.compose.waitForIdle()
+        }
     }
 
     /** The calls of all models in the order in which they were first seen: each model adds to the end. */

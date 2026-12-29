@@ -320,7 +320,7 @@ private suspend fun LazyGridState.awaitShown(index: Int) {
 /** Asks for the next page when fewer than two screens of cards are left below the ones on the screen. */
 @Composable
 private fun LoadMore(grid: LazyGridState, state: MoviesState, model: MoviesViewModel) {
-    LaunchedEffect(state.movies.size, state.hasMore) {
+    LaunchedEffect(state.language, state.movies.size, state.hasMore) {
         if (!state.hasMore) return@LaunchedEffect
         snapshotFlow {
             val visible = grid.layoutInfo.visibleItemsInfo
