@@ -12,11 +12,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -44,6 +49,8 @@ import app.suprnova.core.checks.checkNavigation
 import app.suprnova.core.common.Feature
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.playback.StopCause
+import app.suprnova.core.screens.FakePlayerViewModel
+import app.suprnova.core.screens.PlayerViewModel
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeVideoArea
 import app.suprnova.core.screens.FakeViewModels
@@ -59,6 +66,26 @@ private fun models(frame: String) = FakeViewModels().also { ExampleStates.frames
 
 private fun FakeViewModels.show(player: PlayerState) {
     playerModel.state.value = playerModel.state.value.copy(player = player)
+}
+
+private fun FakeViewModels.controls(visible: Boolean) {
+    playerModel.state.value = playerModel.state.value.copy(infoVisible = visible)
+}
+
+private fun FakeViewModels.hint(shown: Boolean) {
+    playerModel.state.value = playerModel.state.value.copy(showHint = shown)
+}
+
+private fun withLongName(player: PlayerState): PlayerState {
+    val named = channel.copy(card = channel.card.copy(name = LONG_NAME))
+    return when (player) {
+        is PlayerState.Loading -> player.copy(channel = named)
+        is PlayerState.Playing -> player.copy(channel = named)
+        is PlayerState.Stopped -> player.copy(channel = named)
+        is PlayerState.Locked -> player.copy(channel = named)
+        is PlayerState.Reconnecting -> player.copy(channel = named)
+        PlayerState.Idle -> player
+    }
 }
 
 private val channel get() = (ExampleStates.placeholderPlayer.player as PlayerState.Playing).channel
@@ -116,7 +143,7 @@ class PlayerScreenTest : ScreenChecks() {
     }
 
     @Test
-    fun theSystemBarsAreHiddenOnlyWhileThePlayerShows() = runComposeUiTest {
+    fun theSystemBarsShowTogetherWithTheControls() = runComposeUiTest {
         val models = models("T5")
         var activity: Activity? = null
         var shown by mutableStateOf(true)
@@ -132,6 +159,9 @@ class PlayerScreenTest : ScreenChecks() {
         fun visible() = checkNotNull(activity).window.decorView.rootWindowInsets.let {
             listOf(it.isVisible(WindowInsets.Type.statusBars()), it.isVisible(WindowInsets.Type.navigationBars()))
         }
+        assertEquals(listOf(true, true), visible())
+        models.controls(false)
+        waitForIdle()
         assertEquals(listOf(false, false), visible())
 
         // The app is left and comes back.
@@ -141,6 +171,12 @@ class PlayerScreenTest : ScreenChecks() {
         runOnUiThread { app.lifecycle.currentState = Lifecycle.State.RESUMED }
         waitForIdle()
         assertEquals(listOf(false, false), visible())
+
+        models.controls(true)
+        waitForIdle()
+        assertEquals(listOf(true, true), visible())
+        models.controls(false)
+        waitForIdle()
 
         shown = false
         waitForIdle()
@@ -165,23 +201,157 @@ class PlayerScreenTest : ScreenChecks() {
         waitForIdle()
         onNodeWithTag("screen:player").performTouchInput { swipeDown(startY = 1f) }
         onNodeWithTag("screen:player").performTouchInput { swipeUp(startY = height - 1f) }
+        onNodeWithTag("screen:player").performTouchInput { click(Offset(centerX, 1f)) }
+        onNodeWithTag("screen:player").performTouchInput { click(Offset(centerX, height - 1f)) }
         waitForIdle()
         assertEquals(emptyList<String>(), models.playerModel.calls.toList())
     }
 
     @Test
-    fun loadingShowsTheRingPlayingAndIdleShowNothing() = runComposeUiTest {
+    fun onlyALoadingChannelHasTheRing() = runComposeUiTest {
         val models = models("T5")
         models.show(PlayerState.Loading(channel))
         setContent { Player(models) }
         onNodeWithTag("progress").assertExists()
-        onNodeWithTag("title").assertDoesNotExist()
+        onNodeWithTag("text").assertDoesNotExist()
         for (state in listOf(PlayerState.Playing(channel, listing), PlayerState.Idle)) {
             models.show(state)
             waitForIdle()
             onNodeWithTag("progress").assertDoesNotExist()
-            onNodeWithTag("title").assertDoesNotExist()
+            onNodeWithTag("text").assertDoesNotExist()
         }
+    }
+
+    @Test
+    fun theControlsShowUnlessAPlayingChannelHidesThem() = runComposeUiTest {
+        val models = models("T5")
+        setContent { Player(models) }
+        onNodeWithTag("back").assertContentDescriptionEquals("Back")
+        onNodeWithTag("channel_up").assertContentDescriptionEquals("Channel up")
+        onNodeWithTag("channel_down").assertContentDescriptionEquals("Channel down")
+        onNodeWithText("Arena One").assertExists()
+        models.controls(false)
+        for (tag in listOf("back", "logo", "title", "channel_up", "channel_down", "arrow")) onNodeWithTag(tag).assertDoesNotExist()
+        // The model keeps infoVisible false in these states.
+        for (state in listOf(PlayerState.Loading(channel), PlayerState.Idle)) {
+            models.show(state)
+            waitForIdle()
+            onNodeWithTag("back").assertExists()
+            onNodeWithTag("channel_up").assertExists()
+        }
+    }
+
+    @Test
+    fun aTapOnThePictureTouchesAndAButtonDoesNot() = runComposeUiTest {
+        val models = models("T5")
+        var left = 0
+        setContent { Player(models, onBack = { left++ }) }
+        choose("channel_up")
+        choose("channel_down")
+        choose("back")
+        assertEquals(listOf("step(true)", "step(false)"), models.playerModel.calls.toList())
+        assertEquals(1, left)
+
+        models.playerModel.calls.clear()
+        onNodeWithTag("screen:player").performTouchInput { click() }
+        models.controls(false)
+        onNodeWithTag("screen:player").performTouchInput { click() }
+        waitForIdle()
+        assertEquals(listOf("touch()", "touch()"), models.playerModel.calls.toList())
+    }
+
+    @Test
+    fun aSwipeThatBeginsOnAButtonStaysASwipe() = runComposeUiTest {
+        val models = models("T5")
+        setContent { Player(models) }
+        onNodeWithTag("channel_down").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+        onNodeWithTag("channel_up").performTouchInput { swipeDown(startY = centerY, endY = centerY + 300f) }
+        waitForIdle()
+        assertEquals(listOf("step(true)", "step(false)"), models.playerModel.calls.toList())
+    }
+
+    @Test
+    fun theHintShowsOverALoadingAndAPlayingChannelAlsoWithoutControls() = runComposeUiTest {
+        val models = models("T5")
+        var left = 0
+        setContent { Player(models, onBack = { left++ }) }
+        onNodeWithTag("hint").assertDoesNotExist()
+
+        models.hint(true)
+        for (state in listOf(PlayerState.Loading(channel), PlayerState.Playing(channel, listing))) {
+            models.show(state)
+            for (visible in listOf(true, false)) {
+                models.controls(visible)
+                waitForIdle()
+                onNodeWithText("Tap for controls. Swipe up or down to change channel.").assertExists()
+            }
+        }
+        // It takes no touch: a tap on it is a tap on the picture, and a swipe over it stays a swipe.
+        onNodeWithTag("hint").performTouchInput { click() }
+        onNodeWithTag("hint").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+        waitForIdle()
+        assertEquals(listOf("touch()", "step(true)"), models.playerModel.calls.toList())
+
+        // The arrow is neither, so it leaves the hint as it is.
+        models.controls(true)
+        models.playerModel.calls.clear()
+        choose("back")
+        assertEquals(1, left)
+        assertEquals(emptyList<String>(), models.playerModel.calls.toList())
+
+        for (state in listOf(
+            PlayerState.Stopped(channel, StopCause.NoNetwork, otherListing = null),
+            PlayerState.Reconnecting(channel, attempt = 1),
+            PlayerState.Locked(channel),
+        )) {
+            models.show(state)
+            waitForIdle()
+            onNodeWithTag("hint").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun theArrowLeadsOutOfEveryProblem() = runComposeUiTest {
+        val models = models("T16b")
+        var left = 0
+        setContent { Player(models, onBack = { left++ }) }
+        val states = BUTTONS.map { (cause, _) -> PlayerState.Stopped(channel.takeUnless { cause == StopCause.ChannelGone }, cause, null) } +
+            PlayerState.Reconnecting(channel, attempt = 1) + PlayerState.Locked(channel)
+        for (state in states) {
+            models.show(state)
+            waitForIdle()
+            left = 0
+            choose("arrow")
+            assertEquals(state.toString(), 1, left)
+            onNodeWithTag("channel_up").assertDoesNotExist()
+        }
+        assertEquals(emptyList<String>(), models.playerModel.calls.toList())
+    }
+
+    @Test
+    fun theControlsStayWhereTheyAreWhenTheBarsComeAndGo() = runComposeUiTest {
+        val models = models("T5")
+        var view: View? = null
+        setContent {
+            view = LocalView.current
+            Player(models)
+        }
+        waitForIdle()
+        val bars = WindowInsetsCompat.Type.systemBars()
+        fun places(visible: Boolean): List<Any> {
+            runOnUiThread {
+                val full = Insets.of(0, 48, 0, 96)
+                val insets = WindowInsetsCompat.Builder().setInsetsIgnoringVisibility(bars, full)
+                    .setInsets(bars, if (visible) full else Insets.NONE).setVisible(bars, visible).build()
+                ViewCompat.dispatchApplyWindowInsets(checkNotNull(view), insets)
+            }
+            waitForIdle()
+            return listOf("back", "title", "channel_up", "channel_down", "picture").map { onNodeWithTag(it).getBoundsInRoot() }
+        }
+        val shown = places(visible = true)
+        assertEquals(shown, places(visible = false))
+        // Below the bar: 48 px are 24 dp here, and the arrow has 4 dp of its own.
+        assertEquals(28f, onNodeWithTag("back").getBoundsInRoot().top.value, 1f)
     }
 
     @Test
@@ -264,15 +434,7 @@ class PlayerScreenTest : ScreenChecks() {
         val states = frames.map { (frame, screen) ->
             val long = @Composable {
                 val models = models(frame)
-                val named = channel.copy(card = channel.card.copy(name = LONG_NAME))
-                models.show(
-                    when (val state = models.playerModel.state.value.player) {
-                        is PlayerState.Stopped -> state.copy(channel = named)
-                        is PlayerState.Locked -> state.copy(channel = named)
-                        is PlayerState.Reconnecting -> state.copy(channel = named)
-                        else -> state
-                    },
-                )
+                models.show(withLongName(models.playerModel.state.value.player))
                 Player(models)
             }
             ScreenState(frame, screen, long) { Player(models(frame)) }
@@ -281,8 +443,26 @@ class PlayerScreenTest : ScreenChecks() {
     }
 
     @Test
+    fun theControlsLieAsInTheFrames() {
+        val frames = listOf(
+            "T5b" to "player_info", "T5c" to "player_info", "T16" to "player_reconnecting", "T16b" to "player_problem",
+            "T16c" to "player_problem", "T16d" to "player_locked", "T17" to "player_problem", "T17b" to "player_problem",
+        )
+        val states = frames.map { (frame, screen) ->
+            val long = @Composable {
+                val models = models(frame)
+                models.show(withLongName(models.playerModel.state.value.player))
+                Player(models)
+            }
+            ScreenState(frame, screen, long) { Player(models(frame)) }
+        }
+        checkLayout(Device.TABLET, "S53", states = states)
+    }
+
+    @Test
     fun theActionsAreThoseOfTheTable() {
         checkNavigation(Device.TABLET, "T50") { AppOnPlayer() }
+        checkNavigation(Device.TABLET, "S53") { AppOnPlayer() }
     }
 }
 
@@ -295,7 +475,9 @@ private class AppOnPlayer : AppUnderTest {
         CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
             AppFrame(
                 models,
-                Screens(liveTv = { _, _, events ->
+                Screens(player = { _, features, schedule, back ->
+                    PlayerScreen(remember { Touched(models.playerModel) }, features, schedule, back)
+                }, liveTv = { _, _, events ->
                     // Only the first time, so that Back ends on Live TV.
                     LaunchedEffect(Unit) {
                         if (!opened) events.onFullScreen()
@@ -307,10 +489,12 @@ private class AppOnPlayer : AppUnderTest {
     }
 
     override fun arrange(row: ActionRow, hand: Hand) {
+        models.controls(row.screen != "player")
         models.show(
             when {
                 row.screen == "player_locked" -> PlayerState.Locked(channel)
-                row.screen == "player" -> PlayerState.Playing(channel, listing)
+                row.screen == "player_reconnecting" -> PlayerState.Reconnecting(channel, attempt = 1)
+                row.screen == "player" || row.screen == "player_info" -> PlayerState.Playing(channel, listing)
                 row.condition.startsWith("ProviderUnreachable") -> PlayerState.Stopped(channel, StopCause.ProviderUnreachable, null)
                 else -> PlayerState.Stopped(channel, StopCause.ChannelNotResponding, null)
             },
@@ -319,5 +503,18 @@ private class AppOnPlayer : AppUnderTest {
 
     override fun calls() = models.playerModel.calls.toList()
 
-    override fun answer(row: ActionRow) = models.show(PlayerState.Loading(channel))
+    override fun answer(row: ActionRow) {
+        if (row.then == "infoVisible") return models.controls(true)
+        // What a retry ends in: the channel plays and the controls are hidden. While it loads they would still show.
+        models.controls(false)
+        models.show(PlayerState.Playing(channel, listing))
+    }
+}
+
+/** As the real model, a touch shows or hides the controls. */
+private class Touched(private val fake: FakePlayerViewModel) : PlayerViewModel by fake {
+    override fun touch() {
+        fake.touch()
+        fake.state.value = fake.state.value.copy(infoVisible = !fake.state.value.infoVisible)
+    }
 }

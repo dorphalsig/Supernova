@@ -8,6 +8,7 @@ import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.ProfileType
 import app.suprnova.core.common.Quality
 import app.suprnova.core.common.Scope
+import app.suprnova.core.common.SettingName
 import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.common.Topic
@@ -32,6 +33,7 @@ import app.suprnova.core.storage.PlayableChannel
 import app.suprnova.core.storage.PlayableListing
 import app.suprnova.core.storage.Profile
 import app.suprnova.core.storage.ScopeCount
+import app.suprnova.core.storage.Settings
 import app.suprnova.core.storage.TopicRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -55,6 +57,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class RealPlayerViewModelTest {
     private val calls = Calls()
+    private val settings = HintSettings(FakeSettings(calls))
     private val store = ChannelsInMemory(calls)
     private val tunerState = MutableStateFlow<PlayerState>(PlayerState.Idle)
     private val tunerList = MutableStateFlow<OpenList?>(null)
@@ -131,6 +134,77 @@ class RealPlayerViewModelTest {
         assertTrue(model.now.infoVisible)
         advanceTimeBy(4_001)
         assertFalse(model.now.infoVisible)
+    }
+
+    // The hint
+
+    @Test fun theHintShowsWhileNothingIsStored() = withNewHint { model ->
+        assertTrue(model.now.showHint)
+    }
+
+    @Test fun theHintDoesNotShowOnceItWasSeen() = test { model ->
+        assertFalse(model.now.showHint)
+        model.touch()
+        model.step(up = true)
+        runCurrent()
+        assertEquals(emptyList<String>(), settings.written)
+    }
+
+    @Test fun theHintStaysAfterTheControlsAreHidden() = withNewHint { model ->
+        start(5)
+        advanceTimeBy(5_000)
+        assertFalse(model.now.infoVisible)
+        assertTrue(model.now.showHint)
+        assertEquals(emptyList<String>(), settings.written)
+    }
+
+    @Test fun theFirstTouchRemovesTheHintAndShowsTheControls() = withNewHint { model ->
+        start(5)
+        model.touch()
+        runCurrent()
+        assertFalse(model.now.showHint)
+        // The controls were still there: they stay for their time again.
+        assertTrue(model.now.infoVisible)
+        assertEquals(listOf("1"), settings.written)
+        advanceTimeBy(4_001)
+        assertFalse(model.now.infoVisible)
+        // From then on a touch shows and hides them.
+        model.touch()
+        model.touch()
+        assertFalse(model.now.infoVisible)
+        assertEquals(listOf("1"), settings.written)
+    }
+
+    @Test fun aTouchWhileLoadingAlsoRemovesTheHint() = withNewHint { model ->
+        tunerState.value = PlayerState.Loading(channel(5))
+        runCurrent()
+        model.touch()
+        runCurrent()
+        assertFalse(model.now.showHint)
+        assertTrue(model.now.infoVisible)
+        assertEquals(listOf("1"), settings.written)
+    }
+
+    @Test fun aStepRemovesTheHintAndItDoesNotComeBack() = withNewHint { model ->
+        start(5)
+        model.step(up = false)
+        runCurrent()
+        assertFalse(model.now.showHint)
+        assertTrue("step" in calls.names())
+        assertEquals(listOf("1"), settings.written)
+        val next = newModel()
+        runCurrent()
+        assertFalse(next.state.value.showHint)
+    }
+
+    @Test fun aTouchBeforeTheSettingIsReadCounts() = runTest(main) {
+        settings.hintSeen = "0"
+        val model = newModel()
+        assertFalse(model.state.value.showHint)
+        model.touch()
+        runCurrent()
+        assertFalse(model.state.value.showHint)
+        assertEquals(listOf("1"), settings.written)
     }
 
     @Test fun theStreamFactsAreThoseOfTheTuner() = test { model ->
@@ -363,7 +437,7 @@ class RealPlayerViewModelTest {
     }
 
     private fun newModel() = RealPlayerViewModel(
-        FakeGate(calls), FakeSettings(calls), FakeUserStore(calls), store, FakeProgramStore(calls), FakeDeviceFacts(calls), FakeTuner(calls),
+        FakeGate(calls), settings, FakeUserStore(calls), store, FakeProgramStore(calls), FakeDeviceFacts(calls), FakeTuner(calls),
     ) { 3_700 }
 
     private fun test(body: suspend TestScope.(RealPlayerViewModel) -> Unit) = runTest(main) {
@@ -372,6 +446,12 @@ class RealPlayerViewModelTest {
         runCurrent()
         body(model)
         watching.cancel()
+    }
+
+    /** A test of a user who has not seen the hint yet. */
+    private fun withNewHint(body: suspend TestScope.(RealPlayerViewModel) -> Unit) {
+        settings.hintSeen = "0"
+        test(body)
     }
 
     /** Puts a channel on, the way the tuner does: the list, then loading and playing. */
@@ -412,5 +492,21 @@ class RealPlayerViewModelTest {
         val NEWS_GERMANY = ChannelList.InTopic(listOf(GERMANY), Topic.NEWS)
         val ALL_FRANCE = ChannelList.All(listOf(FRANCE))
         val NEWS_LIST = OpenList(NEWS_GERMANY, onlyWithGuide = false)
+    }
+}
+
+/** The fake settings, but player_hint_seen is kept, as the other settings have one answer for all. */
+private class HintSettings(private val others: Settings) : Settings by others {
+    /** Seen, unless a test is about the hint. */
+    var hintSeen = "1"
+    val written = mutableListOf<String>()
+
+    override suspend fun get(name: SettingName): String? = if (name == SettingName.PLAYER_HINT_SEEN) hintSeen else others.get(name)
+
+    override suspend fun set(name: SettingName, value: String): Written<Unit> {
+        if (name != SettingName.PLAYER_HINT_SEEN) return others.set(name, value)
+        hintSeen = value
+        written += value
+        return Written.Ok(Unit)
     }
 }
