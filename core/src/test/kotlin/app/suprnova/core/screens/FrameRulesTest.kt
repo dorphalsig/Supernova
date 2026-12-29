@@ -3,11 +3,13 @@ package app.suprnova.core.screens
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.LogoSource
+import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.Quality
 import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
@@ -163,6 +165,39 @@ class FrameRulesTest {
         state.value = PlayerState.Idle
         runCurrent()
         assertTrue(end.isCompleted)
+    }
+
+    @Test
+    fun theMoviePlayerLiesOverThePageOfTheMovieAndClosesOnce() {
+        val rules = rules()
+        val model = FakeMoviePlayerViewModel()
+        rules.openMovies(null)
+        rules.openMovie(MovieId(1))
+        rules.openMoviePlayer()
+        assertStack(Page.LIVE_TV, Page.MOVIES, Page.MOVIE_PAGE, Page.MOVIE_PLAYER)
+        assertEquals(VideoPlace.FULL, rules.videoPlace(Page.MOVIE_PLAYER, false))
+        rules.closeMoviePlayer(model)
+        // Leaving makes the state Idle, which asks to close again.
+        rules.closeMoviePlayer(model)
+        assertStack(Page.LIVE_TV, Page.MOVIES, Page.MOVIE_PAGE)
+        assertEquals(listOf("leave()"), model.calls)
+    }
+
+    @Test
+    fun theMoviePlayerEndsAtEndedAndAtAnIdleThatIsNotTheFirst() = runTest {
+        val movie = ExampleStates.playedMovie
+        for (last in listOf(TitleState.Idle, TitleState.Ended(movie))) {
+            val state = MutableStateFlow<TitleState>(TitleState.Idle)
+            val end = launch { rules().awaitMoviePlayerEnd(state) }
+            runCurrent()
+            assertTrue(end.isActive)
+            state.value = TitleState.Loading(movie)
+            runCurrent()
+            assertTrue(end.isActive)
+            state.value = last
+            runCurrent()
+            assertTrue(end.isCompleted)
+        }
     }
 
     @Test

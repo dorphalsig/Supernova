@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.key
@@ -127,33 +128,41 @@ private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerVi
     BackHandler(enabled = player is PlayerState.Reconnecting) { model.stopTrying() }
     Box(Modifier.testTag("screen:$screen").fillMaxSize()) {
         channelOf(player)?.let { Channel(it) }
-        Column(Modifier.padding(start = 48.dp, top = 176.dp, end = 48.dp)) {
-            Box(Modifier.size(40.dp)) {
-                val icon = when (player) {
-                    is PlayerState.Locked -> AppIcons.Lock
-                    is PlayerState.Reconnecting -> AppIcons.Replay
-                    else -> null
-                }
-                if (icon != null) Icon(icon, contentDescription = null, Modifier.size(40.dp), tint = AppColors.Text)
-            }
-            Spacer(Modifier.height(16.dp))
-            Text(
-                textOf(problem.title), Modifier.testTag("title").width(700.dp), style = AppText.Title, color = AppColors.Text,
-                maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            problem.text?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(textOf(it), Modifier.testTag("text").width(560.dp).heightIn(min = 24.dp), style = AppText.Body, color = AppColors.SecondText)
-            }
-            Spacer(Modifier.height(24.dp))
-            Buttons(problem, model, onBack)
+        val icon = when (player) {
+            is PlayerState.Locked -> AppIcons.Lock
+            is PlayerState.Reconnecting -> AppIcons.Replay
+            else -> null
         }
+        ProblemPart(problem, icon, model::retry, model::stopTrying, onBack)
+    }
+}
+
+/** Icon, texts and buttons of a problem of a channel or a movie. The title of a movie can need more lines than a channel. */
+@Composable
+internal fun ProblemPart(
+    problem: PlayerProblem, icon: ImageVector?, onRetry: () -> Unit, onStopTrying: () -> Unit, onBack: () -> Unit, titleLines: Int = 2,
+) {
+    Column(Modifier.padding(start = 48.dp, top = 176.dp, end = 48.dp)) {
+        Box(Modifier.size(40.dp)) {
+            if (icon != null) Icon(icon, contentDescription = null, Modifier.size(40.dp), tint = AppColors.Text)
+        }
+        Spacer(Modifier.height(16.dp))
+        Text(
+            textOf(problem.title), Modifier.testTag("title").width(700.dp), style = AppText.Title, color = AppColors.Text,
+            maxLines = titleLines, overflow = TextOverflow.Ellipsis,
+        )
+        problem.text?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(textOf(it), Modifier.testTag("text").width(560.dp).heightIn(min = 24.dp), style = AppText.Body, color = AppColors.SecondText)
+        }
+        Spacer(Modifier.height(24.dp))
+        Buttons(problem, onRetry, onStopTrying, onBack)
     }
 }
 
 /** The buttons of the problem. The first one has the focus. Another listing comes with the panels. */
 @Composable
-private fun Buttons(problem: PlayerProblem, model: PlayerViewModel, onBack: () -> Unit) {
+private fun Buttons(problem: PlayerProblem, onRetry: () -> Unit, onStopTrying: () -> Unit, onBack: () -> Unit) {
     val buttons = problem.buttons - ProblemButton.OTHER_LISTING
     val first = remember { FocusRequester() }
     LaunchedEffect(buttons) { first.requestFocus() }
@@ -162,10 +171,10 @@ private fun Buttons(problem: PlayerProblem, model: PlayerViewModel, onBack: () -
             val modifier = if (button == buttons.first()) Modifier.focusRequester(first) else Modifier
             when (button) {
                 ProblemButton.STOP_TRYING -> AppButton(
-                    stringResource(R.string.player_stop_trying), model::stopTrying, modifier.testTag("stop_trying"), AppIcons.Back,
+                    stringResource(R.string.player_stop_trying), onStopTrying, modifier.testTag("stop_trying"), AppIcons.Back,
                 )
                 ProblemButton.RETRY -> AppButton(
-                    stringResource(R.string.common_retry), model::retry, modifier.testTag("retry"), AppIcons.Replay,
+                    stringResource(R.string.common_retry), onRetry, modifier.testTag("retry"), AppIcons.Replay,
                 )
                 ProblemButton.BROWSE_CATALOG -> AppButton(
                     stringResource(R.string.common_browse_catalog), onBack, modifier.testTag("browse"),

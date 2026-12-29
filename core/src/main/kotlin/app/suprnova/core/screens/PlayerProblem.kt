@@ -4,6 +4,7 @@ import app.suprnova.core.R
 import app.suprnova.core.common.Message
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.playback.StopCause
+import app.suprnova.core.playback.TitleState
 import java.time.Instant
 import java.time.ZoneId
 
@@ -22,24 +23,42 @@ data class PlayerProblem(val title: Message, val text: Message?, val buttons: Li
  */
 fun problemOf(player: PlayerState, accountName: String, zone: ZoneId = ZoneId.systemDefault()): PlayerProblem? = when (player) {
     PlayerState.Idle, is PlayerState.Loading, is PlayerState.Playing -> null
-    is PlayerState.Reconnecting -> PlayerProblem(
-        Message(R.string.player_interrupted_title),
-        Message(R.string.player_interrupted_text, listOf(player.channel.card.name)),
-        listOf(ProblemButton.STOP_TRYING),
-    )
+    is PlayerState.Reconnecting -> interrupted(player.channel.card.name)
     is PlayerState.Locked -> PlayerProblem(Message(R.string.common_locked_program), null, listOf(ProblemButton.BACK))
-    is PlayerState.Stopped -> stopped(player, accountName, zone)
+    // Only ChannelGone comes without a channel.
+    is PlayerState.Stopped -> stopped(player.cause, player.channel?.card?.name.orEmpty(), player.otherListing != null, accountName, zone)
 }
 
-private fun stopped(player: PlayerState.Stopped, accountName: String, zone: ZoneId): PlayerProblem {
+/** The same for a movie, whose texts name the movie. "Browse stored catalog" is Back, and another listing is never offered. */
+fun problemOf(player: TitleState, accountName: String, zone: ZoneId = ZoneId.systemDefault()): PlayerProblem? = when (player) {
+    TitleState.Idle, is TitleState.Loading, is TitleState.Playing, is TitleState.Paused, is TitleState.Ended -> null
+    is TitleState.Reconnecting -> interrupted(player.movie.card.name.title)
+    is TitleState.Stopped -> {
+        val problem = stopped(player.cause, player.movie?.card?.name?.title.orEmpty(), hasOther = false, accountName, zone)
+        val buttons = problem.buttons.map { if (it == ProblemButton.BROWSE_CATALOG) ProblemButton.BACK else it }
+        when (player.cause) {
+            StopCause.ChannelNotResponding, StopCause.UserStopped ->
+                problem.copy(text = Message(R.string.movie_player_not_responding_text), buttons = buttons)
+            StopCause.FormatNotSupported -> problem.copy(title = Message(R.string.movie_player_format_title), buttons = buttons)
+            StopCause.ChannelGone -> problem.copy(title = Message(R.string.movie_player_gone_title), buttons = buttons)
+            else -> problem.copy(buttons = buttons)
+        }
+    }
+}
+
+private fun interrupted(name: String) = PlayerProblem(
+    Message(R.string.player_interrupted_title), Message(R.string.player_interrupted_text, listOf(name)), listOf(ProblemButton.STOP_TRYING),
+)
+
+/** @param name the channel or the movie. @param hasOther another listing of it can be tried */
+private fun stopped(cause: StopCause, name: String, hasOther: Boolean, accountName: String, zone: ZoneId): PlayerProblem {
     val retry = ProblemButton.RETRY
     val back = ProblemButton.BACK
     val browse = ProblemButton.BROWSE_CATALOG
-    val other = listOfNotNull(ProblemButton.OTHER_LISTING.takeIf { player.otherListing != null })
-    return when (val cause = player.cause) {
+    val other = listOfNotNull(ProblemButton.OTHER_LISTING.takeIf { hasOther })
+    return when (cause) {
         StopCause.ChannelNotResponding, StopCause.UserStopped -> PlayerProblem(
-            // Only ChannelGone comes without a channel.
-            Message(R.string.player_not_responding_title, listOf(player.channel?.card?.name.orEmpty())),
+            Message(R.string.player_not_responding_title, listOf(name)),
             Message(R.string.player_not_responding_text),
             listOf(retry) + other + back,
         )

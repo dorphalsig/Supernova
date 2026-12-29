@@ -35,6 +35,7 @@ import app.suprnova.core.screens.AppViewModel
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LoadingViewModel
 import app.suprnova.core.screens.MoviePageViewModel
+import app.suprnova.core.screens.MoviePlayerViewModel
 import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.core.screens.PassHolder
 import app.suprnova.core.screens.PinViewModel
@@ -189,6 +190,7 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     fun liveTvViewModel(): LiveTvViewModel = liveTvViewModelPart(this)
     fun moviesViewModel(): MoviesViewModel = moviesViewModelPart(this)
     fun moviePageViewModel(): MoviePageViewModel = moviePageViewModelPart(this)
+    fun moviePlayerViewModel(): MoviePlayerViewModel = moviePlayerViewModelPart(this)
     fun scheduleViewModel(): ScheduleViewModel = scheduleViewModelPart(this)
     fun playerViewModel(): PlayerViewModel = playerViewModelPart(this)
     fun pinViewModel(): PinViewModel = pinViewModelPart(this)

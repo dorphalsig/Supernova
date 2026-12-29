@@ -12,5 +12,6 @@ internal fun moviePageViewModelPart(graph: CoreGraph): MoviePageViewModel = Real
     connections = graph.connections,
     jobs = graph.jobStore,
     sync = graph.syncQueue,
+    player = graph.titlePlayer,
     now = graph.now,
 )

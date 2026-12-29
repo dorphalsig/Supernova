@@ -23,6 +23,8 @@ import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.hosts.ProviderHost
 import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.Progress
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.playback.StopCause
 import app.suprnova.core.playback.StreamFacts
 import app.suprnova.core.playback.TrackChoice
@@ -37,6 +39,7 @@ import app.suprnova.core.storage.NowNext
 import app.suprnova.core.storage.OpenList
 import app.suprnova.core.storage.PlayableChannel
 import app.suprnova.core.storage.PlayableListing
+import app.suprnova.core.storage.PlayableMovie
 import app.suprnova.core.storage.ScopeCount
 import app.suprnova.core.storage.TopicRow
 import app.suprnova.core.sync.CatalogPart
@@ -220,7 +223,7 @@ object ExampleStates {
     private const val PLOT = "After her father’s funeral, a shipping clerk inherits a warehouse full of folded paper boats, " +
         "each one dated and addressed to someone still living in the city."
 
-    /** Longer than three lines on the TV, so that its plot can take the focus, as before the buttons of the player. */
+    /** Longer than three lines on the TV, so that its plot can take the focus. */
     private const val LONG_PLOT = "$PLOT She sets out to deliver them one by one, and learns that every boat is an answer to a " +
         "question that somebody in the harbor stopped asking long ago."
 
@@ -234,6 +237,16 @@ object ExampleStates {
         reading = false, problem = null,
     )
 
+    /** An invented movie to play. */
+    val playedMovie = PlayableMovie(movies.first(), ACCOUNT, 1, "mkv")
+
+    /** The movie player, by default in the middle of a movie with its controls. */
+    fun moviePlayer(
+        player: TitleState = TitleState.Playing(playedMovie, waiting = false), controlsVisible: Boolean = true, canSeek: Boolean = true,
+        soundNotSupported: Boolean = false,
+    ) = MoviePlayerScreenState(player, Progress(1_492_000, 2_580_000, canSeek, soundNotSupported), controlsVisible)
+
+    private fun setMoviePlayer(m: FakeViewModels, state: MoviePlayerScreenState) { m.moviePlayerModel.state.value = state }
     private fun setMoviePage(m: FakeViewModels, state: MoviePageState) { m.moviePageModel.state.value = state }
     private fun setMovies(m: FakeViewModels, state: MoviesState) { m.moviesModel.state.value = state }
     private fun setLive(m: FakeViewModels, state: LiveTvState) { m.liveTvModel.state.value = state }
@@ -279,6 +292,16 @@ object ExampleStates {
         FrameExample("04", "movie_page") { setMoviePage(it, moviePage(LONG_PLOT)) },
         FrameExample("T3", "movie_page") { setMoviePage(it, moviePage()) },
         FrameExample("P2", "movie_page") { setMoviePage(it, moviePage()) },
+        // Movie player. A drop and a problem have no frame of their own
+        FrameExample("12", "movie_player") { setMoviePlayer(it, moviePlayer()) },
+        FrameExample("T4", "movie_player") { setMoviePlayer(it, moviePlayer()) },
+        FrameExample("P3", "movie_player") { setMoviePlayer(it, moviePlayer()) },
+        FrameExample("movie_drop", "movie_player_reconnecting") {
+            setMoviePlayer(it, moviePlayer(TitleState.Reconnecting(playedMovie, attempt = 1), controlsVisible = false))
+        },
+        FrameExample("movie_problem", "movie_player_problem") {
+            setMoviePlayer(it, moviePlayer(TitleState.Stopped(playedMovie, StopCause.ChannelNotResponding), controlsVisible = false))
+        },
         // Loading
         FrameExample("16", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, pictureHosts = pictureHosts, waitsForPlayback = false)) },
         FrameExample("16b", "loading") { setLoading(it, LoadingState(

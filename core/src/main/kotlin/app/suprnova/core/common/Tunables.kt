@@ -26,6 +26,13 @@ object Tunables {
     val WATCH_RETRY_WAITS = listOf(0.seconds, 1.seconds, 2.seconds, 3.seconds, 4.seconds, 5.seconds)
     val STEADY_AFTER = 15.seconds
 
+    /** One jump back or forward in a movie. */
+    val SEEK_STEP = 10.seconds
+    /** A key that is held longer than this jumps by [SEEK_HOLD_STEP] with each repeat. */
+    val SEEK_HOLD_AFTER = 2.seconds
+    val SEEK_HOLD_STEP = 60.seconds
+    /** The controls of the movie player hide after this time without a press. */
+    val CONTROLS_TIME = 4.seconds
     /** The player jumps when no further press came for this time, so several presses are one request. */
     val SEEK_WAIT = 500.milliseconds
     /** After this pause a movie gives its connection back. */
