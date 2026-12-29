@@ -90,8 +90,16 @@ All emulator tests run once for each milestone, on the workflow `emulator`, whic
 "emulator", "Run workflow") and covers Android 8 and 16.
 
 Each merge puts two signed APKs on the page "Releases" (`scripts/release-apk.sh`): the normal one, and one that ends
-in `-test` and writes a log. They install over earlier ones because the repository secret `TEST_SIGNING_KEYSTORE`
-holds the key store, in base64. Without the secret nothing is published.
+in `-test` and writes a log. They install over earlier ones because they have the same signing key.
+
+**Signing key.** It is the secret `TEST_SIGNING_KEYSTORE` (the key store in base64) of the environment `release`, not of
+the repository: every branch could read a secret of the repository. Set it up in this order, under Settings, "Environments":
+
+1. Create `release`, or open it if GitHub already made it. GitHub makes a missing environment without any rule.
+2. Under "Deployment branches and tags" choose "Selected branches and tags" and add the branch `main`.
+3. Only then add the secret there.
+
+Without the secret nothing is published, and the job `publish` shows a warning.
 
 A machine without `/dev/kvm` runs the emulator in software, which is very slow. Start it once, keep it running,
 and let the tests install into it.

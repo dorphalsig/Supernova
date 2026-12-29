@@ -102,21 +102,47 @@ jobs:
           BUILD: ${{ needs.build.result }}
           DEVICE: ${{ needs.device.result }}
 
-  # Each merge puts its APKs on GitHub. A job of its own, so that no test sees the key or may write to the repository.
+  # Each merge puts its APKs on GitHub. This job builds them. Gradle runs the code of many libraries, so the key and
+  # the right to write to the repository are only in the next job.
   apk:
     name: apk
     if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - run: scripts/release-apk.sh build "$RUNNER_TEMP/apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-release
+          path: ${{ runner.temp }}/apk/*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # Signs the APKs and creates the release. The key is a secret of the environment `release`, which only main may use:
+  # a pull request can change this file, but GitHub then refuses the job. README, "Signing key", says how to set it up.
+  publish:
+    name: publish
+    if: github.event_name == 'push'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
     permissions:
       contents: write
     steps:
-      # The key goes only to this step and to the last one, because Gradle runs the code of many libraries.
       - id: key
         run: |
           if [ -n "$KEYSTORE" ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
-          else echo "::warning::No APK was published. The repository secret TEST_SIGNING_KEYSTORE is missing."; fi
+          else echo "::warning::No APK was published. The environment \"release\" has no secret TEST_SIGNING_KEYSTORE. See README, \"Signing key\"."; fi
         env:
           KEYSTORE: ${{ secrets.TEST_SIGNING_KEYSTORE }}
       - if: steps.key.outputs.there == 'yes'
@@ -124,15 +150,12 @@ jobs:
         with:
           # The text of the release lists the commits since the last one.
           fetch-depth: 0
+          persist-credentials: false
       - if: steps.key.outputs.there == 'yes'
-        uses: actions/setup-java@v5
+        uses: actions/download-artifact@v8
         with:
-          distribution: temurin
-          java-version: 17
-      - if: steps.key.outputs.there == 'yes'
-        uses: gradle/actions/setup-gradle@v5
-      - if: steps.key.outputs.there == 'yes'
-        run: scripts/release-apk.sh build "$RUNNER_TEMP/apk"
+          name: unsigned-release
+          path: ${{ runner.temp }}/apk
       - if: steps.key.outputs.there == 'yes'
         run: scripts/release-apk.sh publish "$RUNNER_TEMP/apk"
         env:

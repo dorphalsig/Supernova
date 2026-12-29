@@ -59,6 +59,9 @@ def main():
     if unknown:
         sys.exit(f"The line \"Device tests:\" names what is no emulator test, or one with its own script: {', '.join(unknown)}")
     log.info("emulator tests: %s", ", ".join(f"{m['name']} on Android {m['android']}" for m in matrix))
+    by_hand = sorted(OWN_SCRIPT & {os.path.basename(p)[:-3] for p in changed if "/src/androidTest/" in p})
+    if by_hand:
+        log.warning("::warning::Changed, but not started here: %s. Start `emulator` by hand.", ", ".join(by_hand))
     release = sys.argv[3] if len(sys.argv) > 3 else ""
     if any(p.startswith("core/schemas/") for p in changed):
         if release:
