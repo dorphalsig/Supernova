@@ -32,7 +32,7 @@ class MovieDetailsRequestTest : ServersTestBase() {
         savedLogin = secrets::login,
         client = { client },
         servers = fakeServers,
-        withMarks = { _, address -> "marked:" + address.substringAfterLast('/') },
+        marks = { Marks { address -> "marked:" + address.substringAfterLast('/') } },
         allowTyped = { AutoCloseable {} },
         network = Dispatchers.IO,
     )

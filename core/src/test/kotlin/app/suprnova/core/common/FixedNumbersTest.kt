@@ -64,7 +64,7 @@ class FixedNumbersTest {
     )
 
     @Test fun settingNames() = assertEquals(
-        "setup_finished privacy_notice_seen low_memory_notice_seen account_in_use profile_in_use public_guides channel_reference provider_pictures picture_notice_seen only_with_guide debug_log pin_failures pin_wait_started pin_wait_boot".split(" "),
+        "setup_finished privacy_notice_seen low_memory_notice_seen account_in_use profile_in_use public_guides channel_reference provider_pictures only_with_guide debug_log pin_failures pin_wait_started pin_wait_boot".split(" "),
         SettingName.entries.map { it.name.lowercase() },
     )
 }

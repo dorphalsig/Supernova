@@ -57,7 +57,11 @@ import kotlinx.coroutines.flow.drop
  * The button is 40 dp high as in the frames. A finger reaches it on 48 dp, because Compose widens the touch area.
  */
 @Composable
-fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false) {
+fun AppButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false,
+    // Frame T13 keeps the narrower start of a button with an icon on "Privacy", which has none.
+    startPadding: Dp = if (icon == null) 16.dp else 12.dp,
+) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         Button(
             onClick = onClick,
@@ -66,7 +70,7 @@ fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
                 containerColor = if (primary) AppColors.Focus else AppColors.High.copy(alpha = 0.8f),
                 contentColor = if (primary) AppColors.OnFocus else AppColors.Text.copy(alpha = 0.8f),
             ),
-            contentPadding = PaddingValues(start = if (icon == null) 16.dp else 12.dp, end = 16.dp),
+            contentPadding = PaddingValues(start = startPadding, end = 16.dp),
         ) {
             if (icon != null) {
                 Icon(icon, contentDescription = null, Modifier.size(20.dp))

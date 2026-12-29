@@ -14,10 +14,8 @@ interface HostList {
     fun allowedAddress(host: String, address: InetAddress, purpose: ClientPurpose): Boolean
     fun allowTyped(address: String): AutoCloseable                        // PROVIDER may reach this address until close()
     val pictureHosts: StateFlow<List<String>>                             // hosts of pictures that are not on the provider's servers
-    val pictureNoticeNeeded: StateFlow<Boolean?>                          // there are such hosts, and the notice was not seen. null: the stored data is not read yet
     val publicHosts: List<String>                                         // hosts of all lines of guide-sources.json
     val providerHosts: StateFlow<List<ProviderHost>>                      // "servers your provider uses"
-    suspend fun pictureNoticeSeen()
     suspend fun setProviderPictures(pass: Pass, on: Boolean): Boolean
     suspend fun setPublicGuides(pass: Pass, on: Boolean): Boolean
     suspend fun setChannelReference(pass: Pass, on: Boolean): Boolean

@@ -1,6 +1,5 @@
 package app.suprnova.tv.setup
 
-import android.icu.text.ListFormatter
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -34,7 +33,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -56,7 +54,7 @@ import app.suprnova.tv.frame.AppText
 
 private val WIDTH = 480.dp
 
-/** The first load: a line for each part of the catalog, the way to Live TV and the notice about pictures. */
+/** The first load: a line for each part of the catalog and the way to Live TV. */
 @Composable
 fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -87,15 +85,11 @@ fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
                 Spacer(Modifier.height(46.dp))
                 AppButton(
                     stringResource(R.string.loading_start),
-                    onClick = {
-                        model.startLiveTv()
-                        onLiveTv()
-                    },
+                    onClick = onLiveTv,
                     modifier = Modifier.testTag("start_live_tv").focusRequester(start), icon = SetupIcons.Live,
                 )
                 Note(state)
             }
-            if (state.pictureHosts.isNotEmpty()) PictureNotice(state.pictureHosts)
         }
     }
 }
@@ -174,16 +168,4 @@ private fun Note(state: LoadingState) {
         stringResource(if (state.waitsForPlayback) R.string.loading_playback_note else R.string.loading_start_note),
         style = AppText.Small, color = AppColors.SecondText,
     )
-}
-
-@Composable
-private fun PictureNotice(hosts: List<String>) {
-    val names = ListFormatter.getInstance(LocalConfiguration.current.locales[0]).format(hosts)
-    Spacer(Modifier.height(16.dp))
-    Box(
-        Modifier.testTag("picture_notice").fillMaxWidth().background(AppColors.Raised, RoundedCornerShape(8.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Text(pluralStringResource(R.plurals.loading_picture_notice, hosts.size, names), style = AppText.Small, color = AppColors.Text)
-    }
 }

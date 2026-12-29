@@ -25,6 +25,7 @@ import app.suprnova.core.parts.FakeHostList
 import app.suprnova.core.storage.PictureFacts
 import app.suprnova.core.storage.PictureStore
 import app.suprnova.core.xc.Addresses
+import app.suprnova.core.xc.Marks
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
@@ -88,7 +89,7 @@ class RealPosterTest {
     }
 
     private val addresses = object : Addresses {
-        override suspend fun withMarks(account: AccountId, address: String): String? = null
+        override suspend fun marks(account: AccountId) = Marks { null }
         override suspend fun toRequest(account: AccountId, stored: String): HttpUrl? =
             stored.replace("http://{server}", server.url("").toString().trimEnd('/')).toHttpUrlOrNull()
     }

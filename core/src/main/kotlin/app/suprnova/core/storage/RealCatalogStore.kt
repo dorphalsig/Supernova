@@ -98,21 +98,22 @@ class RealCatalogStore(
         val changed = mutableListOf<ListingRow>()
         val ids = HashMap<Long, Long>()
         val outdated = mutableListOf<Long>()
-        var new = 0
+        val new = mutableListOf<ListingRow>()
         for (entry in group) {
             val old = stored[entry.id]
             val language = if (type == ListType.MOVIE) languageOf(entry, categoryNames) else MovieLanguages.NOT_STATED
             val row = rowOf(account, type, entry, old).copy(language = language)
-            ids[entry.id] = if (old == null) {
-                new++
-                dao.insertListing(row)
+            if (old == null) {
+                new += row
             } else {
                 // The same fingerprint is the same entry (DEC-17). The language also counts, because the category or the rules may be new.
                 if (old.fingerprint != entry.fingerprint || old.language != language) changed += row
                 if (type == ListType.MOVIE && old.fingerprint != entry.fingerprint) outdated += old.id
-                old.id
+                ids[entry.id] = old.id
             }
         }
+        // One call for all, because a call for each row took most of the time of a first load.
+        dao.insertListings(new).forEachIndexed { index, id -> ids[new[index].providerId] = id }
         dao.updateListings(changed)
         dao.deleteDetails(outdated)
         val relinked = saveLinks(account, type, group, ids, categories)
@@ -121,13 +122,13 @@ class RealCatalogStore(
         val differs = changed.mapTo(mutableSetOf()) { it.providerId }
         relinked.forEach { id -> if (id in stored) differs += id }
         val channelsChanged = when (type) {
-            ListType.LIVE -> new > 0 || differs.isNotEmpty()
+            ListType.LIVE -> new.isNotEmpty() || differs.isNotEmpty()
             // The 24/7 rule needs series titles as soon as there are any.
-            ListType.SERIES -> new > 0 && !hadEntries && dao.listState(account, type.number)?.lastComplete == null
+            ListType.SERIES -> new.isNotEmpty() && !hadEntries && dao.listState(account, type.number)?.lastComplete == null
             ListType.MOVIE -> false
         }
         if (channelsChanged) dao.markChannelsChanged(account)
-        return SaveCount(new, differs.size, group.size - new - differs.size)
+        return SaveCount(new.size, differs.size, group.size - new.size - differs.size)
     }
 
     /** By the mark of the name and the name of the first category. A category that only the entry names has its ID as its name. */

@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,10 +11,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -43,37 +48,72 @@ import app.suprnova.tablet.frame.AppTextField
 /** The text that the frames show in an empty address field. It is only drawn, the view model keeps the field empty. */
 private const val ADDRESS_START = "http://"
 
-/** The login form, frames T13 to T13f: the privacy notice and the fields in one centered column. */
+/** The login form, frames T13 to T13f, in one centered column. The Privacy page of T13h opens from it. */
 @Composable
 internal fun LoginForm(model: SetupViewModel, form: SetupState.Form) {
+    // Saved, so that the page stays open when the tablet is turned. The typed text is safe in the view model.
+    var privacy by rememberSaveable { mutableStateOf(false) }
+    if (privacy) {
+        PrivacyPage { privacy = false }
+        return
+    }
     BackHandler(enabled = form.checking) { model.back() }
     SetupColumn("setup_form", Modifier.padding(top = 8.dp, bottom = 16.dp)) {
-        PrivacyNotice()
-        Spacer(Modifier.height(16.dp))
+        Welcome { privacy = true }
+        Spacer(Modifier.height(20.dp))
         Fields(model, form)
     }
 }
 
+/** The title, the line about privacy and the button to the page that says more. */
 @Composable
-private fun PrivacyNotice() {
+private fun Welcome(onPrivacy: () -> Unit) {
     Text(stringResource(R.string.setup_welcome), Modifier.testTag("title"), style = AppText.Title, color = AppColors.Text)
-    Spacer(Modifier.height(10.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PrivacyPoint(R.string.setup_privacy_device_title, R.string.setup_privacy_device_text)
-        PrivacyPoint(R.string.setup_privacy_provider_title, R.string.setup_privacy_provider_text)
-    }
-    Spacer(Modifier.height(14.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PrivacyPoint(R.string.setup_privacy_guides_title, R.string.common_guide_sites_note)
-        PrivacyPoint(R.string.setup_privacy_download_title, R.string.setup_privacy_download_text)
+    Spacer(Modifier.height(8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            stringResource(R.string.setup_privacy_line), Modifier.weight(1f).testTag("privacy_line"),
+            style = AppText.Small, color = AppColors.SecondText,
+        )
+        AppButton(stringResource(R.string.setup_privacy), onPrivacy, Modifier.testTag("privacy"), startPadding = 12.dp)
     }
 }
 
+/**
+ * The Privacy page, frame T13h: each service that the app uses, what it is for and what it gets. [onBack] is called for the
+ * arrow and for Back.
+ */
 @Composable
-private fun RowScope.PrivacyPoint(title: Int, text: Int) {
-    Column(Modifier.weight(1f)) {
-        Text(stringResource(title), style = AppText.Row, color = AppColors.Text)
-        Spacer(Modifier.height(2.dp))
+internal fun PrivacyPage(onBack: () -> Unit) {
+    BackHandler { onBack() }
+    SetupColumn("setup_privacy", Modifier.padding(top = 8.dp, bottom = 16.dp)) {
+        Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            val back = stringResource(R.string.common_back)
+            IconButton(onBack, Modifier.size(48.dp).testTag("back").semantics { contentDescription = back }) {
+                Icon(AppIcons.Back, contentDescription = null, Modifier.size(24.dp), tint = AppColors.Text)
+            }
+            Spacer(Modifier.width(16.dp))
+            Text(stringResource(R.string.setup_privacy), Modifier.testTag("title"), style = AppText.Title, color = AppColors.Text)
+        }
+        Column(Modifier.padding(start = 24.dp, top = 28.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            PrivacyPoint("text_1", R.string.setup_privacy_device_title, R.string.setup_privacy_device_text)
+            PrivacyPoint("text_2", R.string.setup_privacy_provider_title, R.string.setup_privacy_provider_text)
+            PrivacyPoint("text_3", R.string.setup_privacy_guides_title, R.string.setup_privacy_guides_text)
+            PrivacyPoint("text_4", R.string.setup_privacy_list_title, R.string.setup_privacy_list_text)
+            Text(
+                stringResource(R.string.setup_privacy_address_note), Modifier.testTag("address_note"),
+                style = AppText.Small, color = AppColors.SecondText,
+            )
+        }
+    }
+}
+
+/** One paragraph of the page. [tag] names its heading. */
+@Composable
+private fun PrivacyPoint(tag: String, title: Int, text: Int) {
+    Column {
+        Text(stringResource(title), Modifier.testTag(tag), style = AppText.Row, color = AppColors.Text)
+        Spacer(Modifier.height(4.dp))
         Text(stringResource(text), style = AppText.Small, color = AppColors.SecondText)
     }
 }
