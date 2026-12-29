@@ -101,6 +101,9 @@ the repository: every branch could read a secret of the repository. Set it up in
 
 Without the secret nothing is published, and the job `publish` shows a warning.
 
+The issue "KPI dashboard" shows how much the build gets done for its tokens. `.github/scripts/kpi.py` redraws it at
+each merge; its header says which comments hold the token figures.
+
 A machine without `/dev/kvm` runs the emulator in software, which is very slow. Start it once, keep it running,
 and let the tests install into it.
 
