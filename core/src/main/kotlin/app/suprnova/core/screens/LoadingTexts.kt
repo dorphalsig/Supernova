@@ -7,6 +7,17 @@ import app.suprnova.core.R
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
 
+/** The name of a part of the catalog. */
+@Composable
+fun partName(part: CatalogPart): String = stringResource(
+    when (part) {
+        CatalogPart.CHANNELS -> R.string.loading_channels
+        CatalogPart.MOVIES -> R.string.loading_movies
+        CatalogPart.SERIES -> R.string.loading_series
+        CatalogPart.GUIDE -> R.string.loading_guide
+    },
+)
+
 /** What the line of a part of the catalog says, the same on every screen that shows the progress of a load. */
 @Composable
 fun loadingText(part: CatalogPart, state: PartState): String = when {

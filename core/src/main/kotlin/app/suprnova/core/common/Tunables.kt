@@ -71,6 +71,7 @@ object Tunables {
     const val PAGE_CHANNELS = 30
     const val PAGE_HOURS = 3
     const val PAGE_MOVIES = 60
+    const val HOME_ROW_MAX = 20
     const val EVENTS_MAX = 50
     const val PLAIN_LIST_SHARE = 0.20
     const val STATE_CHIPS_FROM = 40

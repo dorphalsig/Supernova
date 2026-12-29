@@ -12,6 +12,19 @@ import kotlinx.coroutines.flow.StateFlow
 import java.text.Collator
 import java.util.Locale
 
+/** What `movie_language` stores for all languages. */
+internal const val ALL_LANGUAGES = "*"
+
+/**
+ * The language that the movies show with, on Movies and on Home: the saved [choice] if it has a movie, otherwise the first of
+ * [own] that has one, otherwise all (null). [there] are the languages that have a movie.
+ */
+internal fun languageToShow(choice: String?, own: List<String>, there: List<String>): String? = when (choice) {
+    ALL_LANGUAGES -> null
+    in there -> choice
+    else -> own.firstOrNull { it in there }
+}
+
 /** The logic of Movies, for TV and tablet. */
 interface MoviesViewModel {
     val state: StateFlow<MoviesState>

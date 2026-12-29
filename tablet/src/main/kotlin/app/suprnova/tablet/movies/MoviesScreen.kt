@@ -58,7 +58,8 @@ import app.suprnova.tablet.frame.MenuRow
 import app.suprnova.tablet.player.ProgressRing
 import kotlinx.coroutines.flow.first
 
-private val CARD_WIDTH = 124.dp
+/** The width of a poster, on the wall here and in the row of Home. */
+internal val PosterWidth = 124.dp
 private val PICTURE_HEIGHT = 186.dp
 private val GAP = 20.dp
 private val MARGIN = 24.dp
@@ -148,7 +149,7 @@ private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) 
     Column(Modifier.padding(top = 9.dp)) {
         Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
         LazyVerticalGrid(
-            columns = GridCells.FixedSize(CARD_WIDTH),
+            columns = GridCells.FixedSize(PosterWidth),
             modifier = Modifier.testTag("list:movies").padding(top = 16.dp).fillMaxSize(),
             state = grid,
             contentPadding = PaddingValues(bottom = 24.dp),
@@ -156,7 +157,7 @@ private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) 
             verticalArrangement = Arrangement.spacedBy(GAP),
         ) {
             itemsIndexed(state.movies, key = { _, card -> card.movie.value }) { index, card ->
-                Poster(card, Modifier.testTag("movie_${index + 1}").width(CARD_WIDTH).clickable { onMovie(card.movie) })
+                Poster(card, Modifier.testTag("movie_${index + 1}").width(PosterWidth).clickable { onMovie(card.movie) })
             }
         }
     }
@@ -175,15 +176,16 @@ private fun LoadMore(grid: LazyGridState, state: MoviesState, model: MoviesViewM
     }
 }
 
-/** The picture with the title below it, and below that the year and the mark. */
+/** The picture with the title below it, and below that the year and the mark, which [withFacts] leaves out. */
 @Composable
-private fun Poster(card: MovieCard, modifier: Modifier) {
+internal fun Poster(card: MovieCard, modifier: Modifier, withFacts: Boolean = true) {
     Column(modifier) {
-        LocalPoster.current.Show(card.poster, Modifier.size(CARD_WIDTH, PICTURE_HEIGHT).clip(RoundedCornerShape(8.dp)))
+        LocalPoster.current.Show(card.poster, Modifier.size(PosterWidth, PICTURE_HEIGHT).clip(RoundedCornerShape(8.dp)))
         Text(
             card.name.title, Modifier.padding(top = 8.dp), color = AppColors.Text, style = AppText.Label,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+        if (!withFacts) return@Column
         val year = card.year?.toString()
         val mark = card.name.mark
         val second = if (year != null && mark != null) stringResource(R.string.common_two_parts, year, mark) else year ?: mark.orEmpty()

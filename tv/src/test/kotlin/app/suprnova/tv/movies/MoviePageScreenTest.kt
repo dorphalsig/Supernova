@@ -1,5 +1,6 @@
 package app.suprnova.tv.movies
 
+import app.suprnova.tv.frame.toLiveTv
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -76,7 +77,6 @@ private fun appModels() = FakeViewModels().also {
     ExampleStates.frames.getValue("10").setUp(it)
     ExampleStates.frames.getValue("02d").setUp(it)
     ExampleStates.frames.getValue("04").setUp(it)
-    it.appModel.start.value = StartScreen.LIVE_TV
 }
 
 @Composable
@@ -120,6 +120,7 @@ class MoviePageScreenTest : ScreenChecks() {
         val models = appModels()
         setContent { Frame(models) }
         waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft, 2)
         onNodeWithTag("menu_movies").performSemanticsAction(SemanticsActions.OnClick)
         waitForIdle()

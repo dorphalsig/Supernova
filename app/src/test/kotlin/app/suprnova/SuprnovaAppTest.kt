@@ -83,7 +83,7 @@ class SuprnovaAppTest {
     @Test
     fun stoppingTheTvActivityTellsLeavingOnce() {
         val activity = Robolectric.buildActivity(TvActivity::class.java).setup()
-        waitForPage("live_tv")
+        waitForPage("home")
         assertEquals(emptyList<String>(), app.leave.names())
 
         activity.pause().stop()
@@ -95,7 +95,7 @@ class SuprnovaAppTest {
     fun onlyStoppingTheTabletActivityTellsLeaving() {
         useDevice(Configuration.UI_MODE_TYPE_NORMAL)
         val activity = Robolectric.buildActivity(TabletActivity::class.java).setup()
-        waitForPage("live_tv")
+        waitForPage("home")
 
         // Also comes when another app opens beside this one.
         activity.userLeaving().pause()
@@ -118,8 +118,8 @@ class SuprnovaAppTest {
     private fun changesWithoutARestart(kind: Class<out ComponentActivity>) {
         val controller = Robolectric.buildActivity(kind).setup()
         val activity = controller.get()
-        waitForPage("live_tv")
-        fun density() = compose.onNodeWithTag("page:live_tv").fetchSemanticsNode().layoutInfo.density
+        waitForPage("home")
+        fun density() = compose.onNodeWithTag("page:home").fetchSemanticsNode().layoutInfo.density
         val before = density()
 
         for (change in listOf("+night", "+xxhdpi")) {
@@ -150,8 +150,8 @@ class SuprnovaAppTest {
     @Test
     fun afterAndroidEndedTheProcessTheAppBeginsAtStart() {
         val first = Robolectric.buildActivity(TvActivity::class.java).setup()
-        waitForPage("live_tv")
-        app.models.liveTvModel.playerOpens.tryEmit(Unit)
+        waitForPage("home")
+        app.models.homeModel.playerOpens.tryEmit(Unit)
         waitForPage("player")
         val saved = Bundle()
         first.saveInstanceState(saved).pause().stop().destroy()

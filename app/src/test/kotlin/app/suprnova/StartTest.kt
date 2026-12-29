@@ -85,10 +85,10 @@ class StartTest {
     fun aNewInstallReachesTheSetup() = assertStartsWith("setup")
 
     @Test
-    fun withAnAccountTheAppReachesLiveTvAndReadsTheProvider() = FakeProvider().use { provider ->
+    fun withAnAccountTheAppReachesHomeAndReadsTheProvider() = FakeProvider().use { provider ->
         runBlocking { setUp(provider.address) }
 
-        assertStartsWith("live_tv") {
+        assertStartsWith("home") {
             // The work in the background goes on over the main thread.
             compose.waitUntil(30_000) {
                 shadowOf(Looper.getMainLooper()).idle()

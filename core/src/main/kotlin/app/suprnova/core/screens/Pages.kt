@@ -10,6 +10,7 @@ object Page {
     const val NOTHING = "nothing"
     const val SETUP = "setup"
     const val LOADING = "loading"
+    const val HOME = "home"
     const val LIVE_TV = "live_tv"
     const val SCHEDULE = "schedule"
     const val PLAYER = "player"
@@ -31,11 +32,11 @@ interface Pages {
     /** [page] as the only page: Back leaves the app. */
     fun only(page: String)
 
-    /** [page] directly on top of Live TV. */
-    fun overLiveTv(page: String)
+    /** [page] directly on top of Home, the lowest page. */
+    fun overHome(page: String)
 
-    /** Returns to Live TV. */
-    fun backToLiveTv()
+    /** Returns to Home. */
+    fun backToHome()
 
     /** Removes the page on top. */
     fun back()
@@ -54,10 +55,10 @@ class NavPages(context: Context) : Pages {
 
     override fun only(page: String) = controller.navigate(page) { popUpTo(controller.graph.id) { inclusive = true } }
 
-    override fun overLiveTv(page: String) = controller.navigate(page) { popUpTo(Page.LIVE_TV) }
+    override fun overHome(page: String) = controller.navigate(page) { popUpTo(Page.HOME) }
 
-    override fun backToLiveTv() {
-        if (!controller.popBackStack(Page.LIVE_TV, inclusive = false)) only(Page.LIVE_TV)
+    override fun backToHome() {
+        if (!controller.popBackStack(Page.HOME, inclusive = false)) only(Page.HOME)
     }
 
     override fun back() {

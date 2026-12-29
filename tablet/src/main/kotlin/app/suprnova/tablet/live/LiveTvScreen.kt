@@ -43,11 +43,11 @@ import app.suprnova.tablet.frame.AppText
 @Composable
 fun LiveTvScreen(
     model: LiveTvViewModel, features: Set<Feature>, onFullScreen: () -> Unit, onSchedule: (TitleId, OpenList) -> Unit,
-    onLoading: () -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit, onEditRegions: () -> Unit, onLeaveApp: () -> Unit,
+    onLoading: () -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit, onEditRegions: () -> Unit, onBack: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    // Without an open menu, sheet or list, Back leaves the app.
-    BackHandler { onLeaveApp() }
+    // Without an open menu, sheet or list, Back calls [onBack].
+    BackHandler { onBack() }
     val browser: @Composable () -> Unit = {
         LiveBrowser(
             state, onChooseScope = model::chooseScope, onOpen = model::open,

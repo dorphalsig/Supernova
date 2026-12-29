@@ -39,7 +39,7 @@ class MovieLanguageTest : TvAppTest() {
         end()
         useNewGraph()
         start()
-        waitForChannelList()
+        openLiveTv()
         openMovies()
         waitForOnly(odd = false)
     }

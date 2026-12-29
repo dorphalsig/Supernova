@@ -1,5 +1,7 @@
 package app.suprnova.tablet.frame
 
+import androidx.compose.ui.test.performClick
+import app.suprnova.core.common.MovieId
 import androidx.activity.ComponentActivity
 import app.suprnova.core.playback.VideoArea
 import androidx.compose.ui.unit.dp
@@ -36,8 +38,6 @@ import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
 import app.suprnova.core.storage.PlayableChannel
-import app.suprnova.core.sync.CatalogPart
-import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -80,9 +80,16 @@ class AppFrameTest {
 
     private val list = OpenList(ChannelList.Favorites(ProfileId(1)), onlyWithGuide = false)
 
-    private fun show(start: StartScreen = StartScreen.LIVE_TV, screens: Screens = this.screens) {
+    /** Starts the app. [toLive] goes from Home on to Live TV. */
+    private fun show(start: StartScreen = StartScreen.HOME, screens: Screens = this.screens, toLive: Boolean = true) {
         models.appModel.start.value = start
         compose.setContent { CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models, screens) } }
+        compose.waitForIdle()
+        if (start == StartScreen.HOME && toLive) tap("menu_live_tv")
+    }
+
+    private fun tap(tag: String) {
+        compose.onNodeWithTag(tag).performClick()
         compose.waitForIdle()
     }
 
@@ -108,24 +115,62 @@ class AppFrameTest {
     )
 
     @Test
-    fun theSetupLeadsToTheLoadingScreenAndThenToLiveTv() {
+    fun theSetupLeadsToHome() {
         show(StartScreen.SETUP)
         assertPage("setup")
         run(setupDone)
-        assertPage("loading")
-        run(loadingDone)
-        assertPage("live_tv")
+        assertPage("home")
         assertEquals(listOf("firstContentShown()"), models.appModel.calls)
+        assertEquals(listOf("open()"), models.homeModel.calls)
     }
 
     @Test
-    fun theFirstPartThatIsReadyOpensByItself() {
-        show(StartScreen.SETUP)
-        run(setupDone)
-        run { models.loadingModel.state.update { it.copy(opens = CatalogPart.MOVIES) } }
-        assertPage("movies")
-        back()
+    fun everyMainPageLeadsHomeOverTheMenuAndOverBack() {
+        show(toLive = false)
+        for (entry in listOf("menu_live_tv", "menu_movies")) {
+            tap(entry)
+            tap("menu_home")
+            assertPage("home")
+            tap(entry)
+            back()
+            // Back on Live TV is the screen's, which this stand-in does not have.
+            if (entry == "menu_live_tv") run(live.onBack)
+            assertPage("home")
+        }
+        tap("menu_settings")
+        run(pinCorrect)
+        tap("menu_home")
+        assertPage("home")
+        tap("menu_settings")
+        run(pinCorrect)
+        tap("menu_live_tv")
         assertPage("live_tv")
+        run(live.onBack)
+        assertPage("home")
+    }
+
+    @Test
+    fun homeOpensATopicAMovieTheLoadingScreenAndThePlayer() {
+        lateinit var home: HomeEvents
+        show(screens = Screens(home = { _, events -> home = events }, liveTv = screens.liveTv), toLive = false)
+        run { home.onTopic(list.list) }
+        assertPage("live_tv")
+        assertEquals(listOf("open(${list.list})"), models.liveTvModel.calls)
+        run(live.onBack)
+        run { home.onMovie(MovieId(1)) }
+        assertPage("movie_page")
+        back()
+        assertPage("home")
+        run { home.onLoading() }
+        assertPage("loading")
+        back()
+        assertPage("home")
+        models.liveTvModel.calls.clear()
+        run { home.onPlayer() }
+        assertPage("player")
+        back()
+        assertPage("home")
+        assertEquals(listOf("leave()"), models.liveTvModel.calls)
     }
 
     @Test
@@ -177,7 +222,7 @@ class AppFrameTest {
         run(settingsLoading)
         assertPage("loading")
         back()
-        assertPage("live_tv")
+        assertPage("home")
     }
 
     @Test
@@ -193,15 +238,17 @@ class AppFrameTest {
     }
 
     @Test
-    fun liveTvReloadsAndLeavesTheApp() {
+    fun liveTvReloadsLeadsHomeAndHomeLeavesTheApp() {
         show()
         run(live.onMenu)
         assertPage("live_tv")
         run(live.onLoading)
         assertPage("loading")
         run(loadingDone)
+        run(live.onBack)
+        assertPage("home")
         // Without waiting for the screen afterwards: a finishing activity has none.
-        compose.runOnUiThread(live.onLeaveApp)
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         assertTrue(compose.activity.isFinishing)
     }
 
@@ -238,13 +285,13 @@ class AppFrameTest {
             }
         }
         var size by mutableStateOf(DpSize(1280.dp, 772.dp))
-        models.appModel.start.value = StartScreen.LIVE_TV
         compose.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) {
                 CompositionLocalProvider(LocalVideoArea provides area) { AppFrame(models, screens) }
             }
         }
         compose.waitForIdle()
+        tap("menu_live_tv")
         run(live.onFullScreen)
         // Upright, then beside another app in both directions.
         for (next in listOf(DpSize(800.dp, 1252.dp), DpSize(640.dp, 772.dp), DpSize(800.dp, 600.dp), DpSize(1280.dp, 772.dp))) {
@@ -258,9 +305,9 @@ class AppFrameTest {
     @Test
     fun withoutPanelsThePlayerStopsTheChannelWhenItCloses() {
         val plain = FakeViewModels(features = Feature.entries.toSet() - Feature.PLAYER_PANELS)
-        plain.appModel.start.value = StartScreen.LIVE_TV
         compose.setContent { CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(plain, screens) } }
         compose.waitForIdle()
+        tap("menu_live_tv")
         run(live.onFullScreen)
         run(playerBack)
         assertEquals(listOf("leave()"), plain.liveTvModel.calls)
@@ -294,6 +341,6 @@ class AppFrameTest {
         run(live.onCheckLogin)
         run(pinCorrect)
         run(settingsBack)
-        assertPage("live_tv")
+        assertPage("home")
     }
 }

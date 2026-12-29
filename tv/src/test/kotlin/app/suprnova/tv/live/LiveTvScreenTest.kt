@@ -1,5 +1,6 @@
 package app.suprnova.tv.live
 
+import app.suprnova.tv.frame.toLiveTv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -150,7 +151,7 @@ class LiveTvScreenTest : ScreenChecks() {
 
                 override fun arrange(row: ActionRow, hand: Hand) {
                     ExampleStates.frames.getValue(if (row.screen == "live_empty") "02r" else "02g").setUp(models)
-                    models.appModel.start.value = StartScreen.LIVE_TV
+                    hand.compose.toLiveTv()
                 }
 
                 override fun calls() = models.liveTvModel.calls + models.playerModel.calls

@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The second half of the update test: this version is installed over the one that [UpdateSetUpTest] set up. It opens on Live TV
+ * The second half of the update test: this version is installed over the one that [UpdateSetUpTest] set up. It opens on Home
  * and still has the login, the PIN, the region, the favorites and the history. A channel plays, and Movies shows movies.
  */
 @RunWith(AndroidJUnit4::class)
@@ -29,13 +29,15 @@ class UpdateTest : TabletAppTest(installedPort = portOfTheSetUp()) {
     @Test
     fun everythingIsStillThereAfterTheUpdate() {
         open()
-        waitFor("Live TV without a login or a PIN", LONG) {
+        waitFor("Home without a login or a PIN", LONG) {
             assertFalse("The app asks for the login", sees(R.string.setup_welcome))
             assertFalse("The app asks for a new PIN", sees(R.string.setup_choose_pin_title))
             assertFalse("The app shows the loading screen", sees(R.string.loading_title))
-            channel()() != null
+            sees(R.string.home_recent) && sees(R.string.home_favorites)
         }
-        Log.i("TestResult", "Opened on Live TV with version ${AppDatabase.VERSION} of the database")
+        Log.i("TestResult", "Opened on Home with version ${AppDatabase.VERSION} of the database")
+        waitFor("the new movies on Home", LONG) { sees(R.string.home_movies) }
+        openLiveTv()
         waitFor("the region") { button(Locale("", "DE").displayCountry)() != null }
 
         // The app never shows these two. They were encrypted by the older version.
@@ -46,7 +48,7 @@ class UpdateTest : TabletAppTest(installedPort = portOfTheSetUp()) {
         tap(button(R.string.common_movies))
         waitFor("the wall of the movies") { sees(R.string.movies_recently_added) && movies().isNotEmpty() }
         Log.i("TestResult", "${movies().size} movies on the screen. Requests since the update: ${provider.requests}")
-        tap(button(R.string.common_live_tv))
+        openLiveTv()
 
         openList(R.string.common_favorites, listOf(UPDATE_FAVORITE))
         // The channel watched last comes first.

@@ -33,6 +33,16 @@
     <string name="common_locked_program">Locked program</string>
     <string name="common_more_options">More options for %1$s</string>
     <string name="common_browse_catalog">Browse stored catalog</string>
+    <string name="common_home">Home</string>
+
+    <!-- home -->
+    <string name="home_recent">Last watched channels</string>
+    <string name="home_favorites">Favorite channels</string>
+    <string name="home_topics">Browse live TV</string>
+    <string name="home_movies">New movies</string>
+    <string name="home_loading_title">Your channels and movies are loading</string>
+    <string name="home_loading_text">Home fills as soon as the first ones are here.</string>
+    <string name="home_none">Your provider has no channels and no movies.</string>
 
     <!-- common: formats that join values -->
     <string name="common_two_parts">"%1$s  ·  %2$s"</string>
@@ -381,7 +391,7 @@
     <!-- The time left of a wait, such as 0:30: the minutes, then the two digits of the seconds. -->
     <string name="pin_wait_time">%1$s:%2$s%3$s</string>
     <string name="pin_continue_wait">Continue (%1$s)</string>
-    <string name="pin_unreadable">The stored PIN can’t be read. Restart the device.</string>
+    <string name="pin_unreadable">The stored PIN can’t be read. Restart the device. If that does not help, choose Forgot PIN.</string>
     <string name="pin_prove_text">Enter the username and password of your saved account, %1$s. Then you choose a new PIN.</string>
     <string name="pin_prove_wrong">Wrong username or password.</string>
     <string name="pin_prove_no_answer">No answer from your provider’s server. Check the internet connection and try again.</string>

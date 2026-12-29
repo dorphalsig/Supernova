@@ -10,8 +10,9 @@ import app.suprnova.core.sync.PartState
  * Where the button "Check login and address" shows. The player has its own table of causes, see [problemOf].
  */
 
-/** The problems whose cause can be the login or the address. LOGIN_UNREADABLE joins with "Forgot PIN" (S41). */
-private val LOGIN_PROBLEMS = setOf(SyncProblem.NO_ANSWER, SyncProblem.WRONG_LOGIN, SyncProblem.EXPIRED)
+/** The problems whose cause can be the login or the address. An unreadable login has "Forgot PIN" as the way out. */
+private val LOGIN_PROBLEMS =
+    setOf(SyncProblem.NO_ANSWER, SyncProblem.WRONG_LOGIN, SyncProblem.EXPIRED, SyncProblem.LOGIN_UNREADABLE)
 
 /**
  * The problem that the screen of [part] names with the button, or null. It is that of the part itself, otherwise that of the

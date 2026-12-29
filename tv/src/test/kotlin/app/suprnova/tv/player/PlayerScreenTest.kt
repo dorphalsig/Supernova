@@ -1,5 +1,6 @@
 package app.suprnova.tv.player
 
+import app.suprnova.tv.frame.toLiveTv
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -191,6 +192,8 @@ private class AppOnPlayer : AppUnderTest {
                 else -> PlayerState.Stopped(channel, StopCause.ChannelNotResponding, null)
             },
         )
+        // The stand-in for Live TV opens the player.
+        hand.compose.toLiveTv()
     }
 
     override fun calls() = models.playerModel.calls.toList()

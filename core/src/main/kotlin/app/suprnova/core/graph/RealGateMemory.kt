@@ -14,6 +14,7 @@ import app.suprnova.core.secrets.PinVault
 import app.suprnova.core.secrets.SecretReader
 import app.suprnova.core.storage.Settings
 import app.suprnova.core.storage.UserStore
+import app.suprnova.core.sync.SyncQueue
 import app.suprnova.core.xc.LoginCheck
 import app.suprnova.core.xc.Servers
 import kotlinx.coroutines.flow.first
@@ -36,12 +37,21 @@ internal class RealGateMemory(
     private val users: () -> UserStore,
     private val connections: () -> Connections,
     private val servers: () -> Servers,
+    private val sync: () -> SyncQueue,
     private val sinceBoot: () -> Long,
     private val bootCount: () -> Int,
 ) : GateMemory {
     override suspend fun readPin(): VaultResult<String?> = pins.readPin()
 
-    override suspend fun savePin(pin: String, login: Pair<AccountId, Login>?): Boolean = pins.savePin(pin, login)
+    /**
+     * A login comes with the PIN only if the stored one couldn't be read. It can be read again now, so the lists that failed
+     * without it load again. Only here this is known: a reset may begin without a try of the PIN.
+     */
+    override suspend fun savePin(pin: String, login: Pair<AccountId, Login>?): Boolean {
+        val saved = pins.savePin(pin, login)
+        if (saved && login != null) sync().start(login.first, SyncQueue.Reason.MANUAL)
+        return saved
+    }
 
     override suspend fun savedLogin(account: AccountId): VaultResult<Login?> = secrets.login(account)
 

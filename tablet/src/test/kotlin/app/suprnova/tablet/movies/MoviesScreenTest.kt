@@ -1,5 +1,7 @@
 package app.suprnova.tablet.movies
 
+import app.suprnova.tablet.frame.toLiveTv
+import app.suprnova.core.screens.Page
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -57,7 +59,7 @@ private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
 private fun Screen(models: FakeViewModels) = AppTheme {
     // The frame of the app paints the background.
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        MainNavigation(onMoviesPage = true, withSettings = true, {}, {}, {}) { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}) }
+        MainNavigation(Page.MOVIES, withSettings = true, {}, {}, {}, {}) { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}) }
     }
 }
 
@@ -71,7 +73,6 @@ private fun Frame(models: FakeViewModels) {
 class MoviesScreenTest : ScreenChecks() {
     private fun models(state: MoviesState) = FakeViewModels().also {
         it.moviesModel.state.value = state
-        it.appModel.start.value = StartScreen.LIVE_TV
     }
 
     private fun AndroidComposeUiTest<ComponentActivity>.back() {
@@ -135,7 +136,7 @@ class MoviesScreenTest : ScreenChecks() {
     fun theRailOpensMoviesStopsTheChannelAndComesBackToTheSamePlace() = runAndroidComposeUiTest<ComponentActivity> {
         val models = models(wall(300))
         setContent { Frame(models) }
-        waitForIdle()
+        toLiveTv()
         tap("menu_movies")
         onNodeWithTag("menu_movies").assertIsSelected()
         assertEquals(listOf("leave()"), models.liveTvModel.calls.filter { it == "leave()" })
@@ -149,7 +150,7 @@ class MoviesScreenTest : ScreenChecks() {
         assertEquals(listOf("open()"), models.moviesModel.calls.filter { it == "open()" })
 
         back()
-        onNodeWithTag("page:live_tv").assertExists()
+        onNodeWithTag("page:home").assertExists()
         // A new visit reads again and starts at the top.
         tap("menu_movies")
         assertEquals(listOf("open()", "open()"), models.moviesModel.calls.filter { it == "open()" })
@@ -210,13 +211,12 @@ class MoviesScreenTest : ScreenChecks() {
 private class AppOnMovies : AppUnderTest {
     private val models = FakeViewModels().also {
         ExampleStates.frames.getValue("T9").setUp(it)
-        it.appModel.start.value = StartScreen.LIVE_TV
     }
 
     override val content: @Composable () -> Unit = { Frame(models) }
 
     override fun arrange(row: ActionRow, hand: Hand) {
-        if (row.screen == "live_grid") return
+        if (row.screen == "live_grid") return hand.compose.toLiveTv()
         hand.choose("menu_movies")
         hand.compose.waitForIdle()
         if (row.screen == "movie_languages") {
