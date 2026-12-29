@@ -312,7 +312,7 @@ class SettingsScreenTest : ScreenChecks() {
         onNodeWithTag("forgot_pin").assertDoesNotExist()
         models.pinModel.state.value = PinState.Unreadable
         waitForIdle()
-        onNodeWithText("The stored PIN can’t be read. Restart the device.").assertExists()
+        onNodeWithText("The stored PIN can’t be read. Restart the device. If that does not help, choose Forgot PIN.").assertExists()
         tapOn("key_cancel")
         assertEquals(1, cancelled)
         models.pinModel.state.value = PinState.Correct
