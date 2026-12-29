@@ -43,6 +43,8 @@ private val log = LoggerFactory.getLogger("screens")
 /** The account of the login check, before there is one. */
 private val TEMPORARY = AccountId(0)
 
+private val SERVER_FAULTS = setOf(500, 502, 503, 504)
+
 /** The logic of the setup: the steps of the setup table of the build spec, in one setup pass. Everything runs on main. */
 class RealSetupViewModel(
     private val gate: Gate,
@@ -172,7 +174,7 @@ class RealSetupViewModel(
             is LoginCheck.Right -> save(pass, form, urls, ServerNumber(place + 1), login, result.facts)
             LoginCheck.WrongLogin -> fail { it.refused() }
             LoginCheck.NoAnswer -> if (device.hasNetwork) fail { it.unanswered() } else fail(R.string.common_login_no_network)
-            is LoginCheck.OtherCode -> fail { it.copy(message = Message(R.string.common_login_other_code, listOf(result.code))) }
+            is LoginCheck.OtherCode -> fail { it.copy(message = otherCode(result.code)) }
             is LoginCheck.Expired -> fail { it.copy(message = expired(result.expiresAt)) }
             LoginCheck.TooManyRequests, LoginCheck.NotNow -> fail(R.string.common_login_too_many_requests)
             LoginCheck.LoginUnreadable -> fail(R.string.common_login_not_stored)
@@ -236,6 +238,12 @@ class RealSetupViewModel(
             field.copy(marked = true, error = if (i == addresses.lastIndex) Message(R.string.common_login_no_answer) else null)
         },
     )
+
+    /** Codes of a fault in the server. Other codes above 500 are no such sign: a provider answers a wrong password with 513. */
+    private fun otherCode(code: Int): Message {
+        val text = if (code in SERVER_FAULTS) R.string.common_login_server_problem else R.string.common_login_other_code
+        return Message(text, listOf(code))
+    }
 
     private fun expired(at: Long?): Message = if (at == null) {
         Message(R.string.common_login_expired)

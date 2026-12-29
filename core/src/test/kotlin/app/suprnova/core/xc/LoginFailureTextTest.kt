@@ -57,6 +57,15 @@ class LoginFailureTextTest : ServersTestBase() {
     }
 
     @Test
+    fun aFaultOfTheServerDoesNotSendTheUserToTheLogin() {
+        for (code in listOf(500, 502, 503, 504)) {
+            provider.reset()
+            provider.fail(Fault.Status(code), Endpoint.LOGIN)
+            assertEquals(listOf("The server has a problem (code $code). Try again later."), textsAt(provider.address))
+        }
+    }
+
+    @Test
     fun aServerThatIsNotReachedMayBeBlockedByTheNetwork() {
         for (address in listOf(provider.unknownNameAddress, provider.refusedAddress)) {
             assertEquals(listOf("No server answers at this address. Your network or its DNS may block it."), textsAt(address))
