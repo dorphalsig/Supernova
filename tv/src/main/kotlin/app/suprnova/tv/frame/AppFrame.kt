@@ -272,7 +272,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         page = current,
                         onHome = { if (current == Page.HOME) close() else leaveFor { rules.openHome(liveTv) } },
                         onLiveTv = { if (current == Page.LIVE_TV) close() else leaveFor { rules.openLiveTv() } },
-                        onMovies = { if (current == Page.MOVIES) close() else leaveFor { rules.openMovies(liveTv) } },
+                        onMovies = { if (current == Page.MOVIES) close() else leaveFor { rules.openMovies(liveTv.takeIf { current == Page.LIVE_TV }) } },
                         onSettings = { openSettings(atRegions = false) },
                         onClose = ::close,
                     )

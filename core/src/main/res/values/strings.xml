@@ -33,6 +33,15 @@
     <string name="common_browse_catalog">Browse stored catalog</string>
     <string name="common_home">Home</string>
 
+    <!-- home -->
+    <string name="home_recent">Last watched channels</string>
+    <string name="home_favorites">Favorite channels</string>
+    <string name="home_topics">Browse live TV</string>
+    <string name="home_movies">New movies</string>
+    <string name="home_loading_title">Your channels and movies are loading</string>
+    <string name="home_loading_text">Home fills as soon as the first ones are here.</string>
+    <string name="home_none">Your provider has no channels and no movies.</string>
+
     <!-- common: formats that join values -->
     <string name="common_two_parts">"%1$s  ·  %2$s"</string>
     <string name="common_number_name">"%1$s  %2$s"</string>

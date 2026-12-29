@@ -164,8 +164,9 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                             withSettings = Feature.SETTINGS in models.features,
                             onHome = {},
                             onLiveTv = { rules.openLiveTv() },
-                            onMovies = { rules.openMovies(liveTv) },
-                            onSettings = { rules.openSettings(liveTv, atRegions = false) },
+                            // Live TV was left on the way to Home, here and for Settings.
+                            onMovies = { rules.openMovies(null) },
+                            onSettings = { rules.openSettings(null, atRegions = false) },
                         ) {
                             screens.home(
                                 model,

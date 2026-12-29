@@ -34,7 +34,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -45,9 +44,9 @@ import app.suprnova.core.R
 import app.suprnova.core.common.Feature
 import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.hasLoginProblem
-import app.suprnova.core.screens.problemText
 import app.suprnova.core.screens.LoadingViewModel
-import app.suprnova.core.screens.numberText
+import app.suprnova.core.screens.partName
+import app.suprnova.core.screens.partText
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
 import app.suprnova.tv.frame.AppButton
@@ -103,16 +102,16 @@ fun LoadingScreen(model: LoadingViewModel, features: Set<Feature>, onLiveTv: () 
 
 @Composable
 private fun Line(part: CatalogPart, state: PartState, onRetry: () -> Unit, focus: Modifier) {
-    val (name, tag) = when (part) {
-        CatalogPart.CHANNELS -> R.string.loading_channels to "line_channels"
-        CatalogPart.MOVIES -> R.string.loading_movies to "line_movies"
-        CatalogPart.SERIES -> R.string.loading_series to "line_series"
-        CatalogPart.GUIDE -> R.string.loading_guide to "line_guide"
+    val tag = when (part) {
+        CatalogPart.CHANNELS -> "line_channels"
+        CatalogPart.MOVIES -> "line_movies"
+        CatalogPart.SERIES -> "line_series"
+        CatalogPart.GUIDE -> "line_guide"
     }
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(name), Modifier.testTag(tag), style = AppText.Row.copy(lineHeight = AppText.Label.lineHeight), color = AppColors.Text)
+        Text(partName(part), Modifier.testTag(tag), style = AppText.Row.copy(lineHeight = AppText.Label.lineHeight), color = AppColors.Text)
         Spacer(Modifier.width(16.dp))
-        Text(status(part, state), Modifier.weight(1f), style = AppText.Body, color = AppColors.SecondText, textAlign = TextAlign.End)
+        Text(partText(part, state), Modifier.weight(1f), style = AppText.Body, color = AppColors.SecondText, textAlign = TextAlign.End)
         if (state is PartState.Failed) {
             Spacer(Modifier.width(12.dp))
             AppButton(stringResource(R.string.common_retry), onRetry, Modifier.testTag("retry").then(focus))
@@ -120,27 +119,6 @@ private fun Line(part: CatalogPart, state: PartState, onRetry: () -> Unit, focus
     }
     Spacer(Modifier.height(8.dp))
     Bar(state)
-}
-
-/** The status of a line. A part that loads says how much is stored, as soon as anything is. */
-@Composable
-private fun status(part: CatalogPart, state: PartState): String {
-    if (state !is PartState.Loading || state.stored == 0) return stringResource(statusText(state))
-    val soFar = when (part) {
-        CatalogPart.CHANNELS -> R.plurals.loading_channels_so_far
-        CatalogPart.MOVIES -> R.plurals.loading_movies_so_far
-        CatalogPart.SERIES -> R.plurals.loading_series_so_far
-        CatalogPart.GUIDE -> R.plurals.loading_guide_so_far
-    }
-    return pluralStringResource(soFar, state.stored, numberText(state.stored))
-}
-
-private fun statusText(state: PartState): Int = when (state) {
-    PartState.Waiting -> R.string.loading_waiting
-    PartState.WaitingForPlayback -> R.string.loading_waiting_playback
-    is PartState.Loading -> R.string.common_loading
-    PartState.Done -> R.string.loading_done
-    is PartState.Failed -> problemText(state.problem)
 }
 
 /** Full when the part is done. While it loads, a piece moves along, because nobody knows how much is still to come. */
