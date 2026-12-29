@@ -63,14 +63,15 @@ private val XMLTV_STARTS = listOf("<?xml", "<tv", "<!DOCTYPE tv", "<!--")
  *
  * @param savedLogin `SecretReader.login`
  * @param client the client for the provider
- * @param marks `Addresses.marks`
+ * @param marks `Addresses.marks` with the given login in place of the saved one. A login that is saved while an answer
+ * comes must not change what is searched for in it (#297)
  * @param allowTyped `HostList.allowTyped`, for an address that is not saved yet
  */
 class RealXcApi(
     private val savedLogin: suspend (AccountId) -> VaultResult<Login?>,
     private val client: () -> OkHttpClient,
     private val servers: Servers,
-    private val marks: suspend (AccountId) -> Marks,
+    private val marks: suspend (AccountId, Login) -> Marks,
     private val allowTyped: (String) -> AutoCloseable,
     private val network: CoroutineDispatcher,
 ) : XcApi {
@@ -103,7 +104,7 @@ class RealXcApi(
         val url = api(server.url, login, action)?.apply { category?.let { addQueryParameter("category_id", it) } }?.build()
         log.info("Reading list {} of account {}", type, account.value)
         val result = request(permit, url, { servers.noAnswer(account, server, it) }) { source ->
-            readEntries(source, account, type, category.orEmpty(), onBatch)
+            readEntries(source, type, category.orEmpty(), { marks(account, login) }, onBatch)
         }
         if (result is ListResult.Complete) {
             log.info("Read list {}: {} entries, {} skipped", type, result.value.delivered, result.value.skipped)
@@ -152,7 +153,7 @@ class RealXcApi(
                 val root = Json.parseToJsonElement(source.readUtf8()) as? JsonObject ?: return@request null
                 // Such as the answer to a rejected login. Nothing empty may be kept for it.
                 if ("info" !in root && "movie_data" !in root) return@request null
-                ListResult.Complete(movieDetailsOf(root, marks(account)::of))
+                ListResult.Complete(movieDetailsOf(root, marks(account, login)::of))
             }
         }
 
@@ -274,11 +275,11 @@ class RealXcApi(
     }
 
     private suspend fun readEntries(
-        source: BufferedSource, account: AccountId, type: ListType, requested: String,
+        source: BufferedSource, type: ListType, requested: String, prepare: suspend () -> Marks,
         onBatch: suspend (List<ProviderEntry>) -> Unit,
     ): ListResult<ListSummary>? {
         val elements = elements(source) ?: return null
-        val marks = marks(account)
+        val marks = prepare()
         var batch = ArrayList<ProviderEntry>(Tunables.BATCH)
         var ids = LongArray(Tunables.BATCH)
         var count = 0

@@ -58,7 +58,7 @@ class ListMemoryTest : ServersTestBase() {
             permit.calls.set("requests", client)
             val fakeServers = FakeServers()
             fakeServers.calls.set("inUse", ServerAddress(ServerNumber(1), server.url("/").toString()))
-            val api = RealXcApi(secrets::login, { client }, fakeServers, { Marks { it } }, { AutoCloseable {} }, Dispatchers.IO)
+            val api = RealXcApi(secrets::login, { client }, fakeServers, { _, _ -> Marks { it } }, { AutoCloseable {} }, Dispatchers.IO)
             val before = used()
             var most = 0L
             var read = 0
