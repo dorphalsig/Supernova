@@ -82,6 +82,7 @@ data class GuideNames(val xmltvId: String, val names: List<String>)          // 
 interface DeviceFacts {                                                    // what the parts ask Android about the device
     val type: DeviceType
     val country: String                                                    // ISO code of the device's region. "" if unknown
+    val languages: List<String>                                            // Locale.language of each language in the device's settings, in their order. Read anew each time
     val totalMemory: Long                                                  // bytes, ActivityManager.MemoryInfo.totalMem
     val hasNetwork: Boolean                                                // ConnectivityManager has an active network
     val appVersion: String                                                 // ends in "-test" in a test build

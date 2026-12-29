@@ -14,6 +14,9 @@ class RealDeviceFacts(private val context: Context) : DeviceFacts {
 
     override val country: String get() = context.resources.configuration.locales[0].country
 
+    override val languages: List<String>
+        get() = context.resources.configuration.locales.let { locales -> List(locales.size()) { locales[it].language } }
+
     override val totalMemory: Long
         get() {
             val info = ActivityManager.MemoryInfo()

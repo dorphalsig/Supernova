@@ -3,6 +3,7 @@ package app.suprnova.core.graph
 import android.content.Context
 import android.os.Process
 import app.suprnova.core.catalog.ChannelRulesMaker
+import app.suprnova.core.catalog.MovieLanguages
 import app.suprnova.core.catalog.MovieTitles
 import app.suprnova.core.catalog.NameIndexMaker
 import app.suprnova.core.catalog.ReferenceReader
@@ -137,6 +138,7 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     val publicFiles: PublicFiles by lazy { publicFilesPart(this) }
     val xmltvReader: XmltvReader by lazy { xmltvReaderPart(this) }
     val movieTitles: MovieTitles by lazy { movieTitlesPart(this) }
+    val movieLanguages: MovieLanguages by lazy { movieLanguagesPart(this) }
     val catalogStore: CatalogStore by lazy { catalogStorePart(this) }
     val movieStore: MovieStore by lazy { movieStorePart(this) }
     val titleStore: TitleStore by lazy { titleStorePart(this) }

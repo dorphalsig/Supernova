@@ -2,6 +2,7 @@ package app.suprnova.core.parts
 
 import app.suprnova.core.catalog.MovieName
 import app.suprnova.core.catalog.MovieTitles
+import app.suprnova.core.catalog.MovieLanguages
 import app.suprnova.core.catalog.ChannelReference
 import app.suprnova.core.catalog.ChannelRules
 import app.suprnova.core.catalog.ChannelRulesMaker
@@ -55,6 +56,11 @@ class FakeNameIndexMaker(val calls: Calls = Calls()) : NameIndexMaker {
 class FakeSportRules(val calls: Calls = Calls()) : SportRules {
     override fun find(title: String, genres: List<String>, channel: String, country: String?, description: String): Sport? =
         calls.answer("find", title, genres, channel, country, description)
+}
+
+class FakeMovieLanguages(val calls: Calls = Calls()) : MovieLanguages {
+    override fun of(mark: String?, category: String): String = calls.answer("of", mark, category)
+    override fun own(deviceLanguages: List<String>): List<String> = calls.answer("own", deviceLanguages)
 }
 
 class FakeMovieTitles(val calls: Calls = Calls()) : MovieTitles {

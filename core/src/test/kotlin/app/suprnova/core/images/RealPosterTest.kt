@@ -95,6 +95,7 @@ class RealPosterTest {
 
     private val device = object : DeviceFacts {
         override val type = DeviceType.TV
+        override val languages: List<String> get() = listOf("en")
         override val country = "DE"
         override val totalMemory = 1L
         override val hasNetwork get() = online
