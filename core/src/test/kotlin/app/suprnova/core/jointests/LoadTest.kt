@@ -106,6 +106,56 @@ class LoadTest {
     /** The network may break off too, so this says nothing about the provider. */
     @Test fun aListThatBreaksOffBesideAPosterLoadsAgain() = assertFalse(loadSeriesBesideAPoster(0))
 
+    /** Issue 306: the channel came first, so it was not refused. Returns whether the app noted that catalog requests count. */
+    private fun loadBesideAChannel(code: Int): Boolean {
+        rig.loadOnce()
+        rig.tune(rig.channels().first())
+        rig.untilPlaying()
+        rig.provider.catalogCounts = true
+        rig.provider.refusalCode = code
+        rig.queue.start(rig.account, Reason.MANUAL)
+        val parts = listOf(CatalogPart.CHANNELS, CatalogPart.MOVIES, CatalogPart.SERIES)
+        rig.until("the lists wait for the end of playback") { rig.provider.refused.isNotEmpty() && rig.line(CatalogPart.CHANNELS) == PartState.WaitingForPlayback }
+        val refused = rig.provider.refused.size
+        rig.tuner.step(up = true)
+        rig.untilPlaying("the next channel plays")
+        rig.letRun(5_000)
+        assertEquals("nobody asks while a channel plays", refused, rig.provider.refused.size)
+        assertTrue(rig.queue.status.value.running)
+
+        rig.tuner.stop()
+        rig.untilLoaded()
+        assertEquals(parts.map { PartState.Done }, parts.map(rig::line))
+        // Without an answer the address is in doubt, which asks for one more.
+        assertEquals("the same round", if (code == 0) 3 else 2, rig.loginChecks())
+        return rig.catalogCounts()
+    }
+
+    @Test fun listsThatAreRefusedBesideAChannelWaitForItsEndAndThatIsNoted() = assertTrue(loadBesideAChannel(403))
+
+    @Test fun listsThatAreOneRequestTooManyBesideAChannelWaitForItsEndAndThatIsNoted() = assertTrue(loadBesideAChannel(429))
+
+    @Test fun listsThatBreakOffBesideAChannelWaitForItsEnd() = assertFalse(loadBesideAChannel(0))
+
+    /** The channel starts while the movies load and the series still have to. */
+    @Test
+    fun aChannelThatStartsBetweenTwoListsCostsNoList() {
+        slowLists(Endpoint.MOVIES, millis = 1_500)
+        slowLists(Endpoint.SERIES, millis = 1_500)
+        rig.queue.start(rig.account, Reason.FIRST_LOAD)
+        rig.until("the channels are there") { rig.line(CatalogPart.CHANNELS) == PartState.Done }
+        rig.tune(rig.channels().first())
+        rig.untilPlaying()
+        rig.provider.catalogCounts = true
+        rig.until("the checks of the lists are refused") { rig.provider.refused.isNotEmpty() }
+        rig.until("they wait") { PartState.WaitingForPlayback in rig.queue.status.value.parts.values }
+        assertTrue(rig.tuner.state.value is PlayerState.Playing)
+        rig.tuner.stop()
+        rig.untilLoaded()
+        assertEquals(listOf(PartState.Done, PartState.Done), listOf(rig.line(CatalogPart.MOVIES), rig.line(CatalogPart.SERIES)))
+        assertTrue(rig.catalogCounts())
+    }
+
     @Test
     fun ifCatalogRequestsCountTheChannelPlaysAtTheSecondTryAndTheLoadGoesOnAfterwards() {
         firstLoadUpToMovies()

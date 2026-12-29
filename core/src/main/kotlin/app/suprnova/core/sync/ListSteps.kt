@@ -23,9 +23,12 @@ import app.suprnova.core.xc.Servers
 import app.suprnova.core.xc.XcApi
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 
@@ -79,19 +82,42 @@ internal class ListSteps(
     override suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult {
         val account = checkNotNull(step.account)
         val permit = connections.openForSync(account, onScreen = false) ?: return StepResult.Failed(SyncProblem.NOT_NOW)
-        return Line(account, permit).use {
+        val report = Report(progress)
+        return Line(account, permit, report::waits).use {
             val categoryType = CATEGORY_TYPES[step.step]
             when {
                 step.step == SyncStep.LOGIN_CHECK -> checkLogin(it, account)
                 categoryType != null -> readCategories(it, account, categoryType)
-                step.step == SyncStep.CHANNELS -> providerTurns.channels(account) { readList(it, account, ListType.LIVE, progress) }
-                else -> readList(it, account, LIST_TYPES.getValue(step.step), progress)
+                step.step == SyncStep.CHANNELS -> providerTurns.channels(account) { readList(it, account, ListType.LIVE, report::counts) }
+                else -> readList(it, account, LIST_TYPES.getValue(step.step), report::counts)
             }
         }
     }
 
-    /** The permit of a step. A step can give it back and get a new one for a later request. */
-    private inner class Line(private val account: AccountId, private var permit: Permit) : AutoCloseable {
+    /** Puts together what the reader and the requests of a step report. */
+    private class Report(private val progress: (StepProgress) -> Unit) {
+        private var last = StepProgress(0)
+
+        @Synchronized
+        fun counts(counts: StepProgress) = show(counts.copy(waitsForPlayback = last.waitsForPlayback))
+
+        @Synchronized
+        fun waits(forPlayback: Boolean) {
+            if (forPlayback != last.waitsForPlayback) show(last.copy(waitsForPlayback = forPlayback))
+        }
+
+        private fun show(next: StepProgress) {
+            last = next
+            progress(next)
+        }
+    }
+
+    /**
+     * The permit of a step. A step can give it back and get a new one for a later request.
+     *
+     * @param waits is told whether the step waits for the end of playback
+     */
+    private inner class Line(private val account: AccountId, private var permit: Permit, private val waits: (Boolean) -> Unit) : AutoCloseable {
         @Volatile
         private var givenBack = false
 
@@ -100,13 +126,26 @@ internal class ListSteps(
             while (givenBack) {
                 val next = connections.openForSync(account, onScreen = false)
                 if (next == null) {
-                    connections.catalogFree(account).first { it }
+                    waiting { connections.catalogFree(account).first { it } }
                 } else {
                     permit = next
                     givenBack = false
                 }
             }
             return permit
+        }
+
+        /** Runs [work], which waits for a turn or a permit, and tells meanwhile whether a channel is the reason. */
+        suspend fun <T> waiting(work: suspend () -> T): T = coroutineScope {
+            val watcher = launch {
+                combine(connections.playbackActive, connections.catalogFree(account)) { playing, free -> playing && !free }.collect { waits(it) }
+            }
+            try {
+                work()
+            } finally {
+                watcher.cancel()
+                waits(false)
+            }
         }
 
         /** Any thread may call it. */
@@ -129,19 +168,21 @@ internal class ListSteps(
         private val turn = providerTurns.Turn(account, type)
         private var wasRefused = false
 
-        /** The limit of the account while screens may not ask, and nobody knows yet whether that helps. */
-        private var limitOnTrial: Int? = null
-        private var triedApart = false
+        /** The limit of the account is 1 for now, and nobody knows yet whether that helps. */
+        private var onTrial = false
 
         suspend fun <T> use(work: suspend (Tries) -> T): T = try {
             work(this)
         } finally {
             turn.close()
-            limitOnTrial?.let { connections.setLimit(account, it, catalogCounts = false) }
+            // Playback may have found out in the meantime that requests count.
+            if (onTrial) withContext(NonCancellable) {
+                accounts().account(account).first()?.let { connections.setLimit(account, it.maxConnections, it.catalogCounts) }
+            }
         }
 
         suspend fun permit(): Permit {
-            turn.take(onWait = line::giveBack)
+            turn.take(onWait = line::giveBack, waiting = { line.waiting(it) })
             return line.permit()
         }
 
@@ -153,20 +194,19 @@ internal class ListSteps(
 
         /** True: the request may be sent again with the next [permit]. */
         suspend fun mayTryAgain(permit: Permit, problem: SyncProblem): Boolean {
-            val again = turn.failedBesideAnother(problem) || keepScreensAway(permit, problem)
+            val again = turn.failedBesideAnother(problem) || keepOthersAway(permit, problem)
             if (again && problem in REFUSALS) wasRefused = true
             return again
         }
 
-        private suspend fun keepScreensAway(permit: Permit, problem: SyncProblem): Boolean {
-            if (triedApart || problem !in NOT_BESIDE_OTHERS || !permit.wasBesideOthers || !permit.isOpen) return false
-            val stored = accounts().account(account).first()?.takeIf { !it.catalogCounts } ?: return false
-            log.info("A request of account {} failed beside one of a screen: {}. It is sent again alone", account.value, problem)
-            triedApart = true
+        /** Closes the permits of the screens. A channel keeps its own, so the next [permit] comes after it has ended. */
+        private suspend fun keepOthersAway(permit: Permit, problem: SyncProblem): Boolean {
+            if (problem !in NOT_BESIDE_OTHERS || !permit.wasBesideOthers || !permit.isOpen) return false
+            log.info("A request of account {} failed beside a screen or a channel: {}. It is sent again alone", account.value, problem)
             line.giveBack()
             turn.close()
-            limitOnTrial = stored.maxConnections
-            connections.setLimit(account, stored.maxConnections, catalogCounts = true)
+            onTrial = true
+            connections.setLimit(account, 1, catalogCounts = true)
             return true
         }
 
@@ -174,7 +214,7 @@ internal class ListSteps(
             if (!wasRefused) return
             val stored = accounts().account(account).first()?.takeIf { !it.catalogCounts } ?: return
             log.info("Catalog requests count towards the connections of account {}", account.value)
-            limitOnTrial = null
+            onTrial = false
             connections.setLimit(account, stored.maxConnections, catalogCounts = true)
             withContext(NonCancellable) { accounts().saveCatalogCounts(account, true) }
         }

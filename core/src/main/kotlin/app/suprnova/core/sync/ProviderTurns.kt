@@ -47,14 +47,15 @@ internal class ProviderTurns {
     inner class Turn(private val account: AccountId, private val type: ListType) : AutoCloseable {
         private var beside = false
 
-        /** Waits for the turn, unless it is still held. [onWait] is called if that takes time. */
-        suspend fun take(onWait: () -> Unit) {
+        /** Waits for the turn, unless it is still held. [onWait] is called if that takes time, and [waiting] runs the wait. */
+        suspend fun take(onWait: () -> Unit, waiting: suspend (wait: suspend () -> Unit) -> Unit) {
             if (this in state.value.running) return
             if (!state.value.mayStart(this)) {
                 onWait()
                 state.update { it.copy(waiting = it.waiting + this) }
                 try {
-                    state.first { it.mayStart(this) }
+                    // Asked again, because another one can be faster until the wait has ended. From here on nothing suspends.
+                    while (!state.value.mayStart(this)) waiting { state.first { it.mayStart(this) } }
                 } finally {
                     state.update { it.copy(waiting = it.waiting - this) }
                 }

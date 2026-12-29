@@ -62,6 +62,7 @@ internal class StatusRules(
             open.isEmpty() -> null
             round.waitsForPlayback && open.none { it in round.running } && open.any { it.step in PROVIDER_STEPS || it.step == SyncStep.SORT_CHANNELS } ->
                 PartState.WaitingForPlayback
+            round.progress[part]?.waitsForPlayback == true && open.any { it in round.running } -> PartState.WaitingForPlayback
             round.begun.any { partOf(it.step) == part } -> {
                 val progress = round.progress[part] ?: StepProgress(0)
                 val sorting = part == CatalogPart.CHANNELS && round.running.any { it.step == SyncStep.SORT_CHANNELS }
