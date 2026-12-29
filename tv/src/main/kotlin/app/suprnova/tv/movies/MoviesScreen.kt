@@ -79,7 +79,7 @@ import app.suprnova.tv.player.ProgressRing
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-private val CARD_WIDTH = 124.dp
+internal val PosterWidth = 124.dp
 private val PICTURE_HEIGHT = 186.dp
 private val GAP = 20.dp
 private const val NONE_YET = -1L
@@ -322,7 +322,7 @@ private fun Wall(
     Column(Modifier.padding(top = 8.dp)) {
         Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
         LazyVerticalGrid(
-            columns = GridCells.FixedSize(CARD_WIDTH),
+            columns = GridCells.FixedSize(PosterWidth),
             modifier = Modifier.padding(top = 16.dp).fillMaxSize(),
             state = grid,
             contentPadding = PaddingValues(bottom = 27.dp),
@@ -335,7 +335,7 @@ private fun Wall(
                 // A surface of the TV library, because it takes the focus in every input mode.
                 Surface(
                     onClick = { onMovie(card.movie) },
-                    modifier = Modifier.testTag("movie_${index + 1}").width(CARD_WIDTH)
+                    modifier = Modifier.testTag("movie_${index + 1}").width(PosterWidth)
                         .then(if (id == target) Modifier.focusRequester(place.cards) else Modifier)
                         .onFocusChanged {
                             focused = it.isFocused
@@ -393,19 +393,20 @@ private fun LoadMore(grid: LazyGridState, state: MoviesState, model: MoviesViewM
     }
 }
 
-/** The picture with the title below it, and below that the year and the mark. */
+/** The picture with the title below it, and below that the year and the mark, which [withFacts] leaves out. */
 @Composable
-private fun Poster(card: MovieCard, focused: Boolean) {
+internal fun Poster(card: MovieCard, focused: Boolean, withFacts: Boolean = true) {
     Column {
         val shape = RoundedCornerShape(8.dp)
-        Box(Modifier.size(CARD_WIDTH, PICTURE_HEIGHT).clip(shape)) {
-            LocalPoster.current.Show(card.poster, Modifier.size(CARD_WIDTH, PICTURE_HEIGHT))
+        Box(Modifier.size(PosterWidth, PICTURE_HEIGHT).clip(shape)) {
+            LocalPoster.current.Show(card.poster, Modifier.size(PosterWidth, PICTURE_HEIGHT))
             if (focused) Box(Modifier.matchParentSize().border(3.dp, AppColors.Focus, shape))
         }
         Text(
             card.name.title, Modifier.padding(top = 8.dp), color = AppColors.Text, style = AppText.Label,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
+        if (!withFacts) return@Column
         val year = card.year?.toString()
         val mark = card.name.mark
         val second = if (year != null && mark != null) stringResource(R.string.common_two_parts, year, mark) else year ?: mark.orEmpty()

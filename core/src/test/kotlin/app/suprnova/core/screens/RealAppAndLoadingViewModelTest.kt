@@ -2,13 +2,11 @@ package app.suprnova.core.screens
 
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AccountStatus
-import app.suprnova.core.common.ListType
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.SettingName
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeAccountStore
-import app.suprnova.core.parts.FakeCatalogStore
 import app.suprnova.core.parts.FakeConnections
 import app.suprnova.core.parts.FakeGate
 import app.suprnova.core.parts.FakeLiveStore
@@ -35,7 +33,6 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -74,7 +71,7 @@ class RealAppAndLoadingViewModelTest {
 
     // An app that was updated keeps its old row about the notice, also with 0: the notice was never seen.
     @Test fun afterTheSetupLiveTvOpensAndTheLoadGoesOn() = app { model ->
-        assertEquals(StartScreen.LIVE_TV, model.start.value)
+        assertEquals(StartScreen.HOME, model.start.value)
         assertFalse("deleteUnfinished" in calls.names())
         model.firstContentShown()
         runCurrent()
@@ -136,59 +133,6 @@ class RealAppAndLoadingViewModelTest {
         assertFalse(model.state.value.canStart)
     }
 
-    private fun TestScope.moviesStored(count: Int) {
-        status.value = status(mapOf(CatalogPart.MOVIES to PartState.Loading(count)))
-        runCurrent()
-    }
-
-    private fun TestScope.channelsSorted() {
-        topics.value = listOf(TopicRow(ChannelList.All(emptyList()), 12))
-        runCurrent()
-    }
-
-    @Test fun theFirstPartWithSomethingToShowOpensByItself() = loading { model ->
-        moviesStored(0)
-        assertNull(model.state.value.opens)
-        moviesStored(500)
-        assertEquals(CatalogPart.MOVIES, model.state.value.opens)
-        channelsSorted()
-        assertEquals("the page that opens does not change", CatalogPart.MOVIES, model.state.value.opens)
-    }
-
-    @Test fun aShortMovieListOpensMoviesAndAnEmptyOneDoesNot() = listOf(3 to CatalogPart.MOVIES, 0 to null).forEach { (movies, opens) ->
-        calls.set("counts", mapOf(ListType.MOVIE to movies))
-        status.value = status(mapOf(CatalogPart.MOVIES to PartState.Waiting))
-        loading { model ->
-            status.value = status(mapOf(CatalogPart.MOVIES to PartState.Done))
-            runCurrent()
-            assertEquals(opens, model.state.value.opens)
-        }
-    }
-
-    @Test fun sortedChannelsOpenIfTheyAreFirst() = loading { model ->
-        channelsSorted()
-        moviesStored(500)
-        assertEquals(CatalogPart.CHANNELS, model.state.value.opens)
-    }
-
-    @Test fun nothingOpensByItselfForAUserWhoLooksAtTheProgress() {
-        topics.value = listOf(TopicRow(ChannelList.All(emptyList()), 12))
-        loading { model ->
-            moviesStored(500)
-            assertNull(model.state.value.opens)
-        }
-    }
-
-    @Test fun whoWaitsForTheChannelsIsNotLedToMoviesThatWereThereBefore() {
-        status.value = status(mapOf(CatalogPart.MOVIES to PartState.Loading(500)))
-        loading { model ->
-            moviesStored(1_000)
-            assertNull(model.state.value.opens)
-            channelsSorted()
-            assertEquals(CatalogPart.CHANNELS, model.state.value.opens)
-        }
-    }
-
     @Test fun retryLoadsThePartAgain() = loading { model ->
         model.retry(CatalogPart.SERIES)
         assertEquals(listOf<Any?>(AccountId(5), CatalogPart.SERIES), calls.made.single { it.first == "retry" }.second)
@@ -209,7 +153,7 @@ class RealAppAndLoadingViewModelTest {
 
     private fun loading(block: suspend TestScope.(LoadingViewModel) -> Unit) = runTest(main) {
         val model = RealLoadingViewModel(
-            FakeGate(calls), settings, FakeLiveStore(calls), FakeSyncQueue(calls), FakeCatalogStore(calls),
+            FakeGate(calls), settings, FakeLiveStore(calls), FakeSyncQueue(calls),
         )
         runCurrent()
         block(model)

@@ -124,8 +124,16 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
         activity = ActivityScenario.launch<Activity>(icon).also { it.onActivity { shown -> assertTrue("$shown", shown is TabletActivity) } }
     }
 
-    /** From the login over the PIN and the first load to the channels of Live TV. */
+    /** From the login over the PIN, Home and the first load to the channels of Live TV. */
     protected fun setUp() {
+        logIn()
+        // The topics show on Home once the channels are sorted, so Live TV has them at once.
+        waitFor("the topics on Home", LONG) { sees(R.string.home_topics) }
+        openLiveTv()
+    }
+
+    /** The login and the PIN. Home opens at once and fills by itself. */
+    protected fun logIn() {
         type(text(R.string.common_server_address), provider.address)
         type(text(R.string.common_username), FakeProvider.USER)
         type(text(R.string.common_password), FakeProvider.PASSWORD)
@@ -133,14 +141,25 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
         tap(button(R.string.common_continue))
         for (title in listOf(R.string.setup_choose_pin_title, R.string.setup_repeat_pin_title)) {
             waitFor("\"${text(title)}\"") { sees(title) }
-            "1234".forEach { tap(button(it.toString())) }
+            enterPin()
         }
-        openLiveTv()
+        waitForHome()
     }
 
-    /** During the first load, the first part that is ready opens by itself. That can be Movies, so Live TV is chosen in the menu. */
+    /** The PIN 1234, on the number pad of the setup and of the PIN prompt. */
+    protected fun enterPin() = "1234".forEach { tap(button(it.toString())) }
+
+    /** Home shows, with a row or with what it says while there is none. */
+    protected fun waitForHome() = waitFor("Home", LONG) { onHome() }
+
+    /** Whether Home shows. Its title is no sign, because the entry of the menu has the same name on every main page. */
+    protected fun onHome(): Boolean = listOf(
+        R.string.home_recent, R.string.home_favorites, R.string.home_topics, R.string.home_movies,
+        R.string.home_loading_title, R.string.home_none,
+    ).any(::sees)
+
+    /** Chooses Live TV in the menu of a main page. */
     protected fun openLiveTv() {
-        waitFor("the menu of a main page", LONG) { button(R.string.common_live_tv)() != null }
         tap(button(R.string.common_live_tv))
         waitFor("the channels of Live TV", LONG) { channel()() != null }
     }

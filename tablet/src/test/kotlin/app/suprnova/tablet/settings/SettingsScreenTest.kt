@@ -1,5 +1,7 @@
 package app.suprnova.tablet.settings
 
+import app.suprnova.tablet.frame.toLiveTv
+import app.suprnova.core.screens.Page
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -110,7 +112,7 @@ private fun Themed(content: @Composable () -> Unit) = AppTheme {
 /** Settings inside the menu, as the frame of the app draws it. */
 @Composable
 private fun Settings(models: FakeViewModels) = Themed {
-    MainNavigation(false, withSettings = true, {}, {}, {}, onSettingsPage = true) {
+    MainNavigation(Page.SETTINGS, withSettings = true, {}, {}, {}, {}) {
         SettingsScreen(models.settingsModel, startAtRegions = false, onLoading = {}, onBack = {})
     }
 }
@@ -195,11 +197,23 @@ class SettingsScreenTest : ScreenChecks() {
     private class Frame : AppUnderTest {
         val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.NOTHING }
         private var row: ActionRow? = null
+        private var toLoading = false
 
         override val content: @Composable () -> Unit = {
             CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
                 val screens = remember {
-                    Screens(pin = { model, correct, cancel -> PinPrompt(answering(model), correct, cancel) })
+                    val home = Screens().home
+                    Screens(
+                        pin = { model, correct, cancel -> PinPrompt(answering(model), correct, cancel) },
+                        // The stored catalog is not read yet, so the user opens the loading screen from Home.
+                        home = { model, events ->
+                            home(model, events)
+                            LaunchedEffect(Unit) {
+                                if (toLoading) events.onLoading()
+                                toLoading = false
+                            }
+                        },
+                    )
                 }
                 AppFrame(models, screens)
             }
@@ -222,16 +236,21 @@ class SettingsScreenTest : ScreenChecks() {
                     if (row.condition != "LOGIN_UNREADABLE") return@let refused
                     refused.copy(parts = refused.parts + (CatalogPart.CHANNELS to PartState.Failed(SyncProblem.LOGIN_UNREADABLE)))
                 }
-                models.appModel.start.value = StartScreen.SETUP
-                hand.compose.waitForIdle()
-                models.setupModel.state.value = SetupState.Finished
+                toLoading = true
+                models.appModel.start.value = StartScreen.HOME
                 hand.compose.waitForIdle()
                 if (row.screen == "loading") return
                 hand.choose("check_login")
             } else {
                 if (row.screen == "live_empty") models.liveTvModel.state.value = ExampleStates.liveRefused
                 if (row.screen == "movies") models.moviesModel.state.value = ExampleStates.moviesRefused
-                models.appModel.start.value = StartScreen.LIVE_TV
+                models.appModel.start.value = StartScreen.HOME
+                if (row.condition == "Opened from Movies") {
+                    hand.compose.waitForIdle()
+                    hand.choose("menu_movies")
+                } else if (row.condition != "Opened from Home" && row.screen != "movies") {
+                    hand.compose.toLiveTv()
+                }
                 hand.compose.waitForIdle()
                 when (row.screen) {
                     "live_empty", "live_grid" -> return
@@ -435,7 +454,7 @@ class SettingsScreenTest : ScreenChecks() {
 
     @Test
     fun thePromptDoesNotShowWhileSettingsCloses() = runComposeUiTest {
-        val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.LIVE_TV }
+        val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.HOME }
         var back: () -> Unit = {}
         setContent {
             CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {

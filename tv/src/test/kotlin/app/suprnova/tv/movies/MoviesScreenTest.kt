@@ -1,5 +1,6 @@
 package app.suprnova.tv.movies
 
+import app.suprnova.tv.frame.toLiveTv
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.test.v2.runComposeUiTest
+import app.suprnova.core.screens.Page
 import app.suprnova.core.checks.ActionRow
 import app.suprnova.core.checks.AppUnderTest
 import app.suprnova.core.checks.Device
@@ -72,7 +74,7 @@ private fun AtTvSize(content: @Composable () -> Unit) =
 private fun Screen(models: FakeViewModels, onMovie: (MovieId) -> Unit = {}, onMenu: () -> Unit = {}) = AtTvSize {
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
         MoviesScreen(models.moviesModel, models.features, onMovie, {}, onMenu, {})
-        SideMenu(open = false, withSettings = true, onMoviesPage = true, {}, {}, {}, {})
+        SideMenu(open = false, withSettings = true, page = Page.MOVIES, {}, {}, {}, {}, {})
     }
 }
 
@@ -99,12 +101,12 @@ class MoviesScreenTest : ScreenChecks() {
 
     private fun models(state: MoviesState) = FakeViewModels().also {
         it.moviesModel.state.value = state
-        it.appModel.start.value = StartScreen.LIVE_TV
         ExampleStates.frames.getValue("02d").setUp(it)
     }
 
     /** Left from the topics and again opens the menu of Live TV. */
     private fun ComposeUiTest.openMovies() {
+        toLiveTv()
         press(Key.DirectionLeft)
         press(Key.DirectionLeft)
         onNodeWithTag("menu_movies").performSemanticsAction(SemanticsActions.OnClick)
@@ -249,7 +251,7 @@ class MoviesScreenTest : ScreenChecks() {
     }
 
     @Test
-    fun backGoesToTheFirstCardAndThenToLiveTv() = runAndroidComposeUiTest<ComponentActivity> {
+    fun backGoesToTheFirstCardAndThenHome() = runAndroidComposeUiTest<ComponentActivity> {
         val models = models(wall(300))
         setContent { Frame(models) }
         waitForIdle()
@@ -259,7 +261,7 @@ class MoviesScreenTest : ScreenChecks() {
         back()
         focusedOn(1)
         back()
-        onNodeWithTag("page:live_tv").assertExists()
+        onNodeWithTag("page:home").assertExists()
     }
 
     @Test
@@ -375,7 +377,6 @@ private class AppOnMovies : AppUnderTest {
     private val models = FakeViewModels().also {
         ExampleStates.frames.getValue("10").setUp(it)
         ExampleStates.frames.getValue("02d").setUp(it)
-        it.appModel.start.value = StartScreen.LIVE_TV
     }
 
     override val content: @Composable () -> Unit = { Frame(models) }
@@ -385,6 +386,7 @@ private class AppOnMovies : AppUnderTest {
             hand.key(name)
             hand.compose.waitForIdle()
         }
+        hand.compose.toLiveTv()
         if (row.screen == "live_menu" && row.condition.isEmpty()) {
             key("key_left")
             key("key_left")

@@ -39,13 +39,13 @@ class FrameRulesTest {
             pages.clear()
             pages += page
         }
-        override fun overLiveTv(page: String) {
-            backToLiveTv()
+        override fun overHome(page: String) {
+            while (pages.size > 0 && Page.HOME in pages && current != Page.HOME) back()
             pages += page
         }
-        override fun backToLiveTv() {
-            while (pages.isNotEmpty() && current != Page.LIVE_TV) back()
-            if (pages.isEmpty()) pages += Page.LIVE_TV
+        override fun backToHome() {
+            while (pages.isNotEmpty() && current != Page.HOME) back()
+            if (pages.isEmpty()) pages += Page.HOME
         }
         override fun back() {
             pages.removeAt(pages.lastIndex)
@@ -56,7 +56,7 @@ class FrameRulesTest {
         ChannelCard(TitleId(1), 1, "Channel", LogoSource(AccountId(1), null, null, "CH"), Quality.HD, "", false, false, null, emptyList()),
         AccountId(1), StreamFormat.TS, null, false, false,
     )
-    private val stack = Stack(Page.LIVE_TV)
+    private val stack = Stack(Page.HOME, Page.LIVE_TV)
     private val liveTv = FakeLiveTvViewModel(ExampleStates.placeholderLiveTv)
     private val settings = FakeSettingsViewModel(ExampleStates.placeholderSettings)
     private val list = OpenList(ChannelList.Favorites(ProfileId(1)), false)
@@ -68,7 +68,7 @@ class FrameRulesTest {
     @Test
     fun theStartScreenOpensOnceWhenItIsKnown() = runTest {
         for ((screen, page) in listOf(
-            StartScreen.SETUP to Page.SETUP, StartScreen.LIVE_TV to Page.LIVE_TV,
+            StartScreen.SETUP to Page.SETUP, StartScreen.HOME to Page.HOME,
         )) {
             val stack = Stack()
             val rules = FrameRules(stack, emptySet())
@@ -93,65 +93,130 @@ class FrameRulesTest {
         rules.shown(Page.SETUP, app)
         assertFalse(rules.hasAccount)
         assertEquals(emptyList<String>(), app.calls)
-        rules.shown(Page.LOADING, app)
-        rules.shown(Page.LIVE_TV, app)
+        rules.shown(Page.HOME, app)
+        rules.shown(Page.HOME, app)
         assertTrue(rules.hasAccount)
         assertEquals(listOf("firstContentShown()"), app.calls)
     }
 
     @Test
-    fun setupAndLoadingLeaveNothingToGoBackTo() {
+    fun theSetupLeadsToHomeAsTheOnlyPage() {
         stack.only(Page.SETUP)
         rules().setupFinished()
-        assertStack(Page.LOADING)
-        rules().loadingFinished()
-        assertStack(Page.LIVE_TV)
-        stack.open(Page.PLAYER)
-        rules().reload()
-        assertStack(Page.LOADING)
+        assertStack(Page.HOME)
+    }
+
+    @Test
+    fun theLoadingScreenLiesOnThePageThatAskedForItAndLeadsToLiveTvOnHome() {
+        for (from in listOf(arrayOf(Page.HOME), arrayOf(Page.HOME, Page.LIVE_TV))) {
+            stack.pages.clear()
+            stack.pages += from
+            rules().openLoading()
+            assertStack(*from, Page.LOADING)
+            rules().loadingFinished()
+            assertStack(Page.HOME, Page.LIVE_TV)
+        }
+    }
+
+    @Test
+    fun theMenuPutsEveryMainPageDirectlyOnHome() {
+        val rules = rules()
+        rules.openMovies(liveTv)
+        assertStack(Page.HOME, Page.MOVIES)
+        rules.openLiveTv()
+        rules.openLiveTv()
+        assertStack(Page.HOME, Page.LIVE_TV)
+        rules.openHome(liveTv)
+        rules.openHome(liveTv)
+        assertStack(Page.HOME)
+        assertEquals(listOf("leave()", "leave()"), liveTv.calls)
+        rules.openLiveTv()
+        assertStack(Page.HOME, Page.LIVE_TV)
+        // From Movies and Settings no channel plays.
+        rules.openMovies(null)
+        rules.openHome(null)
+        assertStack(Page.HOME)
+    }
+
+    @Test
+    fun aTopicOfHomeOpensLiveTvWithItsList() {
+        stack.only(Page.HOME)
+        rules().openTopic(liveTv, list.list)
+        assertEquals(listOf("open(${list.list})"), liveTv.calls)
+        assertStack(Page.HOME, Page.LIVE_TV)
+    }
+
+    @Test
+    fun aMovieOfHomeOpensItsPage() {
+        stack.only(Page.HOME)
+        val rules = rules()
+        val page = FakeMoviePageViewModel()
+        rules.openMovie(MovieId(7))
+        rules.loadMoviePage(page)
+        assertStack(Page.HOME, Page.MOVIE_PAGE)
+        assertEquals(listOf("open(${MovieId(7)})"), page.calls)
     }
 
     @Test
     fun thePlayerOpensByItselfOnlyFromLiveTv() {
         rules().playerOpens()
-        assertStack(Page.LIVE_TV, Page.PLAYER)
+        assertStack(Page.HOME, Page.LIVE_TV, Page.PLAYER)
         stack.only(Page.SETTINGS)
         rules().playerOpens()
         assertStack(Page.SETTINGS)
     }
 
     @Test
-    fun theScheduleGetsItsChannelAndWatchingThereLeadsBackToLiveTv() {
+    fun theScheduleGetsItsChannelAndWatchingThereLeadsBackToThePageBelow() {
         val rules = rules()
         val schedule = FakeScheduleViewModel()
         rules.loadSchedule(schedule)
         assertEquals(emptyList<String>(), schedule.calls)
+        // Opened from the player.
         rules.openPlayer()
         rules.openSchedule(TitleId(1), list)
-        assertStack(Page.LIVE_TV, Page.PLAYER, Page.SCHEDULE)
+        assertStack(Page.HOME, Page.LIVE_TV, Page.PLAYER, Page.SCHEDULE)
         rules.loadSchedule(schedule)
         assertEquals(listOf("open(${TitleId(1)}, $list)"), schedule.calls)
         rules.leaveSchedule()
-        assertStack(Page.LIVE_TV, Page.PLAYER)
+        assertStack(Page.HOME, Page.LIVE_TV, Page.PLAYER)
         rules.openSchedule(TitleId(1), list)
         rules.watchFromSchedule()
-        assertStack(Page.LIVE_TV, Page.PLAYER)
+        assertStack(Page.HOME, Page.LIVE_TV, Page.PLAYER)
+        rules.closePlayer(liveTv)
+        // Opened from Live TV.
+        rules.openSchedule(TitleId(1), list)
+        rules.watchFromSchedule()
+        assertStack(Page.HOME, Page.LIVE_TV, Page.PLAYER)
     }
 
     @Test
-    fun closingThePlayerStopsTheChannelOnlyWithoutPanels() {
+    fun closingThePlayerToLiveTvStopsTheChannelOnlyWithoutPanels() {
         rules().openPlayer()
         rules().closePlayer(liveTv)
-        assertStack(Page.LIVE_TV)
+        assertStack(Page.HOME, Page.LIVE_TV)
         assertEquals(emptyList<String>(), liveTv.calls)
         rules(emptySet()).openPlayer()
         rules(emptySet()).closePlayer(liveTv)
-        assertStack(Page.LIVE_TV)
+        assertStack(Page.HOME, Page.LIVE_TV)
         assertEquals(listOf("leave()"), liveTv.calls)
         // No account yet, so no model: the page still changes.
         rules(emptySet()).openPlayer()
         rules(emptySet()).closePlayer(null)
-        assertStack(Page.LIVE_TV)
+        assertStack(Page.HOME, Page.LIVE_TV)
+    }
+
+    @Test
+    fun closingThePlayerToHomeAlwaysStopsTheChannel() {
+        stack.only(Page.HOME)
+        rules().openPlayer()
+        rules().closePlayer(liveTv)
+        assertStack(Page.HOME)
+        assertEquals(listOf("leave()"), liveTv.calls)
+        // The player reports its end after it has been closed.
+        rules().closePlayer(liveTv)
+        assertStack(Page.HOME)
+        assertEquals(listOf("leave()"), liveTv.calls)
     }
 
     @Test
@@ -209,41 +274,66 @@ class FrameRulesTest {
         assertEquals(VideoPlace.SMALL, rules.videoPlace(Page.SCHEDULE, true))
         assertEquals(VideoPlace.HIDDEN, rules.videoPlace(Page.LIVE_TV, false))
         assertEquals(VideoPlace.HIDDEN, rules.videoPlace(Page.SETTINGS, true))
+        assertEquals(VideoPlace.HIDDEN, rules.videoPlace(Page.HOME, true))
         assertEquals(VideoPlace.HIDDEN, rules(emptySet()).videoPlace(Page.LIVE_TV, true))
     }
 
     @Test
-    fun settingsStopsTheChannelAndOpensOnlyAfterThePin() {
+    fun settingsStopsTheChannelOpensOnlyAfterThePinAndStandsOnHome() {
         val rules = rules()
         val pin = FakePinViewModel()
-        rules.openSettings(liveTv, atRegions = true)
+        rules.openSettings(liveTv, atRegions = false)
         assertEquals(listOf("leave()"), liveTv.calls)
-        assertStack(Page.LIVE_TV, Page.PIN)
-        assertTrue(rules.startAtRegions)
+        assertStack(Page.HOME, Page.LIVE_TV, Page.PIN)
+        assertFalse(rules.startAtRegions)
         rules.askForPin(pin)
         assertEquals(listOf("open(SETTINGS)"), pin.calls)
         assertEquals(emptyList<String>(), settings.calls)
         rules.pinAccepted(settings)
         assertEquals(listOf("open()"), settings.calls)
-        assertStack(Page.LIVE_TV, Page.SETTINGS)
+        assertStack(Page.HOME, Page.SETTINGS)
         rules.pinAcceptedAgain(settings)
         assertEquals(listOf("open()", "open()"), settings.calls)
-        assertStack(Page.LIVE_TV, Page.SETTINGS)
+        assertStack(Page.HOME, Page.SETTINGS)
         rules.leaveSettings(settings)
         assertEquals("leave()", settings.calls.last())
-        assertStack(Page.LIVE_TV)
-        rules.openSettings(liveTv, atRegions = false)
-        assertFalse(rules.startAtRegions)
-        rules.pinCanceled()
-        assertStack(Page.LIVE_TV)
+        assertStack(Page.HOME)
     }
 
     @Test
-    fun fromSettingsTheLoadingScreenLeadsBackToLiveTv() {
-        stack.open(Page.SETTINGS)
-        rules().reloadFromSettings(settings)
-        assertEquals(listOf("leave()"), settings.calls)
-        assertStack(Page.LIVE_TV, Page.LOADING)
+    fun cancelOnThePinPromptLeadsToThePageBelow() {
+        for (below in listOf(arrayOf(Page.HOME), arrayOf(Page.HOME, Page.LIVE_TV), arrayOf(Page.HOME, Page.MOVIES))) {
+            stack.pages.clear()
+            stack.pages += below
+            val rules = rules()
+            rules.openSettings(null, atRegions = false)
+            rules.pinCanceled()
+            rules.pinCanceled()
+            assertStack(*below)
+        }
+    }
+
+    @Test
+    fun settingsForTheRegionsLeadBackToLiveTv() {
+        val rules = rules()
+        rules.openSettings(liveTv, atRegions = true)
+        assertTrue(rules.startAtRegions)
+        rules.pinAccepted(settings)
+        assertStack(Page.HOME, Page.LIVE_TV, Page.SETTINGS)
+        rules.leaveSettings(settings)
+        assertStack(Page.HOME, Page.LIVE_TV)
+    }
+
+    @Test
+    fun fromSettingsTheLoadingScreenLeadsBackToHome() {
+        for (below in listOf(arrayOf(Page.HOME), arrayOf(Page.HOME, Page.LIVE_TV))) {
+            stack.pages.clear()
+            stack.pages += below
+            stack.open(Page.SETTINGS)
+            rules().reloadFromSettings(settings)
+            assertStack(Page.HOME, Page.LOADING)
+        }
+        assertEquals(listOf("leave()", "leave()"), settings.calls)
     }
 
     @Test
@@ -251,38 +341,35 @@ class FrameRulesTest {
         val rules = rules()
         rules.openPlayer()
         rules.checkLogin(liveTv)
-        assertStack(Page.LIVE_TV, Page.PIN)
+        assertStack(Page.HOME, Page.LIVE_TV, Page.PIN)
         assertEquals(listOf("leave()"), liveTv.calls)
         // The player reports its end after it has been closed.
         rules.closePlayer(liveTv)
-        assertStack(Page.LIVE_TV, Page.PIN)
+        assertStack(Page.HOME, Page.LIVE_TV, Page.PIN)
         rules.pinAccepted(settings)
         assertEquals(listOf("open()", "editAccount(true)"), settings.calls)
-        assertStack(Page.LIVE_TV, Page.SETTINGS)
+        assertStack(Page.HOME, Page.SETTINGS)
         rules.leaveSettings(settings)
-        assertStack(Page.LIVE_TV)
+        assertStack(Page.HOME)
     }
 
     @Test
-    fun fromLiveTvAndMoviesCancelAndBackLeadToLiveTv() {
+    fun checkLoginClosesLiveTvAndMoviesToHome() {
         for (page in listOf(Page.LIVE_TV, Page.MOVIES)) {
+            stack.pages.clear()
+            stack.pages += listOf(Page.HOME, page)
             val rules = rules()
-            if (page == Page.MOVIES) stack.open(Page.MOVIES)
             rules.checkLogin(liveTv.takeIf { page == Page.LIVE_TV })
-            assertStack(Page.LIVE_TV, Page.PIN)
+            assertStack(Page.HOME, Page.PIN)
             rules.pinCanceled()
-            assertStack(Page.LIVE_TV)
-            rules.checkLogin(null)
-            rules.pinAccepted(settings)
-            rules.leaveSettings(settings)
-            assertStack(Page.LIVE_TV)
+            assertStack(Page.HOME)
         }
     }
 
-    /** With the loading screen as the only page, and with Live TV below it, as after Settings. */
+    /** With the loading screen over Home, and over Live TV. */
     @Test
     fun theLoadingScreenStaysBelowThePinAndSettings() {
-        for (below in listOf(arrayOf(Page.LOADING), arrayOf(Page.LIVE_TV, Page.LOADING))) {
+        for (below in listOf(arrayOf(Page.HOME, Page.LOADING), arrayOf(Page.HOME, Page.LIVE_TV, Page.LOADING))) {
             stack.pages.clear()
             stack.pages += below
             val rules = rules()
@@ -305,30 +392,27 @@ class FrameRulesTest {
     }
 
     @Test
+    fun checkLoginOnTheMoviePlayerClosesItToThePageOfTheMovie() {
+        stack.only(Page.HOME)
+        val rules = rules()
+        rules.openMovie(MovieId(1))
+        rules.openMoviePlayer()
+        rules.checkLogin(null)
+        assertStack(Page.HOME, Page.MOVIE_PAGE, Page.PIN)
+        rules.pinCanceled()
+        assertStack(Page.HOME, Page.MOVIE_PAGE)
+    }
+
+    @Test
     fun settingsFromTheMenuForgetTheLoadingScreenAndTheForm() {
         stack.only(Page.LOADING)
         val rules = rules()
         rules.checkLogin(null)
-        stack.only(Page.LIVE_TV)
-        rules.openSettings(liveTv, atRegions = false)
+        stack.only(Page.HOME)
+        rules.openSettings(null, atRegions = false)
         rules.pinAccepted(settings)
         assertEquals(listOf("open()"), settings.calls)
         rules.leaveSettings(settings)
-        assertStack(Page.LIVE_TV)
-    }
-
-    @Test
-    fun theFirstPartThatIsReadyOpensItsPageOverLiveTv() {
-        for ((part, pages) in listOf(
-            CatalogPart.CHANNELS to listOf(Page.LIVE_TV), CatalogPart.MOVIES to listOf(Page.LIVE_TV, Page.MOVIES),
-        )) {
-            stack.only(Page.LOADING)
-            rules().partIsReady(part)
-            assertEquals(part.name, pages, stack.pages)
-        }
-        // The user has gone on in the meantime.
-        stack.open(Page.MOVIE_PAGE)
-        rules().partIsReady(CatalogPart.CHANNELS)
-        assertStack(Page.LIVE_TV, Page.MOVIES, Page.MOVIE_PAGE)
+        assertStack(Page.HOME)
     }
 }

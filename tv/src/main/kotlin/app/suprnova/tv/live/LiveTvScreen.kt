@@ -84,7 +84,7 @@ fun LiveTvScreen(
     onCheckLogin: () -> Unit,
     onMenu: () -> Unit,
     onEditRegions: () -> Unit,
-    onLeaveApp: () -> Unit,
+    onBack: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     Box(
@@ -97,9 +97,9 @@ fun LiveTvScreen(
         },
     ) {
         when (state.status) {
-            ScreenStatus.READY -> Channels(state, model, onMenu, onEditRegions.takeIf { Feature.SAVED_REGIONS in features }, onLeaveApp)
+            ScreenStatus.READY -> Channels(state, model, onMenu, onEditRegions.takeIf { Feature.SAVED_REGIONS in features }, onBack)
             ScreenStatus.STILL_LOADING_CATALOG, ScreenStatus.EMPTY ->
-                NoChannels(state, onLoading, onCheckLogin.takeIf { Feature.SETTINGS in features }, onMenu, onLeaveApp)
+                NoChannels(state, onLoading, onCheckLogin.takeIf { Feature.SETTINGS in features }, onMenu, onBack)
             // The first page is on its way.
             ScreenStatus.LOADING -> Unit
         }
@@ -112,7 +112,7 @@ private class Choice(val list: ChannelList, val before: ChannelList)
 
 /** The channel list, the topics and the regions, and the way between them. */
 @Composable
-private fun Channels(state: LiveTvState, model: LiveTvViewModel, onMenu: () -> Unit, onEditRegions: (() -> Unit)?, onLeaveApp: () -> Unit) {
+private fun Channels(state: LiveTvState, model: LiveTvViewModel, onMenu: () -> Unit, onEditRegions: (() -> Unit)?, onBack: () -> Unit) {
     var topicsOpen by remember { mutableStateOf(false) }
     var regionsOpen by remember { mutableStateOf(false) }
     // The topics stay until the rows of the chosen list are there, so the focus never lands on a row of the old list. If the
@@ -129,7 +129,7 @@ private fun Channels(state: LiveTvState, model: LiveTvViewModel, onMenu: () -> U
 
     PlainList(state, model, besideTopics = showsTopics, onTopics = { topicsOpen = true })
     if (!showsTopics) return
-    BackHandler { onLeaveApp() }
+    BackHandler { onBack() }
     Topics(
         state, regionsOpen,
         onOpen = {
@@ -161,7 +161,7 @@ private fun Channels(state: LiveTvState, model: LiveTvViewModel, onMenu: () -> U
  */
 @Composable
 private fun NoChannels(
-    state: LiveTvState, onLoading: () -> Unit, onCheckLogin: (() -> Unit)?, onMenu: () -> Unit, onLeaveApp: () -> Unit,
+    state: LiveTvState, onLoading: () -> Unit, onCheckLogin: (() -> Unit)?, onMenu: () -> Unit, onBack: () -> Unit,
 ) {
     val loading = state.status == ScreenStatus.STILL_LOADING_CATALOG
     val problem = state.problem.takeIf { loading }
@@ -169,7 +169,7 @@ private fun NoChannels(
     // Without the button the screen itself takes the focus, because keys go only to the focus.
     val ownFocus = if (loading) Modifier else Modifier.focusRequester(focus).focusable().onKey(Key.DirectionLeft, onMenu)
     LaunchedEffect(loading) { focus.requestFocus() }
-    BackHandler { onLeaveApp() }
+    BackHandler { onBack() }
     Box(Modifier.fillMaxSize().testTag("screen:live_empty").then(ownFocus)) {
         Icon(Clock, contentDescription = null, Modifier.offset(48.dp, 176.dp).size(40.dp), tint = AppColors.Text)
         Text(

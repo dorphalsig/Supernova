@@ -173,11 +173,7 @@ class RealLiveTvViewModel(
     private fun showRegion() {
         val who = profile ?: return
         val wanted = asked
-        val next = if (wanted == null || !channelsDone || wanted.scopes.any(::hasChannels)) {
-            wanted
-        } else {
-            startRegion(who.copy(lastScope = null), offered, device.country) ?: wanted
-        }
+        val next = if (channelsDone) wanted?.afterLoad(who, offered, device.country) else wanted
         if (next != null) enter(next)
     }
 
@@ -198,8 +194,6 @@ class RealLiveTvViewModel(
             live.topics(session.filter, session.account, next.scopes).collect { showTopics(next, it) }
         }
     }
-
-    private fun hasChannels(scope: Scope) = scope == Scope.Everything || offered.any { it.scope == scope && it.channels > 0 }
 
     private fun showTopics(chosen: Region, rows: List<TopicRow>) {
         val topics = rows.filter { it.channels > 0 }

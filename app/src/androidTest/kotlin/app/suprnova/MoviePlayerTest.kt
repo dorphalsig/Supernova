@@ -35,7 +35,8 @@ class MoviePlayerTest : TvAppTest() {
         press(KeyEvent.KEYCODE_BACK)
         waitForCard(parts.englishTitles().first())
         press(KeyEvent.KEYCODE_BACK)
-        waitForChannelList()
+        waitForHome()
+        openLiveTv()
         val asked = movie.requests
         playFocusedChannel()
         assertTrue(provider.state(), "streaming: 1," in provider.state())

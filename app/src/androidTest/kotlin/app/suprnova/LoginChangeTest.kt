@@ -46,11 +46,12 @@ class LoginChangeTest : TvAppTest() {
         waitFor("the load with the new password", LONG) { provider.wasAskedForChannels() && parts.hasLoaded() }
         parts.assertNewPasswordAndSameFavorites(favorites)
 
-        // Back to the list of the sections, then out of Settings.
+        // Back to the list of the sections, then out of Settings to Home.
         press(KeyEvent.KEYCODE_BACK)
         waitForFocus("the section Account") { text(R.string.settings_account) in it.texts() }
         press(KeyEvent.KEYCODE_BACK)
-        waitForChannelList()
+        waitForHome()
+        openLiveTv()
         assertEquals(channel, playFocusedChannel())
         parts.assertNewPasswordAndSameFavorites(favorites)
     }

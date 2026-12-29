@@ -6,16 +6,17 @@ import kotlinx.coroutines.flow.StateFlow
 
 interface AppViewModel {
     val start: StateFlow<StartScreen>
-    fun firstContentShown()                    // called once by the frame: Live TV or the loading screen stands, also with an empty state
+    fun firstContentShown()                    // called once by the frame: Home stands, also with an empty state
 }
 
-enum class StartScreen { NOTHING, SETUP, LIVE_TV }   // NOTHING: only the background color
+enum class StartScreen { NOTHING, SETUP, HOME }   // NOTHING: only the background color
 
 interface ViewModels {                         // RealViewModels in core/graph, a fake in tests
     val features: Set<Feature>
     @Composable fun app(): AppViewModel
     @Composable fun setup(): SetupViewModel
     @Composable fun loading(): LoadingViewModel
+    @Composable fun home(): HomeViewModel
     @Composable fun liveTv(): LiveTvViewModel
     @Composable fun movies(): MoviesViewModel
     @Composable fun moviePage(): MoviePageViewModel

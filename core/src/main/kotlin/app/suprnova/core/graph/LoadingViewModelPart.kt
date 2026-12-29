@@ -8,5 +8,4 @@ internal fun loadingViewModelPart(graph: CoreGraph): LoadingViewModel = RealLoad
     settings = graph.settings,
     live = graph.liveStore,
     sync = graph.syncQueue,
-    catalog = graph.catalogStore,
 )

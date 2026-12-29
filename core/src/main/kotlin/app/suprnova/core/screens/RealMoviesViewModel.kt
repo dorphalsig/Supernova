@@ -37,9 +37,6 @@ import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("screens")
 
-/** What `movie_language` stores for all languages. */
-private const val ALL = "*"
-
 /**
  * The movie wall: pages of the stored movies of one language or of all, newest first. It shows the language chosen last, if it
  * has a movie, otherwise the first of the user's own that has one, otherwise all.
@@ -87,7 +84,7 @@ class RealMoviesViewModel(
 
     override fun chooseLanguage(language: String?) {
         val session = session ?: return
-        val choice = language ?: ALL
+        val choice = language ?: ALL_LANGUAGES
         session.choice = choice
         log.debug("A language of the movies was chosen")
         viewModelScope.launch { users.saveMovieLanguage(session.profile, choice) }
@@ -132,7 +129,7 @@ class RealMoviesViewModel(
         val complete = catalog.listState(session.account, ListType.MOVIE).lastComplete != null
         // The own language may arrive late during the first load, so this is decided at each read of the first page.
         val there = movies.languages(session.filter, session.account)
-        val language = languageToShow(session, there)
+        val language = languageToShow(session.choice, session.own, there)
         val rows = movies.newest(session.filter, session.account, language, after = null, Tunables.PAGE_MOVIES)
         val problem = loginProblem(sync.status.value, CatalogPart.MOVIES)
         val content = when {
@@ -151,12 +148,6 @@ class RealMoviesViewModel(
                 language = language, languages = there, own = session.own.filter { code -> code in there }, problem = problem,
             )
         }
-    }
-
-    private fun languageToShow(session: Session, there: List<String>): String? = when (val choice = session.choice) {
-        ALL -> null
-        in there -> choice
-        else -> session.own.firstOrNull { it in there }
     }
 
     private suspend fun lastTryFailed(account: AccountId): Boolean =
