@@ -64,11 +64,13 @@ fun AppButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, primary: Boolean = false,
     // Frame T13 keeps the narrower start of a button with an icon on "Privacy", which has none.
     startPadding: Dp = if (icon == null) 16.dp else 12.dp,
+    enabled: Boolean = true,
 ) {
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
         Button(
             onClick = onClick,
             modifier = modifier,
+            enabled = enabled,
             colors = ButtonDefaults.buttonColors(
                 containerColor = if (primary) AppColors.Focus else AppColors.High.copy(alpha = 0.8f),
                 contentColor = if (primary) AppColors.OnFocus else AppColors.Text.copy(alpha = 0.8f),

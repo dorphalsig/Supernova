@@ -52,12 +52,14 @@ import app.suprnova.core.R
 import app.suprnova.core.screens.PinState
 import app.suprnova.core.screens.PinViewModel
 import app.suprnova.core.screens.numberText
+import app.suprnova.core.screens.textOf
+import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppText
 
 /**
- * The PIN prompt before Settings and its wait, frames T18, T18b and T18e. [onCancel] is also called for Back. "Forgot PIN"
- * and the screens behind it come with S41.
+ * The PIN prompt before Settings and its wait, frames T18, T18b and T18e, and the way of "Forgot PIN": the form of
+ * [ProveOwnerForm] and the choice of the new PIN, frames T18c and T18d. [onCancel] is also called for Back at the prompt.
  */
 @Composable
 fun PinPrompt(model: PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) {
@@ -66,13 +68,16 @@ fun PinPrompt(model: PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) 
         model.cancel()
         onCancel()
     }
-    BackHandler { cancel() }
+    val now = state
+    BackHandler { if (now is PinState.ProveOwner || now is PinState.ChooseNewPin) model.back() else cancel() }
     val correct by rememberUpdatedState(onCorrect)
     LaunchedEffect(state == PinState.Correct) { if (state == PinState.Correct) correct() }
+    if (now is PinState.ProveOwner) return ProveOwnerForm(model, now)
 
-    val wait = state as? PinState.Wait
-    // Not saved with the state of the activity, so that no digit is written there.
-    var digits by remember(wait != null) { mutableStateOf("") }
+    val wait = now as? PinState.Wait
+    val new = now as? PinState.ChooseNewPin
+    // Empty again with each step. Not saved with the state of the activity, so that no digit is written there.
+    var digits by remember(wait != null, new?.repeat) { mutableStateOf("") }
     fun add(digit: Int) {
         digits += digit.toString()
         if (digits.length == PIN_LENGTH) {
@@ -83,30 +88,54 @@ fun PinPrompt(model: PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) 
         }
     }
     val message = when {
-        state == PinState.Unreadable -> stringResource(R.string.pin_unreadable)
-        (state as? PinState.Enter)?.wrong == true && digits.isEmpty() -> stringResource(R.string.pin_wrong)
+        new != null -> new.message?.let { textOf(it) }
+            ?: if (new.didNotMatch && digits.isEmpty()) stringResource(R.string.setup_pins_differ) else null
+        now == PinState.Unreadable -> stringResource(R.string.pin_unreadable)
+        (now as? PinState.Enter)?.wrong == true && digits.isEmpty() -> stringResource(R.string.pin_wrong)
         else -> null
     }
-    val cancelKey = PadKey(stringResource(R.string.common_cancel), "key_cancel", ::cancel)
+    val extra = if (new != null) PadKey(stringResource(R.string.common_back), "key_back", model::back)
+    else PadKey(stringResource(R.string.common_cancel), "key_cancel", ::cancel)
     PinScreen(
-        screen = "screen:pin",
-        title = stringResource(if (wait != null) R.string.pin_wait_title else R.string.pin_enter_title),
-        text = if (wait != null) stringResource(R.string.pin_wait_text, waitText(wait.seconds))
-        else stringResource(R.string.pin_enter_for_settings),
+        screen = when {
+            new == null -> "screen:pin"
+            new.repeat -> "screen:pin_repeat"
+            else -> "screen:pin_new"
+        },
+        title = stringResource(
+            when {
+                new?.repeat == true -> R.string.pin_new_repeat_title
+                new != null -> R.string.pin_new_title
+                wait != null -> R.string.pin_wait_title
+                else -> R.string.pin_enter_title
+            },
+        ),
+        text = when {
+            new?.repeat == true -> stringResource(R.string.setup_repeat_pin_text)
+            new != null -> stringResource(R.string.pin_new_text)
+            wait != null -> stringResource(R.string.pin_wait_text, waitText(wait.seconds))
+            else -> stringResource(R.string.pin_enter_for_settings)
+        },
         textColor = if (wait != null) AppColors.Error else AppColors.SecondText,
         entered = digits.length,
         message = message,
     ) { modifier ->
-        NumberPad(
-            onDigit = ::add, onDelete = { digits = digits.dropLast(1) }, modifier = modifier, extra = cancelKey,
-            enabled = wait == null,
-        )
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            NumberPad(
+                onDigit = ::add, onDelete = { digits = digits.dropLast(1) }, extra = extra, enabled = wait == null,
+            )
+            // Also during a wait and with an unreadable PIN, so that nobody is stuck here.
+            if (new == null) {
+                Spacer(Modifier.height(20.dp))
+                AppButton(stringResource(R.string.pin_forgot), model::forgotPin, Modifier.testTag("forgot_pin"), Lock)
+            }
+        }
     }
 }
 
 /** The time left of a wait, in minutes and seconds. */
 @Composable
-private fun waitText(seconds: Long): String {
+internal fun waitText(seconds: Long): String {
     val rest = (seconds % 60).toInt()
     return stringResource(R.string.pin_wait_time, (seconds / 60).toInt(), rest / 10, rest % 10)
 }
@@ -114,7 +143,7 @@ private fun waitText(seconds: Long): String {
 /** The narrowest screen on which the number pad stands beside the text, as in the frames. Below, it stands under it. */
 private val SIDE_BY_SIDE = 740.dp
 
-private val Lock by lazy {
+internal val Lock by lazy {
     pathIcon("lock", 24f, "M5.5 22C4.7 22 4 21.3 4 20.5V9.65C4 8.85 4.7 8.15 5.5 8.15H7.25V5.75C7.25 3.1 9.35 1 12 1S16.75 3.1 16.75 5.75V8.15H18.5C19.3 8.15 20 8.85 20 9.65V20.5C20 21.3 19.3 22 18.5 22ZM8.75 8.15H15.25V5.75C15.25 3.95 13.8 2.5 12 2.5S8.75 3.95 8.75 5.75Z")
 }
 
