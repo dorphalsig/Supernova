@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,10 +18,15 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +35,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.suprnova.core.R
@@ -36,9 +44,13 @@ import app.suprnova.core.screens.LocalPoster
 import app.suprnova.core.screens.MoviesState
 import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.core.screens.MoviesViewModel
+import app.suprnova.core.screens.languageRows
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
+import app.suprnova.tablet.frame.AppIcons
 import app.suprnova.tablet.frame.AppText
+import app.suprnova.tablet.frame.MenuRow
 import app.suprnova.tablet.player.ProgressRing
 import kotlinx.coroutines.flow.first
 
@@ -52,9 +64,45 @@ private val MARGIN = 24.dp
 fun MoviesScreen(model: MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     BackHandler { onBack() }
-    Column(Modifier.testTag("screen:movies").fillMaxSize().padding(start = MARGIN, top = 18.dp)) {
-        Text(stringResource(R.string.common_movies), Modifier.testTag("title"), color = AppColors.Text, style = AppText.Heading)
+    Column(Modifier.testTag("screen:movies").fillMaxSize().padding(start = MARGIN, top = 11.dp)) {
+        // As high as the button, also without it, so that nothing below moves when it appears.
+        Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.common_movies), Modifier.testTag("title"), color = AppColors.Text, style = AppText.Heading)
+            if (state.content == Content.MOVIES && state.languages.size >= 2) {
+                LanguageButton(state, model::chooseLanguage, Modifier.padding(start = 16.dp))
+            }
+        }
         if (state.content == Content.MOVIES) Wall(model, state, onMovie) else Notice(state.content)
+    }
+}
+
+/** The button with the chosen language, and the menu of the languages below it. */
+@Composable
+private fun LanguageButton(state: MoviesState, onChoose: (String?) -> Unit, modifier: Modifier) {
+    var isOpen by remember { mutableStateOf(false) }
+    val rows = languageRows(state)
+    val name = rows.firstOrNull { it.language == state.language }?.name ?: stringResource(R.string.movies_all_languages)
+    Box(modifier) {
+        AppButton(name, { isOpen = true }, Modifier.testTag("language"), icon = AppIcons.Expand)
+        DropdownMenu(
+            expanded = isOpen,
+            onDismissRequest = { isOpen = false },
+            modifier = Modifier.testTag("menu").width(304.dp),
+            offset = DpOffset(0.dp, 8.dp),
+            shape = RoundedCornerShape(8.dp),
+            containerColor = AppColors.High,
+        ) {
+            Column(Modifier.testTag("screen:movie_languages")) {
+                rows.forEachIndexed { index, row ->
+                    MenuRow(
+                        row.name, selected = row.language == state.language,
+                        onClick = { isOpen = false; onChoose(row.language) },
+                        Modifier.padding(horizontal = 8.dp).testTag("language_${index + 1}"),
+                        value = if (row.isOwn) stringResource(R.string.movies_language_yours) else null, isMarked = true,
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -78,8 +126,16 @@ private fun Notice(content: Content) {
 @Composable
 private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) -> Unit) {
     val grid = rememberLazyGridState()
+    // The language of the list that was on the screen last, also before the page of a movie.
+    var shown by rememberSaveable { mutableStateOf(state.language) }
+    LaunchedEffect(state.language) {
+        if (shown == state.language) return@LaunchedEffect
+        shown = state.language
+        // Another language is another list.
+        grid.scrollToItem(0)
+    }
     LoadMore(grid, state, model)
-    Column(Modifier.padding(top = 16.dp)) {
+    Column(Modifier.padding(top = 9.dp)) {
         Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
         LazyVerticalGrid(
             columns = GridCells.FixedSize(CARD_WIDTH),
@@ -99,7 +155,7 @@ private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) 
 /** Asks for the next page when fewer than two screens of cards are left below the ones on the screen. */
 @Composable
 private fun LoadMore(grid: LazyGridState, state: MoviesState, model: MoviesViewModel) {
-    LaunchedEffect(state.movies.size, state.hasMore) {
+    LaunchedEffect(state.language, state.movies.size, state.hasMore) {
         if (!state.hasMore) return@LaunchedEffect
         snapshotFlow {
             val visible = grid.layoutInfo.visibleItemsInfo

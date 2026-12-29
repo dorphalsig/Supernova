@@ -18,7 +18,10 @@ object MovieCatalog {
      * [count] movies for account 1 of an app that is set up, for a device test. Their IDs, those of their categories and their
      * times lie above what the fake provider brings, so they are the newest.
      */
-    fun additions(count: Int = MOVIES): List<String> = movies(count, category = 1001, first = 1_000_000, newer = 1_800_000_000)
+    fun additions(count: Int = MOVIES): List<String> =
+        movies(count, category = 1001, first = 1_000_000, newer = 1_800_000_000) +
+            // In the language of an English device, so that they show without a choice there.
+            "UPDATE listing SET language = 'en' WHERE id > 1000000"
 
     private fun movies(count: Int, category: Int, first: Int, newer: Long): List<String> {
         val numbers = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < $count)"

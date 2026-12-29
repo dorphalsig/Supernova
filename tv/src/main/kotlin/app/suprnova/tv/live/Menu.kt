@@ -5,26 +5,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -34,32 +27,17 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
-import androidx.tv.material3.Icon
-import androidx.tv.material3.LocalContentColor
-import androidx.tv.material3.SelectableSurfaceDefaults
-import androidx.tv.material3.Surface
-import androidx.tv.material3.Text
 import app.suprnova.core.R
-import app.suprnova.core.common.Scope
 import app.suprnova.core.screens.LiveTvState
 import app.suprnova.core.screens.ScopeChoice
 import app.suprnova.core.screens.group
@@ -72,19 +50,14 @@ import app.suprnova.core.storage.ChannelList
 import app.suprnova.tv.frame.AppButton
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppIcons
-import app.suprnova.tv.frame.AppText
+import app.suprnova.tv.frame.MenuRow
 import app.suprnova.tv.frame.ShowMenuRail
+import app.suprnova.tv.frame.SidePanel
 import app.suprnova.tv.frame.keepsFocus
+import app.suprnova.tv.frame.onKey
 
 /** The test tag of the button for the region. */
 private const val REGION = "region"
-
-/** Calls [action] when [key] goes down. A held key counts once, so that it does not run through several areas. */
-internal fun Modifier.onKey(key: Key, action: () -> Unit) = onPreviewKeyEvent { event ->
-    if (event.key != key) return@onPreviewKeyEvent false
-    if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) action()
-    true
-}
 
 /**
  * The topics of frame 02d, with the button for the region above them. The focus begins on the topic of the open list. It returns
@@ -152,78 +125,20 @@ internal fun Regions(state: LiveTvState, onChoose: (ScopeChoice) -> Unit, onEdit
     val start = remember { inUse.coerceAtLeast(0) }
     val focus = remember { FocusRequester() }
 
-    // A window of its own lies over the small picture and the side menu, which the frame of the app draws above the screen.
-    Popup(onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
-        Box(Modifier.fillMaxSize().background(AppColors.Background.copy(alpha = 0.7f)).testTag("screen:live_regions")) {
-            Column(Modifier.align(Alignment.TopEnd).testTag("panel").width(388.dp).fillMaxHeight().background(AppColors.Background)) {
-                Text(
-                    stringResource(R.string.live_show_channels_from),
-                    Modifier.padding(start = 32.dp, end = 48.dp, top = 32.dp, bottom = 6.dp).testTag("title"),
-                    color = AppColors.Text, style = AppText.Title,
-                )
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    state = rememberLazyListState(initialFirstVisibleItemIndex = (start - 1).coerceAtLeast(0)),
-                    contentPadding = PaddingValues(start = 32.dp, end = 48.dp, top = 12.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    itemsIndexed(scopes, key = { _, scope -> scope.key }) { index, scope ->
-                        val choice = ScopeChoice.One(scope)
-                        MenuRow(
-                            scopeName(choice), selected = false, onClick = { onChoose(choice) },
-                            Modifier.testTag("region_${index + 1}").then(if (index == start) Modifier.focusRequester(focus) else Modifier).fillMaxWidth(),
-                            value = scopeKind(scope), checked = index == inUse,
-                        )
-                    }
-                    if (onEdit != null) item {
-                        MenuRow(
-                            stringResource(R.string.live_edit_regions), selected = false, onClick = onEdit,
-                            Modifier.testTag("edit_regions").fillMaxWidth(),
-                        )
-                    }
-                }
-                // In here, because the rows exist only now.
-                LaunchedEffect(Unit) { focus.requestFocus() }
-            }
+    SidePanel("live_regions", stringResource(R.string.live_show_channels_from), focus, first = start, onClose) {
+        itemsIndexed(scopes, key = { _, scope -> scope.key }) { index, scope ->
+            val choice = ScopeChoice.One(scope)
+            MenuRow(
+                scopeName(choice), selected = false, onClick = { onChoose(choice) },
+                Modifier.testTag("region_${index + 1}").then(if (index == start) Modifier.focusRequester(focus) else Modifier).fillMaxWidth(),
+                value = scopeKind(scope), checked = index == inUse,
+            )
         }
-    }
-}
-
-/** A row of the topics or of the regions. It grows with a text that is too long for one line. [modifier] gives its width and its test tag. */
-@Composable
-private fun MenuRow(
-    label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier,
-    height: Dp = 48.dp, padding: Dp = 16.dp, value: String? = null, checked: Boolean = false,
-) {
-    Surface(
-        // For the screen reader, the region in use is selected too.
-        selected = selected || checked,
-        onClick = onClick,
-        modifier = modifier,
-        shape = SelectableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
-        scale = SelectableSurfaceDefaults.scale(focusedScale = 1.05f),
-        colors = SelectableSurfaceDefaults.colors(
-            containerColor = Color.Transparent,
-            contentColor = AppColors.Text,
-            selectedContainerColor = if (selected) AppColors.High else Color.Transparent,
-            selectedContentColor = AppColors.Text,
-            focusedContainerColor = AppColors.Focus,
-            focusedContentColor = AppColors.OnFocus,
-            focusedSelectedContainerColor = AppColors.Focus,
-            focusedSelectedContentColor = AppColors.OnFocus,
-        ),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = padding),
-            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(label, Modifier.weight(1f), style = AppText.Row)
-            if (value != null) {
-                // Grey, except on the white of the focus.
-                val content = LocalContentColor.current
-                Text(value, style = AppText.Label, color = if (content == AppColors.OnFocus) content else AppColors.SecondText, maxLines = 1)
-            }
-            if (checked) Icon(AppIcons.Check, contentDescription = null, Modifier.size(24.dp))
+        if (onEdit != null) item {
+            MenuRow(
+                stringResource(R.string.live_edit_regions), selected = false, onClick = onEdit,
+                Modifier.testTag("edit_regions").fillMaxWidth(),
+            )
         }
     }
 }
