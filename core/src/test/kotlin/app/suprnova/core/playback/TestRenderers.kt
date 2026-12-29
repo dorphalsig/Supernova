@@ -36,6 +36,9 @@ internal class TestRenderers : RenderersFactory {
     /** The decoder fails at its first sample. */
     @Volatile var broken = false
 
+    /** Only the video decoder fails. */
+    @Volatile var brokenPicture = false
+
     override fun createRenderers(
         eventHandler: Handler, videoRendererEventListener: VideoRendererEventListener,
         audioRendererEventListener: AudioRendererEventListener, textRendererOutput: TextOutput, metadataRendererOutput: MetadataOutput,
@@ -105,7 +108,7 @@ internal class TestRenderers : RenderersFactory {
         }
 
         private fun take() {
-            if (broken) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
+            if (broken || (brokenPicture && trackType == C.TRACK_TYPE_VIDEO)) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
             readUntilUs = sample.timeUs
             if (first) video?.videoSizeChanged(VideoSize(1920, 1080))
             if (first) onFirst()
