@@ -23,6 +23,7 @@ Open these addresses on the computer, or call them with `curl`. Quote them in a 
 | `/fake?fault=silence&on=live,movies` | The two lists get no answer |
 | `/fake?fault=breakoff&on=stream&id=3&times=2` | The next 2 streams of channel 3 break off |
 | `/fake?otherDevices=1` | Another device uses the only connection |
+| `/fake?password=newpass` | Only this password is accepted from now on. `username` works the same way |
 | `/fake?login.status=Expired` | A field of `user_info`. The value `missing` leaves it out |
 
 - **Faults:** an HTTP code, `silence`, `stall` (silent in the middle), `breakoff` (closed in the middle),

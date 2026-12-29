@@ -171,10 +171,10 @@ abstract class TvAppTest {
 
     protected fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
 
-    private fun type(text: String) = instrumentation.sendStringSync(text)
+    protected fun type(text: String) = instrumentation.sendStringSync(text)
 
     /** Presses Down until the control with the text [id] has the focus. */
-    private fun moveDownTo(id: Int) {
+    protected fun moveDownTo(id: Int) {
         repeat(6) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             val end = SystemClock.uptimeMillis() + 2 * SECOND

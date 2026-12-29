@@ -140,7 +140,7 @@ class FakeProvider(
 
     /** What is switched on, as `/fake` shows it. */
     fun state(): String = "faults: ${active.filter { it.times != 0 }}, login: ${synchronized(login) { login.toString() }}, " +
-        "maxConnections: $maxConnections, otherDevices: $otherDevices, streaming: ${streaming.get()}, " +
+        "username: $username, password: $password, maxConnections: $maxConnections, otherDevices: $otherDevices, streaming: ${streaming.get()}, " +
         "catalogCounts: $catalogCounts, brokenEntries: $brokenEntries, gzipGuide: $gzipGuide"
 
     override fun close() {
@@ -462,6 +462,8 @@ class FakeProvider(
                     id = values["id"],
                     times = values["times"]?.toInt(),
                 )
+                name == "username" -> username = value
+                name == "password" -> password = value
                 name.startsWith("login.") -> if (value == "missing") loginWithout(name.substring(6)) else login(name.substring(6), value)
                 name == "maxConnections" -> maxConnections = value.toInt()
                 name == "otherDevices" -> otherDevices = value.toInt()
