@@ -110,9 +110,10 @@ abstract class TvAppTest {
         waitForChannelList()
     }
 
-    private fun enterPin() {
+    /** The PIN 1234, in the setup and in the PIN prompt: the 1 with OK on the number pad, the rest with the number keys. */
+    protected fun enterPin() {
         waitForFocus("the 1 of the number pad") { "1" in it.texts() }
-        repeat(4) { press(KeyEvent.KEYCODE_DPAD_CENTER) }
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4)) press(key)
     }
 
     /** A row has the focus, so OK plays a channel. */

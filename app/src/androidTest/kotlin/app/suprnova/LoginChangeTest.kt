@@ -33,8 +33,7 @@ class LoginChangeTest : TvAppTest() {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
 
         waitForText(R.string.pin_enter_for_settings)
-        waitForFocus("the 1 of the number pad") { "1" in it.texts() }
-        for (key in listOf(KeyEvent.KEYCODE_1, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4)) press(key)
+        enterPin()
 
         waitForFocus("the saved address") { node -> node.isEditable && node.texts().any { "127.0.0.1" in it } }
         moveDownTo(R.string.settings_new_password)

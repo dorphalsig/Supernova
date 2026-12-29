@@ -39,14 +39,19 @@ import app.suprnova.core.checks.checkNavigation
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.Message
 import app.suprnova.core.common.SyncProblem
+import app.suprnova.core.common.VaultResult
+import app.suprnova.core.parts.FakeGateMemory
+import app.suprnova.core.profiles.RealGate
 import app.suprnova.core.R
 import app.suprnova.core.screens.AccountForm
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.Field
 import app.suprnova.core.screens.LocalVideoArea
+import app.suprnova.core.screens.PassHolder
 import app.suprnova.core.screens.PinState
 import app.suprnova.core.screens.PinViewModel
+import app.suprnova.core.screens.RealPinViewModel
 import app.suprnova.core.screens.SettingsState
 import app.suprnova.core.screens.SetupState
 import app.suprnova.core.screens.StartScreen
@@ -393,6 +398,34 @@ class SettingsScreenTest : ScreenChecks() {
         assertEquals(1, cancelled)
         models.pinModel.state.value = PinState.Correct
         waitForIdle()
+        assertEquals(1, correct)
+    }
+
+    /** With the real view model and the real gate. Two equal digits show a key that is lost or counted twice. */
+    @Test
+    fun aPinTypedWithoutAPauseCountsEachKeyOnce() = runComposeUiTest {
+        val memory = FakeGateMemory().apply {
+            calls.set("readPin", VaultResult.Ok("1123"))
+            calls.set("failures", 0)
+            calls.set("waitStarted", null)
+        }
+        val model = RealPinViewModel(RealGate { memory }, PassHolder())
+        var correct = 0
+        setContent { Themed { PinPrompt(model, { correct++ }, {}) } }
+        waitForIdle()
+        focusIsOn("key_1")
+        // The first digit with OK on the pad, the rest with the number keys, and no frame is drawn between them.
+        fun type(keys: List<Key>) {
+            mainClock.autoAdvance = false
+            onNode(isFocused()).performKeyInput { for (key in keys) { keyDown(key); keyUp(key) } }
+            mainClock.autoAdvance = true
+            waitForIdle()
+        }
+        type(listOf(Key.DirectionCenter, Key.Two, Key.Three, Key.Four))
+        assertEquals(PinState.Enter(wrong = true), model.state.value)
+        assertEquals(0, correct)
+        type(listOf(Key.DirectionCenter, Key.One, Key.Two, Key.Three))
+        assertEquals(PinState.Correct, model.state.value)
         assertEquals(1, correct)
     }
 
