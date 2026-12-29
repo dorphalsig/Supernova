@@ -5,6 +5,7 @@ import app.suprnova.core.common.ListType
 import app.suprnova.core.common.ProviderEntry
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.ServerNumber
+import app.suprnova.core.common.StartLimit
 import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.Login
@@ -16,12 +17,13 @@ import app.suprnova.fakeprovider.Fault
 import java.io.File
 import java.nio.file.Files
 import java.util.zip.GZIPInputStream
+import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import okhttp3.OkHttpClient
+import okhttp3.Call
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -184,10 +186,14 @@ class RealXcApiTest : ServersTestBase() {
 
     @Test
     fun onlyTheBeginOfAWholeListMayTakeLong() = runBlocking {
+        val startLimits = mutableListOf<Duration?>()
+        permit.calls.set("requests", Call.Factory { request ->
+            startLimits += request.tag(StartLimit::class.java)?.time
+            client.newCall(request)
+        })
         read()
         read(category = "1")
-        val limits = permit.calls.made.filter { it.first == "requests" }.map { (it.second[0] as OkHttpClient).readTimeoutMillis.toLong() }
-        assertEquals(listOf(Tunables.LIST_START_LIMIT.inWholeMilliseconds, TIME_LIMIT), limits)
+        assertEquals(listOf(Tunables.LIST_START_LIMIT, null), startLimits)
     }
 
     @Test

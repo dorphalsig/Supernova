@@ -9,6 +9,7 @@ import app.suprnova.core.common.Login
 import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.ProviderEntry
 import app.suprnova.core.common.ServerAddress
+import app.suprnova.core.common.StartLimit
 import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.Tunables
@@ -17,8 +18,6 @@ import app.suprnova.core.connections.Permit
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import kotlin.time.Duration
-import kotlin.time.toJavaDuration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
@@ -153,7 +152,7 @@ class RealXcApi(
                         throw e
                     }
                 }
-                val loaded = request(permit, url, noAnswer, Tunables.LIST_START_LIMIT) { download(it, file, onFound) }
+                val loaded = request(permit, url, noAnswer, StartLimit(Tunables.LIST_START_LIMIT)) { download(it, file, onFound) }
                 val result = when (loaded) {
                     is ListResult.Complete -> {
                         onFound(loaded.value, true)
@@ -296,13 +295,13 @@ class RealXcApi(
      * expected one. [noAnswer] says that the address is in doubt, and whether it took the connection.
      */
     private suspend fun <T> request(
-        permit: Permit, url: HttpUrl?, noAnswer: (connected: Boolean) -> Unit, startLimit: Duration? = null,
+        permit: Permit, url: HttpUrl?, noAnswer: (connected: Boolean) -> Unit, startLimit: StartLimit? = null,
         read: suspend (BufferedSource) -> ListResult<T>?,
     ): ListResult<T> = coroutineScope {
         if (url == null) return@coroutineScope failed(SyncProblem.NO_ANSWER).also { noAnswer(false) }
         var connected = false
         var answered = false
-        val call = permit.requests(client(startLimit)).newCall(Request.Builder().url(url).build())
+        val call = permit.requests(client()).newCall(Request.Builder().url(url).tag(StartLimit::class.java, startLimit).build())
         call.addEventListener(object : EventListener() {
             override fun connectionAcquired(call: Call, connection: Connection) {
                 connected = true
@@ -342,10 +341,6 @@ class RealXcApi(
             cancel.cancel()
         }
     }
-
-    /** The client for the provider, with another limit for the wait until the answer begins if [startLimit] is not null. */
-    private fun client(startLimit: Duration?): OkHttpClient =
-        if (startLimit == null) client() else client().newBuilder().readTimeout(startLimit.toJavaDuration()).build()
 
     private fun failed(problem: SyncProblem): ListResult<Nothing> {
         log.info("A request to the provider failed: {}", problem)

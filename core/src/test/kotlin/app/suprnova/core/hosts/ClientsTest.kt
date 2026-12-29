@@ -5,6 +5,7 @@ import app.suprnova.core.common.HostPurpose
 import app.suprnova.core.common.HostRefusedException
 import app.suprnova.core.common.HostRefusedException.Reason
 import app.suprnova.core.common.SettingName
+import app.suprnova.core.common.StartLimit
 import app.suprnova.core.connections.RealConnections
 import app.suprnova.core.hosts.ClientPurpose.PICTURE
 import app.suprnova.core.hosts.ClientPurpose.PROVIDER
@@ -13,6 +14,7 @@ import app.suprnova.core.hosts.ClientPurpose.STREAM
 import java.net.InetAddress
 import java.net.ProtocolException
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -68,6 +70,18 @@ class ClientsTest {
         setup.scope.cancel()
         setup = HostsSetup(*servers, public = listOf(OTHER), addresses = addresses)
         clients = RealClients(setup.list, base)
+    }
+
+    @Test
+    fun aRequestMayAskForMoreTimeUntilItsAnswerBegins() {
+        val limits = mutableListOf<Int>()
+        clients = RealClients(setup.list, base.newBuilder().addNetworkInterceptor { limits += it.readTimeoutMillis(); it.proceed(it.request()) }.build())
+        repeat(2) { plain.enqueue(MockResponse()) }
+        val request = Request.Builder().url(url(plain, SERVER))
+        for (tagged in listOf(request.build(), request.tag(StartLimit::class.java, StartLimit(30.seconds)).build())) {
+            clients.client(PROVIDER).newCall(tagged).execute().close()
+        }
+        assertEquals(listOf(8_000, 30_000), limits)
     }
 
     private fun get(purpose: ClientPurpose, address: String): String =
