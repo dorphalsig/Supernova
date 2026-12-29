@@ -80,11 +80,18 @@ nothing while the app is not up yet; repeat the `forward` line then.
 
 Do not log with `android.util.Log` in the app's code. A test refuses it.
 
-A pull request runs the check `build`: both builds and all tests without an emulator. A change of documents only
-starts nothing. The check also runs on main when the build setup changes, to fill its caches.
+A pull request starts the workflow `build` by itself; a change of documents only starts nothing. It runs both builds
+and all tests without an emulator, and beside them these emulator tests: `FirstJoinTest`, each test class that the
+pull request adds or changes, and those that its text names, for example `Device tests: HomeTest TabletHomeTest`.
+`scripts/device-tests-of-pr.py` chooses them and the Android version. The check `ready to review` is green when all
+of them are. A new push stops the run of the old one.
 
-It runs no emulator tests. Those run once for each milestone, on the check `emulator`, which is started by hand
-(Actions, "emulator", "Run workflow") and covers Android 8 and 16.
+All emulator tests run once for each milestone, on the workflow `emulator`, which is started by hand (Actions,
+"emulator", "Run workflow") and covers Android 8 and 16.
+
+Each merge puts two signed APKs on the page "Releases" (`scripts/release-apk.sh`): the normal one, and one that ends
+in `-test` and writes a log. They install over earlier ones because the repository secret `TEST_SIGNING_KEYSTORE`
+holds the key store, in base64. Without the secret nothing is published.
 
 A machine without `/dev/kvm` runs the emulator in software, which is very slow. Start it once, keep it running,
 and let the tests install into it.
