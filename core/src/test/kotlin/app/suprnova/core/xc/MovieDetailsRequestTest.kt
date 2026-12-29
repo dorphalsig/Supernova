@@ -67,8 +67,15 @@ class MovieDetailsRequestTest : ServersTestBase() {
         assertEquals(ListResult.Failed(SyncProblem.NOT_A_LIST), api.movieDetails(permit, account, 1015))
         provider.fail(Fault.Truncated, Endpoint.DETAILS, times = 1)
         assertEquals(ListResult.Failed(SyncProblem.BROKEN_OFF), api.movieDetails(permit, account, 1015))
-        provider.fail(Fault.EmptyObject, Endpoint.DETAILS, times = 1)
-        assertNull(details(1015).plot)
+    }
+
+    /** An object with neither `info` nor `movie_data` would otherwise be kept as empty details. */
+    @Test
+    fun anObjectWithoutDetailsIsAFault() = runBlocking {
+        for (fault in listOf(Fault.EmptyObject, Fault.UserInfo, Fault.OtherJson)) {
+            provider.fail(fault, Endpoint.DETAILS, times = 1)
+            assertEquals("$fault", ListResult.Failed(SyncProblem.NOT_A_LIST), api.movieDetails(permit, account, 1015))
+        }
     }
 
     /** With a provider that counts these requests, the page takes the only connection from the daily list. */

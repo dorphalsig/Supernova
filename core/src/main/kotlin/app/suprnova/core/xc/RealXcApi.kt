@@ -150,6 +150,8 @@ class RealXcApi(
             request(permit, url, { servers.noAnswer(account, server, it) }) { source ->
                 if (firstCharacter(source) != '{') return@request null
                 val root = Json.parseToJsonElement(source.readUtf8()) as? JsonObject ?: return@request null
+                // Such as the answer to a rejected login. Nothing empty may be kept for it.
+                if ("info" !in root && "movie_data" !in root) return@request null
                 ListResult.Complete(movieDetailsOf(root) { withMarks(account, it) })
             }
         }
