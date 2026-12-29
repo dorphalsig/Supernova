@@ -191,7 +191,9 @@ private fun measure(hand: Hand, device: Device, drawing: Drawing, rows: List<Lay
     if (drawing.form == Form.AS_DRAWN) for (row in rows.filter { it.frame == drawing.state.name }) {
         val ownSize = row.area == drawing.area
         if (!ownSize && drawing.area !in row.otherSizes) continue
-        val found = parts.filter { it.name == row.part }
+        // Below an open panel, the screen may have a part of the same name, such as `title`. Then the one of the row's screen counts.
+        val named = parts.filter { it.name == row.part }
+        val found = named.filter { part -> part.node.above.any { it.screenName == row.screen } }.ifEmpty { named }
         if (found.size != 1) {
             faults += if (found.isEmpty()) "`${row.part}` is missing" else "`${row.part}` is there ${found.size} times"
             continue

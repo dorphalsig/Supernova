@@ -44,6 +44,7 @@ import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppIcons
 import app.suprnova.tv.frame.AppText
 import app.suprnova.tv.frame.ShortMessage
+import app.suprnova.tv.frame.onKey
 
 private val DIGITS = listOf(
     listOf(Key.Zero, Key.NumPad0), listOf(Key.One, Key.NumPad1), listOf(Key.Two, Key.NumPad2), listOf(Key.Three, Key.NumPad3),
