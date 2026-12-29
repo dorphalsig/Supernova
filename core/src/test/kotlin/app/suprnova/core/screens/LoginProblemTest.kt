@@ -12,14 +12,14 @@ import org.junit.Test
 
 /** Which problems get "Check login and address", and when? */
 class LoginProblemTest {
-    private val login = listOf(SyncProblem.NO_ANSWER, SyncProblem.WRONG_LOGIN, SyncProblem.EXPIRED)
+    private val login = listOf(SyncProblem.NO_ANSWER, SyncProblem.WRONG_LOGIN, SyncProblem.EXPIRED, SyncProblem.LOGIN_UNREADABLE)
 
     private fun status(channels: PartState, movies: PartState) =
         CatalogStatus(mapOf(CHANNELS to channels, MOVIES to movies), running = true, catalogSuccess = null, guideSuccess = null, guideMissed = false)
 
     private fun failed(problem: SyncProblem) = PartState.Failed(problem)
 
-    @Test fun onlyNoAnswerWrongLoginAndExpiredCountForChannelsAndMovies() {
+    @Test fun onlyProblemsOfTheLoginOrTheAddressCountForChannelsAndMovies() {
         for (problem in SyncProblem.entries) {
             val expected = problem.takeIf { it in login }
             assertEquals(expected, loginProblem(status(failed(problem), PartState.Waiting), CHANNELS))

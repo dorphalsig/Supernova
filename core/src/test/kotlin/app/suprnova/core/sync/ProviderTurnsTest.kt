@@ -26,7 +26,7 @@ class ProviderTurnsTest {
     private fun TestScope.load(type: ListType) = async {
         turns.Turn(OWN, type).use { turn ->
             while (true) {
-                turn.take { waited += type }
+                turn.take(onWait = { waited += type }, waiting = { it() })
                 val end = CompletableDeferred<SyncProblem?>().also { requests += type to it }
                 val problem = end.await()
                 if (problem == null || !turn.failedBesideAnother(problem)) return@use problem

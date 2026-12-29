@@ -16,12 +16,16 @@ import app.suprnova.core.parts.FakePermit
 import app.suprnova.core.parts.FakePinVault
 import app.suprnova.core.parts.FakeSecretReader
 import app.suprnova.core.parts.FakeServers
+import app.suprnova.core.parts.FakeSyncQueue
 import app.suprnova.core.parts.FakeUserStore
 import app.suprnova.core.profiles.LoginAnswer
+import app.suprnova.core.profiles.OwnerResult
 import app.suprnova.core.profiles.ProfileFacts
+import app.suprnova.core.profiles.RealGate
 import app.suprnova.core.secrets.RealVault
 import app.suprnova.core.storage.Profile
 import app.suprnova.core.storage.Settings
+import app.suprnova.core.sync.SyncQueue
 import app.suprnova.core.xc.LoginCheck
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -52,8 +56,11 @@ class GateMemoryTest {
     private val users = FakeUserStore()
     private val connections = FakeConnections()
     private val servers = FakeServers()
+    private val sync = FakeSyncQueue()
     private var boots = 7
-    private val memory = RealGateMemory(pins, secrets, { settings }, { users }, { connections }, { servers }, { 5_000 }, { boots })
+    private val memory = RealGateMemory(
+        pins, secrets, { settings }, { users }, { connections }, { servers }, { sync }, { 5_000 }, { boots },
+    )
     private val id = AccountId(1)
     private val login = Login("viewer", "secret")
 
@@ -77,6 +84,29 @@ class GateMemoryTest {
         assertEquals("savePin" to listOf("5678", id to login), pins.calls.made.last())
         assertEquals(VaultResult.Unreadable, memory.savedLogin(id))
         assertEquals("login" to listOf<Any?>(id), secrets.calls.made.single())
+    }
+
+    /** No PIN was typed, so only this memory learns that the stored login couldn't be read. */
+    @Test
+    fun aResetThatSavesAnUnreadableLoginAgainLoadsTheListsAgain() = runTest {
+        secrets.calls.set("login", VaultResult.Unreadable)
+        connections.calls.set("openForSync", FakePermit())
+        servers.calls.set("checkTyped", LoginCheck.Expired(null))
+        val gate = RealGate { memory }
+        val pass = (gate.proveOwner(id, login) as OwnerResult.Right).pass
+        pins.calls.set("savePin", false)
+        assertFalse(gate.setNewPin(pass, "5678"))
+        assertEquals(emptyList<String>(), sync.calls.names())
+        pins.calls.set("savePin", true)
+        assertTrue(gate.setNewPin(pass, "5678"))
+        assertEquals(listOf("start" to listOf<Any?>(id, SyncQueue.Reason.MANUAL)), sync.calls.made)
+    }
+
+    @Test
+    fun aPinSavedWithoutALoginLoadsNothing() = runTest {
+        pins.calls.set("savePin", true)
+        assertTrue(memory.savePin("5678", null))
+        assertEquals(emptyList<String>(), sync.calls.names())
     }
 
     @Test

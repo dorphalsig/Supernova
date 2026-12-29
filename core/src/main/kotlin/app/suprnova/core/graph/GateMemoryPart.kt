@@ -11,6 +11,7 @@ internal fun gateMemoryPart(graph: CoreGraph): GateMemory = RealGateMemory(
     users = { graph.userStore },
     connections = { graph.connections },
     servers = { graph.servers },
+    sync = { graph.syncQueue },
     sinceBoot = SystemClock::elapsedRealtime,
     bootCount = { Settings.Global.getInt(graph.context.contentResolver, Settings.Global.BOOT_COUNT, 0) },
 )

@@ -167,8 +167,8 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
         waitForHome()
     }
 
-    /** The PIN 1234, on the number pad of the setup and of the PIN prompt. */
-    protected fun enterPin() = "1234".forEach { tap(button(it.toString())) }
+    /** A PIN, on the number pad of the setup and of the PIN prompt. */
+    protected fun enterPin(pin: String = "1234") = pin.forEach { tap(button(it.toString())) }
 
     /** Home shows, with a row or with what it says while there is none. */
     protected fun waitForHome() = waitFor("Home", LONG) { onHome() }

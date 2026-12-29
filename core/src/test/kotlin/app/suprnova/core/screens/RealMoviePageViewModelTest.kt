@@ -137,6 +137,7 @@ class RealMoviePageViewModelTest {
     }
 
     private class OpenPermit : Permit {
+        override val wasBesideOthers = false
         var closed = 0
         override val isOpen: Boolean get() = closed == 0
         override fun requests(client: OkHttpClient): Call.Factory = error("No request is sent")

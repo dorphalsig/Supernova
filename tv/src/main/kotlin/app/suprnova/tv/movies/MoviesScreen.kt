@@ -39,6 +39,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -48,11 +49,14 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
@@ -141,14 +145,10 @@ fun MoviesScreen(
                     rows.firstOrNull { it.language == state.language }?.name ?: stringResource(R.string.movies_all_languages),
                     onClick = { listOpen = true },
                     modifier = Modifier.padding(start = 16.dp).testTag("language").focusRequester(place.button)
-                        .onFocusChanged { if (it.isFocused) place.onCards = false }
                         .onKey(Key.DirectionDown) {
                             scope.launch { if (place.hasRail) place.toRail() else place.toLast(state.movies) }
                         }
-                        .onKey(Key.DirectionLeft) {
-                            place.menuAsked = true
-                            onMenu()
-                        },
+                        .onKey(Key.DirectionLeft) { onMenu() },
                     icon = AppIcons.Expand,
                 )
             }
@@ -208,17 +208,16 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
     /** The items of the grid before the first movie: "Continue watching", if it shows, and the title of the wall. */
     val headers get() = if (hasRail) 2 else 1
 
-    /** True from the opening of the side menu until a card has the focus again: changes must not take it from the menu. */
-    var menuAsked = false
-
     /** Goes to the top of the page and to the card of "Continue watching" that was left. */
     suspend fun toRail() {
         grid.scrollToItem(0)
         grid.awaitShown(0)
         // The requester moves to its card with the next frame.
         withFrameNanos {}
-        rail.focus.requestFocus()
+        // Its last movie may have gone meanwhile.
+        if (hasRail) rail.focus.requestFocus() else toFirstOfWall()
     }
+
     val button = FocusRequester()
 
     /** The movie that had the focus last, or [NONE_YET]. */
@@ -226,40 +225,44 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
         get() = lastState.longValue
         set(value) { lastState.longValue = value }
 
-    /** False while the button has the focus, or had it before the side menu opened. */
-    var onCards = true
+    /** Whether a card has the focus, on the wall or in "Continue watching". Only the grid sets it, which holds both. */
+    var onCards = false
 
     /** How often Down was pressed in the last row while the next page was still being read. */
     private var missedDowns = 0
 
-    /** True from the arrival of a page until the focus is on the row that was asked for. */
-    private var catchingUp = false
+    /** Ends the wait for the next page, because the user has gone elsewhere. */
+    fun forgetDowns() {
+        missedDowns = 0
+    }
 
     /**
      * Remembers a Down that has no row to go to yet, and each one after it until the focus has caught up. Any other key ends the wait.
      * True if the key is remembered here and must not move the focus itself.
      */
     fun onKeyDown(key: Key, isBeforeNextPage: Boolean): Boolean {
-        val isRemembered = key == Key.DirectionDown && (isBeforeNextPage || missedDowns > 0 || catchingUp)
+        val isRemembered = key == Key.DirectionDown && (isBeforeNextPage || missedDowns > 0)
         missedDowns = if (isRemembered) missedDowns + 1 else 0
         return isRemembered
     }
 
-    /** Goes the rows down that were asked for before the page came. A page that arrives meanwhile starts this again, and it goes on. */
-    suspend fun catchUp(movies: List<MovieCard>, hasMore: Boolean) {
-        if (missedDowns == 0 && !catchingUp) return
-        catchingUp = true
-        do {
-            val columns = grid.layoutInfo.maxSpan
-            val from = movies.indexOfFirst { it.movie.value == target(movies) }
-            val rows = minOf(missedDowns, movies.lastIndex / columns - from / columns)
-            last = movies[(from + rows * columns).coerceAtMost(movies.lastIndex)].movie.value
-            missedDowns -= rows
-            toLast(movies)
-        } while (missedDowns > 0 && rows > 0)
+    /**
+     * Goes the rows down that were asked for before the page came, one with each frame. Between two of them the focus is on a card
+     * and [missedDowns] is what is left, so a further page or a key can come at any time.
+     */
+    suspend fun catchUp(movies: List<MovieCard>, hasMore: Boolean, moveDown: () -> Boolean) {
+        // The page is on the screen with the next frame.
+        withFrameNanos {}
+        while (missedDowns > 0) {
+            // With the row of the focus at the top, the row below it is there to go to.
+            grid.scrollToItem(movies.indexOfFirst { it.movie.value == target(movies) } + headers)
+            // A key may have ended the wait during the scrolling.
+            if (missedDowns == 0 || !moveDown()) break
+            missedDowns--
+            withFrameNanos {}
+        }
         // What is left waits for a further page, if there is one.
-        if (!hasMore) missedDowns = 0
-        catchingUp = false
+        if (!hasMore) forgetDowns()
     }
 
     /** The card that [cards] stands for: the one left last, or else the first. */
@@ -277,8 +280,7 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
 
     /** To the first card of the page, which is one of "Continue watching" if that shows. */
     suspend fun toFirst() {
-        missedDowns = 0
-        catchingUp = false
+        forgetDowns()
         last = NONE_YET
         rail.forget()
         if (hasRail) toRail() else toFirstOfWall()
@@ -366,10 +368,10 @@ private fun Wall(
     var shown by rememberSaveable { mutableStateOf(state.language) }
 
     val rail = state.continueWatching
-    // "Continue watching" came or went while another page lay over this one: the wall stays where it was. This has to be done
-    // before the grid is measured for the first time, which would lose the place that was saved.
+    // "Continue watching" came or went, here or while another page lay over this one: the wall stays where it was. This has to be
+    // done before the grid is measured, which would lose the place.
     var hadRail by rememberSaveable { mutableStateOf(place.hasRail) }
-    remember { grid.keepPlace(hadRail, place.hasRail) }
+    remember(place.hasRail) { grid.keepPlace(hadRail, place.hasRail) }
     LaunchedEffect(Unit) {
         if (!takeFocus) return@LaunchedEffect
         if (place.hasRail && place.rail.isFocusPlace) {
@@ -388,7 +390,7 @@ private fun Wall(
     // The card that is to have the focus after the change. It is read before the change reaches the screen, because a card
     // that goes hands its focus to another one by itself. Null: the focus is elsewhere and stays there.
     val follow = remember(inProgress) {
-        if (place.menuAsked || !place.onCards || !place.rail.isFocusPlace) null
+        if (!place.onCards || !place.rail.isFocusPlace) null
         else inProgress.getOrNull(place.rail.target(inProgress)) ?: NONE_YET
     }
     LaunchedEffect(inProgress) {
@@ -396,27 +398,41 @@ private fun Wall(
         if (shownInProgress == inProgress) return@LaunchedEffect
         shownInProgress = inProgress
         if (follow == null) return@LaunchedEffect
-        withFrameNanos {}
-        if (place.hasRail) {
-            place.rail.remember(follow, inProgress.indexOf(follow))
-            place.toRail()
-        } else {
-            place.toFirstOfWall()
+        // Not in this effect, because the next change would end it.
+        scope.launch {
+            withFrameNanos {}
+            if (place.hasRail) {
+                place.rail.remember(follow, place.inProgress.indexOf(follow))
+                place.toRail()
+            } else {
+                place.toFirstOfWall()
+            }
         }
     }
-    LaunchedEffect(state.language) {
-        if (shown == state.language) return@LaunchedEffect
+    // All three are read before a new list reaches the screen. A card that goes loses the focus, and below Android 9 the system then
+    // gives it to another card or to the button. A card of "Continue watching" stays, whatever happens to the wall.
+    val wasOnWall = remember(movies, state.language) { place.onCards && !place.rail.isFocusPlace }
+    val wasOnRail = remember(movies, state.language) { place.onCards && place.rail.isFocusPlace }
+    val lastIsGone = remember(movies, state.language) { place.last != NONE_YET && movies.none { it.movie.value == place.last } }
+    LaunchedEffect(movies, state.language) {
+        if (shown == state.language && !lastIsGone) return@LaunchedEffect
         shown = state.language
         // Another language is another list. The focus stays on the button or in the menu if it is there.
-        if (place.onCards) {
-            place.toFirst()
+        if (wasOnWall) {
+            // Not in this effect, because the next page would end it.
+            scope.launch { place.toFirst() }
         } else {
             place.last = NONE_YET
-            grid.scrollToItem(0)
+            if (!wasOnRail) grid.scrollToItem(0)
         }
     }
     LoadMore(grid, state, model)
-    LaunchedEffect(movies.size) { place.catchUp(movies, state.hasMore) }
+    val focusManager = LocalFocusManager.current
+    // "Continue watching" that comes or goes stops each scrolling of the grid, so the way down begins again with what is left of it.
+    LaunchedEffect(movies.size, state.hasMore, place.hasRail) {
+        place.catchUp(movies, state.hasMore) { focusManager.moveFocus(FocusDirection.Down) }
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { place.forgetDowns() }
     BackHandler {
         val isAtFirst = when {
             !place.hasRail -> place.last == movies.first().movie.value || place.last == NONE_YET
@@ -426,7 +442,7 @@ private fun Wall(
     }
     LazyVerticalGrid(
         columns = GridCells.FixedSize(PosterWidth),
-        modifier = Modifier.padding(top = 8.dp).fillMaxSize(),
+        modifier = Modifier.padding(top = 8.dp).fillMaxSize().onFocusChanged { place.onCards = it.hasFocus },
         state = grid,
         contentPadding = PaddingValues(bottom = 27.dp),
         horizontalArrangement = Arrangement.spacedBy(GAP),
@@ -460,9 +476,7 @@ private fun Wall(
                         focused = it.isFocused
                         if (it.isFocused) {
                             place.last = id
-                            place.onCards = true
                             place.rail.isFocusPlace = false
-                            place.menuAsked = false
                         }
                     }
                     .onPreviewKeyEvent { event ->
@@ -479,10 +493,7 @@ private fun Wall(
                             }
                             return@onPreviewKeyEvent true
                         }
-                        index % columns == 0 && leftOpens(event.key, event.type) {
-                            place.menuAsked = true
-                            onMenu()
-                        }
+                        index % columns == 0 && leftOpens(event.key, event.type, onMenu)
                     },
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
@@ -493,7 +504,6 @@ private fun Wall(
             ) {
                 Poster(card, focused)
             }
-
         }
     }
 }
@@ -530,8 +540,6 @@ private fun ContinueRow(
                                 if (it.isFocused) {
                                     place.rail.remember(id, index)
                                     place.rail.isFocusPlace = true
-                                    place.onCards = true
-                                    place.menuAsked = false
                                 }
                             }
                             .onPreviewKeyEvent { event ->
@@ -547,10 +555,7 @@ private fun ContinueRow(
                                     }
                                     // Nothing is to the right of the last card, so the focus must not jump into the wall.
                                     Key.DirectionRight -> index == movies.lastIndex
-                                    else -> index == 0 && leftOpens(event.key, event.type) {
-                                        place.menuAsked = true
-                                        onMenu()
-                                    }
+                                    else -> index == 0 && leftOpens(event.key, event.type, onMenu)
                                 }
                             },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
@@ -568,10 +573,14 @@ private fun ContinueRow(
     }
 }
 
-/** Keeps the wall where it is when the item of "Continue watching" above it came or went and the page was scrolled. */
+/**
+ * Keeps the wall where it is when the item of "Continue watching" above it came or went and the page was scrolled. If that item was
+ * still in view when it went, the page goes to its top, or the first row of the wall would be cut.
+ */
 private fun LazyGridState.keepPlace(had: Boolean, has: Boolean) = Snapshot.withoutReadObservation {
     if (had == has || firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0) return@withoutReadObservation
-    requestScrollToItem((firstVisibleItemIndex + if (has) 1 else -1).coerceAtLeast(0), firstVisibleItemScrollOffset)
+    if (firstVisibleItemIndex == 0 && had) requestScrollToItem(0)
+    else requestScrollToItem(firstVisibleItemIndex + if (has) 1 else -1, firstVisibleItemScrollOffset)
 }
 
 private suspend fun LazyGridState.awaitLaidOut() {

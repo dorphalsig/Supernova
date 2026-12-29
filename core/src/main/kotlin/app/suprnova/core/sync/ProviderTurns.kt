@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.update
 import org.slf4j.LoggerFactory
 
 /** What a provider may answer that does not take several requests at a time. A login check reads code 403 as a wrong login. */
-private val NOT_BESIDE_OTHERS = setOf(
+internal val NOT_BESIDE_OTHERS = setOf(
     SyncProblem.REFUSED, SyncProblem.TOO_MANY_REQUESTS, SyncProblem.NO_ANSWER, SyncProblem.NOT_A_LIST, SyncProblem.BROKEN_OFF,
     SyncProblem.WRONG_LOGIN,
 )
@@ -43,18 +43,38 @@ internal class ProviderTurns {
         }
     }
 
+    /** From now on, as after a request that failed beside another one. */
+    fun oneAtATime(account: AccountId) = state.update { it.copy(alone = it.alone + account) }
+
+    /** Runs [wait], a long wait of the step in [channels]. The other lists get turns meanwhile. */
+    suspend fun letOthersPass(account: AccountId, type: ListType, wait: suspend () -> Unit) {
+        if (type != ListType.LIVE || account !in state.value.channels) return wait()
+        state.update { it.copy(channels = it.channels - account) }
+        try {
+            wait()
+        } finally {
+            state.update { it.copy(channels = it.channels + account) }
+        }
+    }
+
     /** The turns of one piece of work, one after another. */
     inner class Turn(private val account: AccountId, private val type: ListType) : AutoCloseable {
-        private var beside = false
+        /** Another turn of the account ran at the same time as the last one of this. */
+        var beside = false
+            private set
 
-        /** Waits for the turn, unless it is still held. [onWait] is called if that takes time. */
-        suspend fun take(onWait: () -> Unit) {
+        /** Now, not since the start of the turn, as [beside]. */
+        val isAlone: Boolean get() = state.value.running.none { it !== this && it.account == account }
+
+        /** Waits for the turn, unless it is still held. [onWait] is called if that takes time, and [waiting] runs the wait. */
+        suspend fun take(onWait: () -> Unit, waiting: suspend (wait: suspend () -> Unit) -> Unit) {
             if (this in state.value.running) return
             if (!state.value.mayStart(this)) {
                 onWait()
                 state.update { it.copy(waiting = it.waiting + this) }
                 try {
-                    state.first { it.mayStart(this) }
+                    // Asked again, because another one can be faster until the wait has ended. From here on nothing suspends.
+                    while (!state.value.mayStart(this)) waiting { state.first { it.mayStart(this) } }
                 } finally {
                     state.update { it.copy(waiting = it.waiting - this) }
                 }
