@@ -16,7 +16,14 @@ import okhttp3.HttpUrl
 interface XcApi {
     suspend fun categories(permit: Permit, account: AccountId, type: ListType): ListResult<List<CategoryEntry>>
     suspend fun categoriesAt(permit: Permit, address: String, with: LoginSource, type: ListType): ListResult<List<CategoryEntry>>
+
+    /**
+     * Reads one [category], or the whole list with null. A whole list downloads as fast as it comes, and [onBatch] gets
+     * its entries meanwhile. [onFound] gets the number of entries that arrived, from any thread. Its last call says that the
+     * download is complete, so the number is the total and the permit is no longer needed.
+     */
     suspend fun readList(permit: Permit, account: AccountId, type: ListType, category: String?,
+                         onFound: (found: Int, complete: Boolean) -> Unit = { _, _ -> },
                          onBatch: suspend (List<ProviderEntry>) -> Unit): ListResult<ListSummary>
     suspend fun guideFile(permit: Permit, account: AccountId, target: File): ListResult<Unit>
     suspend fun shortGuide(permit: Permit, account: AccountId, channel: Long, limit: Int): ListResult<List<GuideEntry>>

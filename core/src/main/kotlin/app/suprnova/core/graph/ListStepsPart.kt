@@ -11,5 +11,6 @@ internal fun listStepsPart(graph: CoreGraph): List<StepRunner> = listOf(
         catalog = { graph.catalogStore },
         accounts = { graph.accountStore },
         now = graph.now,
+        turns = graph.storeTurns,
     ),
 )

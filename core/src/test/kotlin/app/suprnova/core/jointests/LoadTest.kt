@@ -36,9 +36,22 @@ class LoadTest {
         slowLists(Endpoint.MOVIES, Endpoint.SERIES, millis = millis)
         rig.queue.start(rig.account, Reason.FIRST_LOAD)
         rig.until("movies and series load") {
-            rig.requests(MOVIES) == 1 && rig.requests(SERIES) == 1 && rig.connections.runningCatalogRequests == 2
+            rig.requests(MOVIES) == 1 && rig.requests(SERIES) == 1 && rig.connections.runningCatalogRequests == 2 && rig.line(CatalogPart.CHANNELS) == PartState.Done
         }
-        assertEquals("the list can be opened", PartState.Done, rig.line(CatalogPart.CHANNELS))
+    }
+
+    /** Issue 266: the provider refuses each list that it is asked for beside another one. */
+    @Test
+    fun aProviderThatRefusesTheSecondRequestGivesAllListsOneAfterAnother() {
+        rig.provider.catalogCounts = true
+        slowLists(Endpoint.LIVE, millis = 1_000)
+        rig.loadOnce()
+        assertEquals("one was refused at least", true, rig.requests(MOVIES) + rig.requests(SERIES) > 2)
+        // The whole list and the category that checks it.
+        assertEquals("the channels were not disturbed", 2, rig.requests(LIVE))
+        assertTrue(rig.stored(ListType.LIVE) > 0 && rig.stored(ListType.MOVIE) > 0 && rig.stored(ListType.SERIES) > 0)
+        assertEquals("the same round", 1, rig.loginChecks())
+        assertEquals("no file is left", 0, rig.listFiles())
     }
 
     @Test

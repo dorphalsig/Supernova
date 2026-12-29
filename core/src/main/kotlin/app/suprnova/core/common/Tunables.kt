@@ -11,7 +11,10 @@ private const val MB = 1024L * 1024L
 /** Every number that a test on the TV can change. The names are those of adjustable-values.md in the build spec. */
 object Tunables {
     const val CATALOG_COUNTS_DEFAULT = false
-    const val PARALLEL_CATALOG_REQUESTS = 2
+    /** The three lists of a first load. */
+    const val PARALLEL_CATALOG_REQUESTS = 3
+    /** One more than the lists, so that a page the user opens during the load does not stop one of them. */
+    const val CATALOG_PERMITS = 4
     const val LOAD_WAITS_WHILE_PLAYING = false
     const val STORE_THREADS = 1
     const val BATCH = 1_000
@@ -19,6 +22,10 @@ object Tunables {
 
     val CONNECT_LIMIT = 8.seconds
     val READ_LIMIT = 8.seconds
+    /** Some providers build a whole list before they send its first byte. */
+    val LIST_START_LIMIT = 30.seconds
+    /** How far a list may be ahead of its storing while a channel plays, so that it leaves the line to the channel. */
+    const val AHEAD_WHILE_PLAYING = 4 * MB
     /** From the first data to the first picture or sound. Not measured yet. */
     val START_LIMIT = 12.seconds
     val START_RETRY_WAITS = listOf(0.seconds, 1.seconds, 2.seconds)

@@ -21,11 +21,13 @@ import app.suprnova.core.parts.FakePermit
 import app.suprnova.core.parts.FakeSecretReader
 import app.suprnova.core.parts.FakeServers
 import app.suprnova.core.common.Login
+import app.suprnova.core.xc.ListFiles
 import app.suprnova.core.xc.ListResult
 import app.suprnova.core.xc.RealAddresses
 import app.suprnova.core.xc.RealXcApi
 import app.suprnova.fakeprovider.FakeProvider
 import androidx.sqlite.driver.AndroidSQLiteDriver
+import java.io.File
 import java.net.Proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -121,7 +123,7 @@ class DetailsStoreTest {
             val secrets = FakeSecretReader().apply { calls.set("login", VaultResult.Ok(Login(FakeProvider.USER, FakeProvider.PASSWORD))) }
             val servers = FakeServers().apply { calls.set("inUse", server) }
             val addresses = RealAddresses(secrets::login, servers) { listOf(server) }
-            val api = RealXcApi(secrets::login, { client }, servers, addresses::marks, { AutoCloseable {} }, Dispatchers.IO)
+            val api = RealXcApi(secrets::login, { client }, servers, addresses::marks, { AutoCloseable {} }, Dispatchers.IO, ListFiles(File("unused")), { false })
             val permit = FakePermit().apply {
                 calls.set("isOpen", true)
                 calls.set("requests", client)

@@ -57,7 +57,7 @@ class ListStepsTest {
     private val accounts = FakeAccountStore()
     private val steps = ListSteps(connections, addresses, { provider }, { storage }, { accounts }, { NOW })
 
-    private suspend fun run(step: SyncStep, progress: (Int) -> Unit = {}) = steps.run(DueStep(ID, step), progress)
+    private suspend fun run(step: SyncStep, progress: (StepProgress) -> Unit = {}) = steps.run(DueStep(ID, step), progress)
 
     private fun closed() = permit.calls.made.count { it.first == "close" }
 
@@ -126,10 +126,10 @@ class ListStepsTest {
     @Test
     fun rule1EachBatchIsSavedAndCounted() = runTest {
         provider.whole = { Read(listOf(1, 2), listOf(3)) }
-        val counts = mutableListOf<Int>()
+        val counts = mutableListOf<StepProgress>()
         assertEquals(StepResult.Done, run(SyncStep.CHANNELS) { counts += it })
         assertEquals(listOf(listOf(1L, 2L), listOf(3L)), storage.batches)
-        assertEquals(listOf(2, 3), counts)
+        assertEquals(listOf(0, 2, 3).map { StepProgress(it, found = 3, total = 3) }, counts)
     }
 
     @Test
@@ -154,7 +154,7 @@ class ListStepsTest {
 
         assertEquals(listOf<String?>(null), storage.finished)
         assertEquals(ListState(null, 0, true, NOW, null), storage.state)
-        assertEquals(1, closed())
+        assertEquals("one permit for the download, one for the check", 2, closed())
     }
 
     @Test
@@ -325,13 +325,15 @@ private class Provider : XcApi by FakeXcApi() {
         ListResult.Complete(listOf(CategoryEntry("10", "a"), CategoryEntry("20", "b")))
 
     override suspend fun readList(
-        permit: Permit, account: AccountId, type: ListType, category: String?, onBatch: suspend (List<ProviderEntry>) -> Unit,
+        permit: Permit, account: AccountId, type: ListType, category: String?, onFound: (Int, Boolean) -> Unit,
+        onBatch: suspend (List<ProviderEntry>) -> Unit,
     ): ListResult<ListSummary> {
         requests += category
         return when (val answer = if (category == null) whole() else categories[category]?.invoke() ?: Read(listOf(1))) {
             is Fail -> ListResult.Failed(answer.problem)
             Hang -> awaitCancellation()
             is Read -> {
+                if (category == null) onFound(answer.batches.sumOf { it.size }, true)
                 for (batch in answer.batches) onBatch(batch.map(::entry))
                 val ids = answer.batches.flatMap { it }.map { it.toLong() }.sorted().toLongArray()
                 ListResult.Complete(ListSummary(ids.size, 0, answer.unreadable, ids))

@@ -49,16 +49,16 @@ class SyncStatusTest {
         val sorting = load.block(step(SyncStep.SORT_CHANNELS))
         val channels = load.block(step(SyncStep.CHANNELS))
         val blocked = load.answers.getValue(step(SyncStep.CHANNELS))
-        load.answers[step(SyncStep.CHANNELS)] = { progress -> progress(1000); progress(2000); blocked(progress) }
+        load.answers[step(SyncStep.CHANNELS)] = { progress -> progress(StepProgress(1000)); progress(StepProgress(2000, 3000, 3000)); blocked(progress) }
         val queue = load.queue(backgroundScope)
         queue.start(ACCOUNT, Reason.FIRST_LOAD)
         runCurrent()
         assertTrue(queue.status.value.running)
-        assertEquals(PartState.Loading(2000), queue.status.value.parts[CatalogPart.CHANNELS])
+        assertEquals(PartState.Loading(2000, 3000, 3000), queue.status.value.parts[CatalogPart.CHANNELS])
         assertEquals("nothing of the guide began", PartState.Waiting, queue.status.value.parts[CatalogPart.GUIDE])
         channels.complete(StepResult.Done)
         runCurrent()
-        assertEquals("sorting is missing", PartState.Loading(2000), queue.status.value.parts[CatalogPart.CHANNELS])
+        assertEquals("sorting is missing", PartState.Loading(2000, 3000, 3000, sorting = true), queue.status.value.parts[CatalogPart.CHANNELS])
         load.sortingDue = false
         sorting.complete(StepResult.Done)
         runCurrent()
