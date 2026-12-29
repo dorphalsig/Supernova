@@ -25,6 +25,7 @@ import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeAccountStore
 import app.suprnova.core.parts.FakeDetailsStore
 import app.suprnova.core.parts.FakeDeviceFacts
+import app.suprnova.core.parts.FakeHistoryStore
 import app.suprnova.core.parts.FakeLiveStore
 import app.suprnova.core.parts.FakeMovieStore
 import app.suprnova.core.parts.FakeSettings
@@ -34,9 +35,11 @@ import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.Account
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
+import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.LiveStore
 import app.suprnova.core.storage.MovieCard
 import app.suprnova.core.storage.OpenList
+import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.PlayableChannel
 import app.suprnova.core.storage.PlayableListing
 import app.suprnova.core.storage.PlayableMovie
@@ -88,6 +91,7 @@ internal class TunerRig(
 
     val movieStore = Calls()
     val details = Calls()
+    val history = Calls().apply { set("savePlace", Written.Ok(Unit)) }
 
     /** Runs while a channel is being read. */
     var whileReading: suspend () -> Unit = {}
@@ -139,6 +143,17 @@ internal class TunerRig(
     }
     var loginUnreadable = false
 
+    /** Runs while a place is being saved, and after it. */
+    var whileSaving: suspend () -> Unit = {}
+    var onSaved: (Place) -> Unit = {}
+
+    private val places = object : HistoryStore by FakeHistoryStore(history) {
+        override suspend fun savePlace(profile: ProfileId, movie: MovieId, place: Place, at: Long): Written<Unit> {
+            whileSaving()
+            return history.answer<Written<Unit>>("savePlace", profile, movie, place, at).also { onSaved(place) }
+        }
+    }
+
     private val parts = PlaybackParts(
         FakeAccountStore(accounts), connections, servers, api, FakeDeviceFacts(device), { client },
         StreamPlayer(context, holder, renderers), { android.os.SystemClock.elapsedRealtime() / 1000 },
@@ -150,7 +165,7 @@ internal class TunerRig(
     )
 
     /** Plays movies on the same player as [tuner]. */
-    val movies = RealTitlePlayer(holder, parts, tuner::stop, FakeMovieStore(movieStore), FakeDetailsStore(details), Tracks(), scope)
+    val movies = RealTitlePlayer(holder, parts, tuner::stop, FakeMovieStore(movieStore), FakeDetailsStore(details), places, Tracks(), scope)
 
     init {
         movieStore.set("movieToPlay", movie(MOVIE))

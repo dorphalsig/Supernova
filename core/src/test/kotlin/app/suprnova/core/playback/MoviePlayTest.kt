@@ -1,15 +1,20 @@
 package app.suprnova.core.playback
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.MovieName
 import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.MovieId
+import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Tunables
+import app.suprnova.core.common.Written
 import app.suprnova.core.playback.TunerRig.Companion.FILTER
 import app.suprnova.core.playback.TunerRig.Companion.MOVIE
+import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.StoredDetails
 import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.Fault
 import kotlin.time.Duration.Companion.minutes
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -377,6 +382,137 @@ class MoviePlayTest {
         rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
         movies.play(FILTER, MovieId(MOVIE), 0)
         assertEquals(StopCause.ChannelNotResponding, untilStopped())
+    }
+
+    // The place
+
+    private fun saved() = rig.history.made.map { it.second[2] as Place }
+
+    /** Runs [action], which has to save exactly one place at once, and returns it. */
+    private fun savedBy(action: () -> Unit): Place {
+        val before = saved().size
+        action()
+        return saved().drop(before).single()
+    }
+
+    private fun assertSaved(expected: Long, actual: Place) =
+        assertEquals("place $actual", expected.toDouble(), actual.positionMs.toDouble(), 1_500.0)
+
+    @Test fun thePlaceIsSavedAfterEachTimeOfPlaying() {
+        play(100_000)
+        rig.until("three places are saved") { saved().size == 3 }
+        saved().forEachIndexed { i, it -> assertSaved(100_000 + (i + 1) * Tunables.SAVE_PLACE_EVERY.inWholeMilliseconds, it) }
+        assertEquals(600_000.0, saved().last().durationMs.toDouble(), 100.0)
+        assertEquals(listOf(ProfileId(1), MovieId(MOVIE)), rig.history.made.last().second.take(2))
+        assertEquals("the requests of the movie alone", 1, rig.connections.calls.names().count { it == "openForPlayback" })
+    }
+
+    @Test fun thePlaceIsSavedAtAPauseAfterAJumpAndAtStop() {
+        play(100_000)
+        assertSaved(100_000, savedBy { pause() })
+        assertSaved(400_000, savedBy {
+            movies.seekTo(300_000)
+            movies.seekTo(400_000)
+            rig.letRun(1_000)
+        })
+        rig.letRest(Tunables.PAUSE_KEEPS_STREAM + 1.minutes)
+        assertEquals("a pause saves once", 2, saved().size)
+        assertSaved(200_000, savedBy {
+            movies.seekTo(200_000)
+            rig.letRun(1_000)
+        })
+        assertSaved(200_000, savedBy { movies.stop() })
+    }
+
+    @Test fun aJumpThatStillWaitsIsSavedAtStop() {
+        play()
+        movies.seekTo(400_000)
+        assertSaved(400_000, savedBy { movies.stop() })
+    }
+
+    @Test fun thePlaceIsSavedAtADropAndWhenTheMovieIsGivenUp() {
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
+        play()
+        rig.provider.fail(Fault.Status(404), Endpoint.STREAM)
+        untilReconnecting()
+        assertEquals(place, saved().last().positionMs)
+        assertEquals("place $place", place, savedBy { movies.stopTrying() }.positionMs)
+        val before = saved().size
+        movies.stop()
+        assertEquals(before, saved().size)
+    }
+
+    @Test fun atTheEndTheLengthIsSavedAndStaysAfterStop() {
+        rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
+        play(270_000)
+        rig.until("the movie ends") { state is TitleState.Ended }
+        val length = movies.progress.value.durationMs
+        assertEquals(Place(length, length), saved().last())
+        movies.stop()
+        assertEquals(Place(length, length), saved().last())
+    }
+
+    @Test fun aMovieThatWasNeverSeenKeepsItsOldPlace() {
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM)
+        movies.play(FILTER, MovieId(MOVIE), 0)
+        untilStopped()
+        movies.stop()
+        assertEquals(emptyList<Place>(), saved())
+    }
+
+    @Test fun aFullStorageStopsNothingAndTheNextTimeSavesAgain() {
+        rig.history.set("savePlace", Written.StorageFull)
+        play()
+        rig.until("two tries") { saved().size == 2 }
+        assertMovesOn()
+        assertEquals(1, requests().size)
+    }
+
+    @Test fun aSaveThatHangsDelaysNothing() {
+        val release = CompletableDeferred<Unit>()
+        val written = mutableListOf<Long>()
+        rig.whileSaving = { release.await() }
+        rig.onSaved = { written += it.positionMs }
+        play(100_000)
+        movies.pause()
+        movies.goOn()
+        assertMovesOn()
+        movies.seekTo(300_000)
+        rig.letRun(1_000)
+        untilPlaying()
+        assertPlace(300_000)
+        movies.stop()
+        assertEquals(TitleState.Idle, state)
+        assertEquals(emptyList<Long>(), written)
+        release.complete(Unit)
+        rig.letRun(100)
+        assertEquals("in their order: $written", 3, written.size)
+        assertEquals(300_000.0, written.last().toDouble(), 3_000.0)
+    }
+
+    /** What a read of the movie list does while the movie plays, when the provider gives the number to another movie. */
+    private fun numberGetsAnotherMovie() {
+        val now = TunerRig.movie(MOVIE)
+        rig.movieStore.set("movieToPlay", now.copy(card = now.card.copy(name = MovieName("Another", null, null, null))))
+    }
+
+    @Test fun aNumberThatGetsAnotherMovieGetsNoPlaceOfThisOne() {
+        play(100_000)
+        numberGetsAnotherMovie()
+        pause()
+        movies.stop()
+        assertEquals(emptyList<Place>(), saved())
+    }
+
+    @Test fun aNumberThatGetsAnotherMovieDuringALongPauseIsNotPlayed() {
+        play(100_000)
+        pause()
+        rig.letRest(Tunables.PAUSE_KEEPS_STREAM + 1.minutes)
+        val before = requests().size
+        numberGetsAnotherMovie()
+        movies.goOn()
+        assertEquals(TitleState.Stopped(null, StopCause.ChannelGone), state)
+        assertEquals(before, requests().size)
     }
 
     // End, and changing between channel and movie

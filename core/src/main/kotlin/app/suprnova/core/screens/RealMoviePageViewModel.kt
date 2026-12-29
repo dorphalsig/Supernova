@@ -16,7 +16,9 @@ import app.suprnova.core.playback.TitlePlayer
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.profiles.Gate
 import app.suprnova.core.storage.DetailsStore
+import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.JobStore
+import app.suprnova.core.storage.MovieCard
 import app.suprnova.core.storage.MovieStore
 import app.suprnova.core.storage.PlayableMovie
 import app.suprnova.core.storage.Settings
@@ -52,6 +54,7 @@ class RealMoviePageViewModel(
     private val settings: Settings,
     private val movies: MovieStore,
     private val details: DetailsStore,
+    private val history: HistoryStore,
     private val api: XcApi,
     private val connections: Connections,
     private val jobs: JobStore,
@@ -65,7 +68,7 @@ class RealMoviePageViewModel(
     private var page: Job? = null
 
     /** Plays the movie that the page shows. Null while it shows none. */
-    private var start: (() -> Unit)? = null
+    private var start: ((fromMs: Long) -> Unit)? = null
 
     override fun open(movie: MovieId) {
         page?.cancel()
@@ -80,22 +83,37 @@ class RealMoviePageViewModel(
             }
             val stored = details.details(movie)
             val due = stored == null || now() - stored.askedAt >= Tunables.DETAILS_KEPT.inWholeSeconds
-            start = { player.play(filter, movie, fromMs = 0) }
-            shown.value = MoviePageState(found.card, stored?.details, reading = due, problem = null)
+            val place = history.place(filter.profile, movie)
+            start = { fromMs -> player.play(filter, movie, fromMs) }
+            shown.value = MoviePageState(found.card, stored?.details, reading = due, problem = null, place)
+            // The last place of a movie that was just left can be saved after the page has read it.
+            val following = launch {
+                history.continueWatching(filter, found.account).collect {
+                    val now = history.place(filter.profile, movie)
+                    shown.update { it.copy(place = now) }
+                }
+            }
             val request = if (due) launch { ask(found, hasStored = stored != null) } else null
-            awaitGone(filter, found)
+            val other = awaitChange(filter, found)
             request?.cancel()
+            following.cancel()
             start = null
             shown.value = GONE
+            // The number has another movie or a new name now, so everything is read again.
+            if (other != null) open(movie)
         }
     }
 
     /** The page is left with this, so its request ends and leaves the connection to the movie. */
-    override fun play() {
+    private fun play(fromMs: Long) {
         val play = start ?: return
         page?.cancel()
-        play()
+        play(fromMs)
     }
+
+    override fun play() = play(fromMs = shown.value.place?.positionMs ?: 0)
+
+    override fun playFromStart() = play(fromMs = 0)
 
     private suspend fun filter(): Filter? {
         val profile = settings.get(SettingName.PROFILE_IN_USE)?.toLongOrNull()?.let(::ProfileId)
@@ -120,12 +138,12 @@ class RealMoviePageViewModel(
         log.info("The details of a movie are read")
     }
 
-    /** Returns when a read of the movie list has taken [movie] out of the catalog. */
-    private suspend fun awaitGone(filter: Filter, movie: PlayableMovie) {
+    /** Returns when a read of the list has taken [movie] out of the catalog, or has given its number another name: with the new card. */
+    private suspend fun awaitChange(filter: Filter, movie: PlayableMovie): MovieCard? {
         val load = sync.status.map { it.parts[CatalogPart.MOVIES] }
         val job = jobs.jobs(movie.account).map { rows -> rows.firstOrNull { it.step.step == SyncStep.MOVIES } }
-        combine(load, job, ::Pair).distinctUntilChanged().conflate()
+        return combine(load, job, ::Pair).distinctUntilChanged().conflate()
             .map { movies.movie(filter, movie.card.movie) }
-            .first { it == null }
+            .first { it?.name != movie.card.name }
     }
 }

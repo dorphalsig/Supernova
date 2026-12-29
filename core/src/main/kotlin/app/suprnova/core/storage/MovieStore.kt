@@ -35,10 +35,6 @@ data class MovieCard(val movie: MovieId, val name: MovieName, val year: Int?, va
 /** [providerId] is the provider's number of the movie, [extension] the one of the list, null if it names no usable one. */
 data class PlayableMovie(val card: MovieCard, val account: AccountId, val providerId: Long, val extension: String?)
 
-/** Where a movie was left. [durationMs] 0: not known. */
-data class Place(val positionMs: Long, val durationMs: Long)
-data class MovieInProgress(val card: MovieCard, val place: Place)
-
 /**
  * The movies in the table `listing`, with their names cut.
  *
@@ -62,7 +58,7 @@ class RealMovieStore(
         }
         val page = rows.take(limit)
         val next = page.lastOrNull()?.takeIf { rows.size > limit }?.let { MovieKey(it.added, it.id) }
-        MovieRows(page.map { card(it) }, next)
+        MovieRows(page.map { it.card(titles) }, next)
     }
 
     override suspend fun languages(filter: Filter, account: AccountId): List<String> = withContext(display) {
@@ -70,20 +66,18 @@ class RealMovieStore(
     }
 
     override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = withContext(display) {
-        dao.movie(movie.value, filter.showsAdult)?.let(::card)
+        dao.movie(movie.value, filter.showsAdult)?.card(titles)
     }
 
     override suspend fun movieToPlay(filter: Filter, movie: MovieId): PlayableMovie? = withContext(display) {
         dao.movie(movie.value, filter.showsAdult)?.let { row ->
-            PlayableMovie(card(row), AccountId(row.accountId), row.providerId, row.extension?.takeIf { EXTENSION.matches(it) })
+            PlayableMovie(row.card(titles), AccountId(row.accountId), row.providerId, row.extension?.takeIf { EXTENSION.matches(it) })
         }
     }
+}
 
-    private fun card(row: StoredMovie): MovieCard {
-        val name = titles.cut(row.rawName)
-        return MovieCard(
-            MovieId(row.id), name, row.year ?: name.year, row.genre, row.rating,
-            PosterSource(AccountId(row.accountId), row.picture, name.title),
-        )
-    }
+/** The card with the name cut. */
+internal fun StoredMovie.card(titles: MovieTitles): MovieCard {
+    val name = titles.cut(rawName)
+    return MovieCard(MovieId(id), name, year ?: name.year, genre, rating, PosterSource(AccountId(accountId), picture, name.title))
 }

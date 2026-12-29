@@ -9,6 +9,7 @@ import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.PosterSource
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.Place
 import kotlinx.coroutines.flow.StateFlow
 import java.text.NumberFormat
 import kotlin.math.roundToInt
@@ -23,15 +24,21 @@ interface MoviePageViewModel {
      */
     fun open(movie: MovieId)
 
-    /** Plays the movie of the page from its start. The page has to show a movie. */
+    /** Plays the movie of the page from [MoviePageState.place], without one from its start. The page has to show a movie. */
     fun play()
+
+    /** As [play], but always from the start. */
+    fun playFromStart()
 }
 
 /**
  * [card] null and not [reading]: the movie is gone. [reading]: it is being read from the database, or with a [card] its
- * details are being asked for. [problem] stands in the place of the plot.
+ * details are being asked for. [problem] stands in the place of the plot. [place]: where to go on. null: there is nothing to
+ * go on with.
  */
-data class MoviePageState(val card: MovieCard?, val details: MovieDetails?, val reading: Boolean, val problem: Message?)
+data class MoviePageState(
+    val card: MovieCard?, val details: MovieDetails?, val reading: Boolean, val problem: Message?, val place: Place? = null,
+)
 
 /**
  * The facts of the line below the title, in their order. The details go before the list, and a fact that neither has is left

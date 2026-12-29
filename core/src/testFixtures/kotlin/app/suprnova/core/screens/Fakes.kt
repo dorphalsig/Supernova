@@ -95,6 +95,7 @@ class FakeMoviePageViewModel(initial: MoviePageState = MoviePageState(null, null
     override val state = MutableStateFlow(initial)
     override fun open(movie: MovieId) = call("open($movie)")
     override fun play() = call("play()")
+    override fun playFromStart() = call("playFromStart()")
 }
 
 class FakeMoviePlayerViewModel(initial: MoviePlayerScreenState = ExampleStates.moviePlayer()) : MoviePlayerViewModel, CallRecorder() {

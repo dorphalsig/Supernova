@@ -4,7 +4,11 @@ import app.suprnova.core.common.AccountFacts
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.MovieStore
+import app.suprnova.core.common.ProfileId
 import app.suprnova.core.storage.DetailsStore
+import app.suprnova.core.storage.HistoryStore
+import app.suprnova.core.storage.MovieInProgress
+import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.StoredDetails
 import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.storage.MovieRows
@@ -58,6 +62,14 @@ class FakeDetailsStore(val calls: Calls = Calls()) : DetailsStore {
     override suspend fun details(movie: MovieId): StoredDetails? = calls.answer("details", movie)
     override suspend fun saveDetails(movie: MovieId, details: MovieDetails, at: Long): Written<Unit> =
         calls.answer("saveDetails", movie, details, at)
+}
+
+class FakeHistoryStore(val calls: Calls = Calls()) : HistoryStore {
+    override suspend fun savePlace(profile: ProfileId, movie: MovieId, place: Place, at: Long): Written<Unit> =
+        calls.answer("savePlace", profile, movie, place, at)
+    override suspend fun place(profile: ProfileId, movie: MovieId): Place? = calls.answer("place", profile, movie)
+    override fun continueWatching(filter: Filter, account: AccountId): Flow<List<MovieInProgress>> =
+        calls.answer("continueWatching", filter, account)
 }
 
 class FakeAccountStore(val calls: Calls = Calls()) : AccountStore {

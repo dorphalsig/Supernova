@@ -39,6 +39,10 @@ object Tunables {
     val PAUSE_KEEPS_STREAM = 5.minutes
     /** A movie whose stream ends cleanly, but earlier than this before its length, was cut off. */
     val END_TOLERANCE = 60.seconds
+    /** The place of a movie is saved after each such time of playing. */
+    val SAVE_PLACE_EVERY = 30.seconds
+    /** A movie that was left before this place counts as opened by mistake. */
+    val PLACE_FROM = 60.seconds
 
     const val BUFFER_MAX = 100 * MB
     const val OTHER_MEMORY = 105 * MB
@@ -61,6 +65,8 @@ object Tunables {
     const val PAGE_CHANNELS = 30
     const val PAGE_HOURS = 3
     const val PAGE_MOVIES = 60
+    /** Movies in "Continue watching". */
+    const val CONTINUE_MAX = 20
     const val EVENTS_MAX = 50
     const val PLAIN_LIST_SHARE = 0.20
     const val STATE_CHIPS_FROM = 40
