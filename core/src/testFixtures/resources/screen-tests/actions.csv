@@ -57,7 +57,7 @@ N055,tv,live_topics,choose,topic_radio,A topic with a plain list,open,Plain list
 N056,tv,live_topics,key_left,,,,,live_menu,,T56
 N057,tv,live_topics,key_right,,A topic with the grid has the focus,open,Grid,live_grid,,T56
 N058,tv,live_topics,key_right,,A topic with a plain list has the focus,open,Plain list,live_list,,T56
-N059,tv,live_topics,back,,,,,home,,T56
+N059,tv,live_topics,back,,,leave,,home,,T56
 N060,tv,live_time,choose,button_now,,jumpToNow,,stays,,T57
 N061,tv,live_time,choose,button_evening,,jumpToEvening,,stays,,T57
 N062,tv,live_time,choose,button_day,,,,live_days,,T57
@@ -92,12 +92,12 @@ N090,tv,small_picture,key_down,,,,,live_time,,T86
 N091,tv,small_picture,key_left,,,,,live_time,,T86
 N092,tv,small_picture,back,,,,,live_time,,T86
 N093,tablet,live_list,choose,row_1,,watch,playerOpens,player,,T49
-N094,tablet,live_list,back,,,,,home,,T49
+N094,tablet,live_list,back,,,leave,,home,,T49
 N095,tablet,live_list,choose,row_menu_button,,,,live_row_menu,,T77
 N096,tablet,live_list,hold,row_1,,,,live_row_menu,,T77
 N097,tablet,live_grid,choose,menu_live_tv,,,,stays,,T77
 N098,tablet,live_grid,choose,menu_settings,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T77
-N099,tablet,live_grid,back,,,,,home,,T77
+N099,tablet,live_grid,back,,,leave,,home,,T77
 N100,tablet,live_topics,choose,region,,,,live_regions,,T61
 N101,tablet,live_topics,choose,topic_sports,,open,,stays,,T61
 N102,tablet,live_topics,choose,chip_1,The row has chips,chooseChip,,stays,,T61
@@ -374,8 +374,8 @@ N372,tv,settings_licenses,back,,,,,settings_about,,T69
 N373,tablet,settings_licenses,back,,,,,settings_about,,T71
 N374,tv,live_empty,choose,show_progress,STILL_LOADING_CATALOG,,,loading,,T38
 N375,tablet,live_empty,choose,show_progress,STILL_LOADING_CATALOG,,,loading,,T49
-N376,tv,live_empty,back,,,,,home,,T38
-N377,tablet,live_empty,back,,,,,home,,T49
+N376,tv,live_empty,back,,,leave,,home,,T38
+N377,tablet,live_empty,back,,,leave,,home,,T49
 N378,tv,live_empty,key_left,,,,,live_menu,,T76
 N379,tablet,schedule,choose,back,Opened from Live TV,,,live_grid,,T62
 N380,tablet,settings_sections,choose,menu_live_tv,,leave,,live_tv,,T71

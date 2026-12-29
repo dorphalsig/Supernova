@@ -147,19 +147,14 @@ class LiveTvScreenTest : ScreenChecks() {
         checkNavigation(Device.TV, "T38") {
             val models = FakeViewModels()
             object : AppUnderTest {
-                // Back to Home leaves Live TV (table "What changes in the navigation"), which the row does not name.
-                private var leavesForHome = false
-
                 override val content: @Composable () -> Unit = { CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models) } }
 
                 override fun arrange(row: ActionRow, hand: Hand) {
                     ExampleStates.frames.getValue(if (row.screen == "live_empty") "02r" else "02g").setUp(models)
-                    leavesForHome = row.action == "back" && row.next == "home"
                     hand.compose.toLiveTv()
                 }
 
-                override fun calls() =
-                    models.liveTvModel.calls.filterNot { leavesForHome && it == "leave()" } + models.playerModel.calls
+                override fun calls() = models.liveTvModel.calls + models.playerModel.calls
 
                 override fun answer(row: ActionRow) {
                     models.liveTvModel.playerOpens.tryEmit(Unit)

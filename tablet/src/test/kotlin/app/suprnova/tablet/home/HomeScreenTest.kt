@@ -90,9 +90,9 @@ class HomeScreenTest : ScreenChecks() {
         val failure = runCatching {
             checkLayout(Device.TABLET, task = null, screens = setOf("home", "home_empty"), states = states)
         }.exceptionOrNull() ?: return
-        // A long title or name ends with "…", and upright the bar stands where the rail was. `layout.csv` allows neither for
-        // Home yet: it has no `may_cut` for the cards, and it compares the sideways left edges also upright.
-        val expected = Regex("""in `(movie|recent|favorite)_\d+` is cut off|(600x932|800x1252), .*(distance to the left edge|`menu_\w+`: width)|600x932, long language: .*in `loading_progress` is cut off""")
+        // A long name ends with "…", and no frame of Home shows a channel card, so `layout.csv` has no row for its `may_cut`.
+        // Upright the bar stands where the rail was, and `layout.csv` compares the sideways left edges also upright.
+        val expected = Regex("""in `(recent|favorite)_\d+` is cut off|(600x932|800x1252), .*(distance to the left edge|`menu_\w+`: width)""")
         val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
         assertEquals("", faults.joinToString("\n"))
     }

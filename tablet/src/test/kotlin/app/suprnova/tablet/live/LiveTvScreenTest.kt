@@ -178,14 +178,10 @@ private class AppOnLiveTv : AppUnderTest {
         } else {
             models.liveTvModel.state.value = channels(3)
         }
-        leavesForHome = row.action == "back" && row.next == "home"
         hand.compose.toLiveTv()
     }
 
-    // Back to Home leaves Live TV (table "What changes in the navigation"), which the row does not name.
-    private var leavesForHome = false
-
-    override fun calls() = models.liveTvModel.calls.filterNot { leavesForHome && it == "leave()" }
+    override fun calls() = models.liveTvModel.calls
 
     override fun answer(row: ActionRow) {
         models.liveTvModel.playerOpens.tryEmit(Unit)

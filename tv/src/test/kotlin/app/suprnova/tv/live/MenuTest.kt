@@ -392,11 +392,7 @@ class MenuTest : ScreenChecks() {
         return object : AppUnderTest {
             override val content: @Composable () -> Unit = { CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models) } }
 
-            // Back to Home leaves Live TV (table "What changes in the navigation"), which the row does not name.
-            private var leavesForHome = false
-
             override fun arrange(row: ActionRow, hand: Hand) {
-                leavesForHome = row.action == "back" && row.next == "home"
                 ExampleStates.frames.getValue(if (row.screen == "live_empty") "02r" else "02d").setUp(models)
                 hand.compose.toLiveTv()
                 if (row.screen in setOf("live_empty", "live_list")) return
@@ -409,7 +405,7 @@ class MenuTest : ScreenChecks() {
                 }
             }
 
-            override fun calls() = live.calls.filterNot { leavesForHome && it == "leave()" } + models.pinModel.calls.map { "PinViewModel.$it" }
+            override fun calls() = live.calls + models.pinModel.calls.map { "PinViewModel.$it" }
 
             override fun answer(row: ActionRow) {
                 live.state.value = live.state.value.copy(list = ChannelList.InTopic(DE, Topic.RADIO), layout = LiveTvState.Layout.PLAIN_LIST)

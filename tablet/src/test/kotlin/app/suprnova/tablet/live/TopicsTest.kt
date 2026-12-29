@@ -270,7 +270,6 @@ private class AppOnTopics : AppUnderTest {
 
     override fun arrange(row: ActionRow, hand: Hand) {
         ExampleStates.frames.getValue("T1").setUp(models)
-        leavesForHome = row.action == "back" && row.next == "home"
         hand.compose.toLiveTv()
         when (row.screen) {
             "live_topics_open" -> hand.choose("topics")
@@ -278,10 +277,7 @@ private class AppOnTopics : AppUnderTest {
         }
     }
 
-    // Back to Home leaves Live TV (table "What changes in the navigation"), which the row does not name.
-    private var leavesForHome = false
-
-    override fun calls() = models.liveTvModel.calls.filterNot { leavesForHome && it == "leave()" }
+    override fun calls() = models.liveTvModel.calls
 
     override fun answer(row: ActionRow) = Unit
 }

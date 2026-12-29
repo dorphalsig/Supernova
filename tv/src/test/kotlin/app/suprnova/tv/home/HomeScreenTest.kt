@@ -104,8 +104,8 @@ class HomeScreenTest : ScreenChecks() {
         val failure = runCatching {
             checkLayout(Device.TV, task = null, screens = setOf("home", "home_empty"), states = states)
         }.exceptionOrNull() ?: return
-        // A long title or name ends with "…". `layout.csv` has no `may_cut` for the cards of Home and the progress place yet.
-        val expected = Regex("""in `(movie|recent|favorite|topic)_\d+` is cut off|long language: .*in `loading_progress` is cut off""")
+        // A long name ends with "…". No frame of Home shows a channel card, so `layout.csv` has no row for its `may_cut`.
+        val expected = Regex("""in `(recent|favorite)_\d+` is cut off""")
         val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
         assertEquals("", faults.joinToString("\n"))
     }
