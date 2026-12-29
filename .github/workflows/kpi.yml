@@ -11,12 +11,15 @@ on:
 
 # One run at a time, a newer one stops the older one.
 concurrency:
-  group: kpi-dashboard-${{ github.event_name == 'issue_comment' && !startsWith(github.event.comment.body, 'Total:') && !startsWith(github.event.comment.body, 'Tokens:') && github.run_id || 'draw' }}
+  # A comment that draws nothing gets a group of its own, so that it stops no run.
+  group: >-
+    kpi-dashboard-${{ github.event_name == 'issue_comment' && !(github.event.comment.author_association == 'OWNER' &&
+    (startsWith(github.event.comment.body, 'Total:') || startsWith(github.event.comment.body, 'Tokens:'))) &&
+    github.run_id || 'draw' }}
   cancel-in-progress: true
 
 permissions:
   contents: read
-  pull-requests: read
   issues: write
 
 jobs:
@@ -32,6 +35,9 @@ jobs:
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
-      - run: python3 -I .github/scripts/kpi.py "$GITHUB_REPOSITORY" --apply
+          # The estimate counts the changed lines of the history.
+          fetch-depth: 0
+      # A dashboard that can't be drawn leaves main green.
+      - run: python3 -I .github/scripts/kpi.py "$GITHUB_REPOSITORY" --apply || echo "::warning::The KPI dashboard was not redrawn."
         env:
           GH_TOKEN: ${{ github.token }}
