@@ -1,5 +1,8 @@
 package app.suprnova.tv.home
 
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
+import android.view.KeyEvent
 import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
@@ -435,5 +438,40 @@ class HomeScreenTest : ScreenChecks() {
         press(Key.DirectionUp, 3)
         focused("continue_1")
         onNodeWithTag("continue_title").assertIsDisplayed()
+    }
+
+    /**
+     * Presses that come while the page still scrolls, as key events to the activity (#328): each one goes one row or one card. Up and
+     * Down lead to the nearest card on the screen, so which card of the row it is depends on how far the row has scrolled sideways.
+     */
+    @Test
+    fun quickPressesGoOneRowOrOneCardEach() {
+        val keys = List(3) { KeyEvent.KEYCODE_DPAD_RIGHT } + List(5) { KeyEvent.KEYCODE_DPAD_DOWN } +
+            List(2) { KeyEvent.KEYCODE_DPAD_RIGHT } + List(5) { KeyEvent.KEYCODE_DPAD_UP }
+        val ways = listOf(20, 1, 2, 3).associateWith { gap ->
+            val way = mutableListOf<String?>()
+            runAndroidComposeUiTest<ComponentActivity> {
+                asOnTv()
+                setContent { Screen(models(inProgress(1, 2, 3, 4).copy(recent = channels(9), favorites = channels(9)))) }
+                waitForIdle()
+                mainClock.autoAdvance = false
+                for (key in keys) {
+                    runOnUiThread {
+                        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) checkNotNull(activity).dispatchKeyEvent(KeyEvent(action, key))
+                    }
+                    way += onNode(isFocused()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag)
+                    repeat(gap) { mainClock.advanceTimeByFrame() }
+                }
+            }
+            way.toList()
+        }
+        val down = listOf("recent", "favorite", "movie", "movie", "movie")
+        val up = listOf("favorite", "recent", "continue", "continue", "continue")
+        for ((gap, way) in ways) {
+            val cards = way.map { checkNotNull(it).substringBefore("_") to it.substringAfter("_").toInt() }
+            assertEquals("$gap frames: $way", List(3) { "continue" } + down + List(2) { "movie" } + up, cards.map { it.first })
+            assertEquals("$gap frames: $way", listOf(2, 3, 4), cards.take(3).map { it.second })
+            assertEquals("$gap frames: $way", listOf(1, 2), cards.subList(8, 10).map { it.second - cards[7].second })
+        }
     }
 }
