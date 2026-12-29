@@ -4,12 +4,13 @@ import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.HostPurpose
 import app.suprnova.core.common.HostRefusedException
 import app.suprnova.core.common.HostRefusedException.Reason
-import app.suprnova.core.common.SettingName
 import app.suprnova.core.connections.RealConnections
 import app.suprnova.core.hosts.ClientPurpose.PICTURE
 import app.suprnova.core.hosts.ClientPurpose.PROVIDER
 import app.suprnova.core.hosts.ClientPurpose.PUBLIC_FILE
 import app.suprnova.core.hosts.ClientPurpose.STREAM
+import app.suprnova.core.profiles.Pass
+import app.suprnova.core.profiles.Purpose
 import java.net.InetAddress
 import java.net.ProtocolException
 import java.util.concurrent.TimeUnit
@@ -28,6 +29,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private const val SERVER = "provider.example.test"
@@ -93,10 +95,12 @@ class ClientsTest {
         }
     }
 
+    /** As Settings does it, so that the next request sees the value. */
+    private fun providerPictures(on: Boolean) = assertTrue(runBlocking { setup.list.setProviderPictures(Pass(Purpose.SETTINGS), on) })
+
     @Test(timeout = 10_000)
     fun aRedirectDoesNotWaitForTheSave() {
         setup.store.busy = true
-        setup.settings.put(SettingName.PICTURE_NOTICE_SEEN, "1")
         for (purpose in listOf(PROVIDER, STREAM, PICTURE)) {
             plain.enqueue(redirect(url(plain, OTHER, "/next")))
             plain.enqueue(MockResponse(body = "ok"))
@@ -106,6 +110,8 @@ class ClientsTest {
 
     @Test
     fun aRefusedHostGetsNoRequest() {
+        // With the switch off, a picture from another host is refused too.
+        providerPictures(false)
         for (purpose in ClientPurpose.entries) assertEquals(Reason.NOT_ALLOWED, refusal(purpose, url(plain, THIRD)))
         assertEquals(0, plain.requestCount)
     }
@@ -131,7 +137,8 @@ class ClientsTest {
         assertEquals(playlist, get(STREAM, url(plain, SERVER, "/live.m3u8")))
         assertEquals("video", get(STREAM, url(plain, OTHER, "/part.ts")))
         assertEquals("video", get(STREAM, url(plain, THIRD, "/key")))
-        // Only the player may go there.
+        // Only the player may go there, and a picture while the switch is on.
+        providerPictures(false)
         assertEquals(Reason.NOT_ALLOWED, refusal(PROVIDER, url(plain, OTHER)))
         assertEquals(Reason.NOT_ALLOWED, refusal(PICTURE, url(plain, OTHER)))
     }
@@ -188,6 +195,7 @@ class ClientsTest {
         use(url(plain, "localhost"))
         secure.enqueue(redirect(url(secure, THIRD)))
         assertEquals(Reason.NOT_ALLOWED, refusal(PUBLIC_FILE, url(secure, REFERENCE)))
+        providerPictures(false)
         plain.enqueue(redirect(url(plain, THIRD)))
         assertEquals(Reason.NOT_ALLOWED, refusal(PICTURE, url(plain, "localhost")))
 
@@ -195,7 +203,7 @@ class ClientsTest {
         secure.enqueue(MockResponse(body = "file"))
         assertEquals("file", get(PUBLIC_FILE, url(secure, REFERENCE)))
 
-        setup.settings.put(SettingName.PICTURE_NOTICE_SEEN, "1")
+        providerPictures(true)
         plain.enqueue(redirect(url(plain, THIRD)))
         plain.enqueue(MockResponse(body = "picture"))
         assertEquals("picture", get(PICTURE, url(plain, "localhost")))

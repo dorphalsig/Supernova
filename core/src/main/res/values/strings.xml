@@ -57,8 +57,6 @@
     <string name="common_login_not_stored">This device could not store the login safely.</string>
     <string name="common_storage_full">This could not be saved. The device’s storage is full.</string>
     <string name="common_address_not_encrypted">This address is not encrypted. Others on the network can read your login.</string>
-    <!-- Privacy notice of the setup and Settings, Privacy. -->
-    <string name="common_guide_sites_note">The sites that supply these guides see this device’s IP address.</string>
 
     <!-- common: menu of Live TV and the player -->
     <string name="common_favorites">Favorites</string>
@@ -149,13 +147,17 @@
     <string name="setup_low_memory_title">This device has little memory</string>
     <string name="setup_low_memory_text">Suprnova needs %1$s GB to run well. You can continue, but the app may be slow or close by itself.</string>
     <string name="setup_welcome">Welcome to Suprnova</string>
-    <string name="setup_privacy_device_title">Stays on this device</string>
-    <string name="setup_privacy_device_text">Your login, favorites and everything you watch.</string>
-    <string name="setup_privacy_provider_title">Goes to your provider and its servers</string>
-    <string name="setup_privacy_provider_text">Your login, what you play and which pictures load.</string>
+    <string name="setup_privacy_line">No ads, no tracking. Your favorites and history stay on this device.</string>
+    <string name="setup_privacy">Privacy</string>
+    <string name="setup_privacy_device_title">On this device</string>
+    <string name="setup_privacy_device_text">Your login, favorites and history. The app has no ads, no tracking and no account of its own.</string>
+    <string name="setup_privacy_provider_title">Your provider and its servers</string>
+    <string name="setup_privacy_provider_text">They send the channels, movies and pictures. They get your login and what you play. Some pictures come from other sites that your provider names. These only get the request for the picture.</string>
     <string name="setup_privacy_guides_title">Public TV guides</string>
-    <string name="setup_privacy_download_title">Downloaded for the app</string>
-    <string name="setup_privacy_download_text">A channel list from iptv-org.</string>
+    <string name="setup_privacy_guides_text">They show what is on when your provider has no guide. These sites only get the request for a guide file.</string>
+    <string name="setup_privacy_list_title">Channel list</string>
+    <string name="setup_privacy_list_text">A public list from the iptv-org project that helps to sort channels by country and topic. The app only downloads it.</string>
+    <string name="setup_privacy_address_note">Like every internet service, all of these see this device’s IP address.</string>
     <string name="setup_account_name">Account name</string>
     <string name="setup_choose_pin_title">Choose a PIN</string>
     <string name="setup_choose_pin_text">You need it to open Settings and locked programs.</string>
@@ -181,10 +183,6 @@
     <string name="loading_start">Start watching live TV</string>
     <string name="loading_start_note">Movies, series and the guide keep loading while you watch.</string>
     <string name="loading_playback_note">You can keep watching. The rest loads when nothing is playing.</string>
-    <plurals name="loading_picture_notice">
-        <item quantity="one">Pictures also come from %1$s. This server sees this device’s IP address and which pictures load. You can turn this off in Settings, Privacy.</item>
-        <item quantity="other">Pictures also come from %1$s. These servers see this device’s IP address and which pictures load. You can turn this off in Settings, Privacy.</item>
-    </plurals>
     <plurals name="loading_channels_so_far">
         <item quantity="one">%1$s channel so far</item>
         <item quantity="other">%1$s channels so far</item>
@@ -281,6 +279,7 @@
     <string name="player_key_left">Left</string>
     <string name="player_key_right">Right</string>
     <string name="player_key_ok">OK</string>
+    <!-- Same as setup_privacy_list_title: the list of channels in the player, not the file of iptv-org. -->
     <string name="player_channel_list">Channel list</string>
     <string name="player_hint_options">Audio, subtitles, quality</string>
     <string name="player_hint_info">This bar</string>
@@ -343,6 +342,7 @@
     <!-- settings -->
     <string name="settings_account">Account</string>
     <string name="settings_regions">Regions and languages</string>
+    <!-- Same as setup_privacy: a section of Settings, which gets its texts with its own story. -->
     <string name="settings_privacy">Privacy</string>
     <string name="settings_about">About</string>
     <string name="settings_status_active">Active</string>

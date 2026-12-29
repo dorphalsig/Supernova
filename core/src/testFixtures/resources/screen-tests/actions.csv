@@ -39,8 +39,8 @@ N037,tv,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T37
 N038,tablet,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T48
 N039,tv,setup_pin_repeat,back,,,back,ChoosePin,setup_pin,,T37
 N040,tablet,setup_pin_repeat,back,,,back,ChoosePin,setup_pin,,T48
-N041,tv,loading,choose,start_live_tv,canStart,startLiveTv,,live_tv,,T37
-N042,tablet,loading,choose,start_live_tv,canStart,startLiveTv,,live_tv,,T48
+N041,tv,loading,choose,start_live_tv,canStart,,,live_tv,,T37
+N042,tablet,loading,choose,start_live_tv,canStart,,,live_tv,,T48
 N043,tv,loading,choose,retry,A part failed,retry,Loading,stays,,T37
 N044,tablet,loading,choose,retry,A part failed,retry,Loading,stays,,T48
 N045,tv,loading,back,,First load,,,app_closed,,T37
@@ -124,8 +124,8 @@ N122,tv,live_regions,choose,region_1,,chooseScope,,live_topics,,T56
 N123,tablet,live_regions,choose,region_1,,chooseScope,,live_topics,,T61
 N124,tv,live_regions,choose,my_regions,Two or more saved regions,chooseScope,,live_topics,,T56
 N125,tablet,live_regions,choose,my_regions,Two or more saved regions,chooseScope,,live_topics,,T61
-N126,tv,live_regions,choose,edit_regions,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T56
-N127,tablet,live_regions,choose,edit_regions,With the feature SETTINGS,"leave, PinViewModel.open",,pin,,T61
+N126,tv,live_regions,choose,edit_regions,With the feature SAVED_REGIONS,"leave, PinViewModel.open",,pin,,T56
+N127,tablet,live_regions,choose,edit_regions,With the feature SAVED_REGIONS,"leave, PinViewModel.open",,pin,,T61
 N128,tv,live_regions,back,,,,,live_topics,,T56
 N129,tablet,live_regions,back,,,,,live_topics,,T61
 N130,tv,live_days,choose,day_2,,jumpToDay,,live_grid,,T57
@@ -256,12 +256,12 @@ N254,tv,pin,choose,key_1,"Fourth digit, wrong PIN",enter,Enter(wrong) or Wait,st
 N255,tablet,pin,choose,key_1,"Fourth digit, wrong PIN",enter,Enter(wrong) or Wait,stays,,T72
 N256,tv,pin,choose,key_delete,,,,stays,,T70
 N257,tablet,pin,choose,key_delete,,,,stays,,T72
-N258,tv,pin,choose,key_cancel,,cancel,,live_tv,,T70
-N259,tablet,pin,choose,key_cancel,,cancel,,live_tv,,T72
+N258,tv,pin,choose,key_cancel,Opened from Live TV or Movies,cancel,,live_tv,,T70
+N259,tablet,pin,choose,key_cancel,Opened from Live TV or Movies,cancel,,live_tv,,T72
 N260,tv,pin,choose,forgot_pin,,forgotPin,ProveOwner,pin_login,,T70
 N261,tablet,pin,choose,forgot_pin,,forgotPin,ProveOwner,pin_login,,T72
-N262,tv,pin,back,,,cancel,,live_tv,,T70
-N263,tablet,pin,back,,,cancel,,live_tv,,T72
+N262,tv,pin,back,,Opened from Live TV or Movies,cancel,,live_tv,,T70
+N263,tablet,pin,back,,Opened from Live TV or Movies,cancel,,live_tv,,T72
 N264,tv,pin_login,choose,username,,,,stays,,T70
 N265,tablet,pin_login,choose,username,,,,stays,,T72
 N266,tv,pin_login,choose,password,,,,stays,,T70
@@ -458,6 +458,40 @@ N456,tv,movie_player_problem,choose,back,,MoviePlayerViewModel.leave,,movie_page
 N457,tablet,movie_player_problem,choose,back,,MoviePlayerViewModel.leave,,movie_page,,S07
 N458,tv,movie_player_problem,back,,,MoviePlayerViewModel.leave,,movie_page,,S07
 N459,tablet,movie_player_problem,back,,,MoviePlayerViewModel.leave,,movie_page,,S07
+N460,tv,loading,choose,check_login,"NO_ANSWER, WRONG_LOGIN or EXPIRED, with the feature SETTINGS",PinViewModel.open,,pin,,S42
+N461,tablet,loading,choose,check_login,"NO_ANSWER, WRONG_LOGIN or EXPIRED, with the feature SETTINGS",PinViewModel.open,,pin,,S42
+N462,tv,live_empty,choose,check_login,"problem is set, with the feature SETTINGS","leave, PinViewModel.open",,pin,,S42
+N463,tablet,live_empty,choose,check_login,"problem is set, with the feature SETTINGS","leave, PinViewModel.open",,pin,,S42
+N464,tv,movies,choose,check_login,"FAILED with a problem, with the feature SETTINGS",PinViewModel.open,,pin,,S42
+N465,tablet,movies,choose,check_login,"FAILED with a problem, with the feature SETTINGS",PinViewModel.open,,pin,,S42
+N466,tv,player_problem,choose,check_login,"ProviderUnreachable, LoginRefused or AccountExpired, with the feature SETTINGS","leave, PinViewModel.open",,pin,,S42
+N467,tablet,player_problem,choose,check_login,"ProviderUnreachable, LoginRefused or AccountExpired, with the feature SETTINGS","leave, PinViewModel.open",,pin,,S42
+N468,tv,movie_player_problem,choose,check_login,"ProviderUnreachable, LoginRefused or AccountExpired, with the feature SETTINGS","MoviePlayerViewModel.leave, PinViewModel.open",,pin,,S07
+N469,tablet,movie_player_problem,choose,check_login,"ProviderUnreachable, LoginRefused or AccountExpired, with the feature SETTINGS","MoviePlayerViewModel.leave, PinViewModel.open",,pin,,S07
+N470,tv,pin,choose,key_1,"Fourth digit, right PIN, opened by ""Check login and address""","enter, editAccount(true)",Correct,settings_form,,S42
+N471,tablet,pin,choose,key_1,"Fourth digit, right PIN, opened by ""Check login and address""","enter, editAccount(true)",Correct,settings_form,,S42
+N472,tv,pin,choose,key_cancel,Opened from the loading screen,cancel,,loading,,S42
+N473,tablet,pin,choose,key_cancel,Opened from the loading screen,cancel,,loading,,S42
+N474,tv,pin,back,,Opened from the loading screen,cancel,,loading,,S42
+N475,tablet,pin,back,,Opened from the loading screen,cancel,,loading,,S42
+N476,tv,settings_sections,back,,Opened from the loading screen,leave,,loading,,S42
+N477,tablet,settings_sections,back,,Opened from the loading screen,leave,,loading,,S42
+N478,tablet,settings_account,back,,"Upright, before S40",leave,,live_tv,,S42
+N479,tablet,settings_account,back,,Opened from the loading screen,leave,,loading,,S42
+N480,tv,loading,choose,check_login,LOGIN_UNREADABLE,PinViewModel.open,,pin,,S41
+N481,tablet,loading,choose,check_login,LOGIN_UNREADABLE,PinViewModel.open,,pin,,S41
+N482,tv,player_problem,choose,check_login,LoginUnreadable,"leave, PinViewModel.open",,pin,,S41
+N483,tablet,player_problem,choose,check_login,LoginUnreadable,"leave, PinViewModel.open",,pin,,S41
+N484,tv,movie_player_problem,choose,check_login,LoginUnreadable,"MoviePlayerViewModel.leave, PinViewModel.open",,pin,,S41
+N485,tablet,movie_player_problem,choose,check_login,LoginUnreadable,"MoviePlayerViewModel.leave, PinViewModel.open",,pin,,S41
+N486,tv,pin_repeat,choose,key_1,"Fourth digit, the same PIN, opened by ""Check login and address""","enter, editAccount(true)",Correct,settings_form,,S41
+N487,tablet,pin_repeat,choose,key_1,"Fourth digit, the same PIN, opened by ""Check login and address""","enter, editAccount(true)",Correct,settings_form,,S41
+N488,tv,setup_form,choose,privacy,,,,setup_privacy,,S52
+N489,tablet,setup_form,choose,privacy,,,,setup_privacy,,S52
+N490,tv,setup_privacy,choose,back,,,,setup_form,,S52
+N491,tablet,setup_privacy,choose,back,,,,setup_form,,S52
+N492,tv,setup_privacy,back,,,,,setup_form,,S52
+N493,tablet,setup_privacy,back,,,,,setup_form,,S52
 N494,tablet,player_info,choose,channel_up,,step(true),,stays,,S53
 N495,tablet,player_info,choose,channel_down,,step(false),,stays,,S53
 N496,tablet,player_reconnecting,choose,arrow,,,,live_tv,,S53

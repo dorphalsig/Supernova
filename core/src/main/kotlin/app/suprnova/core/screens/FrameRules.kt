@@ -44,13 +44,7 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
         val screen = start.first { it != StartScreen.NOTHING }
         startOpened = true
         log.info("Start: {}", screen)
-        pages.only(
-            when (screen) {
-                StartScreen.SETUP -> Page.SETUP
-                StartScreen.LOADING -> Page.LOADING
-                else -> Page.LIVE_TV
-            },
-        )
+        pages.only(if (screen == StartScreen.SETUP) Page.SETUP else Page.LIVE_TV)
     }
 
     /** Notes the page that stands now. The first content is reported to [app] once. */
