@@ -54,6 +54,7 @@ import app.suprnova.tv.frame.LiveTvEvents
 import app.suprnova.tv.frame.Screens
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 private val SETUP_FRAMES = listOf("15", "15c", "15d", "15e", "15f", "15g", "15h", "15i", "15j")
 
@@ -110,6 +111,7 @@ class SetupScreensTest : ScreenChecks() {
         press(Key.DirectionCenter)
         assertEquals("removeAddress(0)", models.setupModel.calls.last())
         press(Key.DirectionLeft)
+        focusIsOn("server_address_1")
         press(Key.DirectionDown)
         focusIsOn("server_address_2")
         press(Key.DirectionDown)
@@ -302,11 +304,16 @@ class SetupScreensTest : ScreenChecks() {
         checkNavigation(Device.TV, "S52") { Frame() }
     }
 
+    // The size of the TV, and texts so long that the cursor stands right of "Continue": a field reports only its cursor
+    // as focused, and the focus search for Left then picks a button below instead of "Privacy".
     @Test
+    @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
     fun leftFromEveryPartOfTheFormLeadsToPrivacyAndRightLeadsBack() = runComposeUiTest {
         val models = FakeViewModels()
+        val long = "a text that is longer than Continue is wide"
         models.setupModel.state.value = SetupState.Form(
-            listOf(field("first")), field("anna"), field("secret"), field("Home"), checking = false, message = null,
+            listOf(Field("http://127.0.0.1:49166", null, false, Message(R.string.common_address_not_encrypted))),
+            field(long), field(long), field(long), checking = false, message = null,
         )
         setContent { Setup(models) }
         waitForIdle()
