@@ -159,9 +159,9 @@ object ExampleStates {
 
     private fun player(
         state: PlayerState = PlayerState.Playing(channel(), streamFhd), nowNext: NowNext = nowNextSport, panel: PlayerScreenState.Panel = PlayerScreenState.Panel.NONE,
-        infoVisible: Boolean = true, rows: List<GridRow> = favoriteRows, lists: List<TopicRow> = menuTopics, message: Message? = null,
+        infoVisible: Boolean = true, showHint: Boolean = false, rows: List<GridRow> = favoriteRows, lists: List<TopicRow> = menuTopics, message: Message? = null,
     ) = PlayerScreenState(
-        player = state, nowNext = nowNext, stream = streamFacts, infoVisible = infoVisible, panel = panel, channels = rows,
+        player = state, nowNext = nowNext, stream = streamFacts, infoVisible = infoVisible, showHint = showHint, panel = panel, channels = rows,
         scope = ScopeChoice.One(Scope.Country("DE")), scopes = listOf(ScopeCount(Scope.Country("DE"), 38)), lists = lists,
         list = OpenList(ChannelList.Favorites(PROFILE), onlyWithGuide = false), typedNumber = null, message = message,
     )
@@ -202,7 +202,7 @@ object ExampleStates {
 
     /** Stands in while a test has not set a state. The fakes start with it. */
     val placeholderLiveTv: LiveTvState get() = live()
-    val placeholderPlayer: PlayerScreenState get() = player()
+    val placeholderPlayer: PlayerScreenState get() = player(infoVisible = false)
     val placeholderSettings: SettingsState get() = settings()
 
     // The places of "Check login and address" without a frame, each after a refused login. The player has 18, 18b, T17 and T17b.
@@ -419,6 +419,8 @@ object ExampleStates {
         FrameExample("T19", "schedule") { it.scheduleModel.state.value = schedule },
         // Player, tablet
         FrameExample("T5", "player_info") { setPlayer(it, player()) },
+        FrameExample("T5b", "player_info") { setPlayer(it, player(state = PlayerState.Playing(channel(101, 101, "Norda News", "NN"), streamFhd), showHint = true)) },
+        FrameExample("T5c", "player_info") { setPlayer(it, player(state = PlayerState.Loading(channel(101, 101, "Norda News", "NN")), showHint = true)) },
         FrameExample("T6", "player_channels") { setPlayer(it, player(panel = PlayerScreenState.Panel.CHANNELS)) },
         FrameExample("T7", "player_options") { setPlayer(it, player(panel = PlayerScreenState.Panel.OPTIONS)) },
         FrameExample("T16", "player_reconnecting") { setPlayer(it, player(infoVisible = false, state = PlayerState.Reconnecting(channel(), attempt = 1))) },

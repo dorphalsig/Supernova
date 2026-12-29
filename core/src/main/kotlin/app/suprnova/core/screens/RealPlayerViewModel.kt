@@ -42,6 +42,9 @@ private val log = LoggerFactory.getLogger("screens")
 
 private val NOTHING_ON = NowNext(null, null)
 
+/** The value of player_hint_seen once the hint was used. */
+private const val SEEN = "1"
+
 /**
  * The logic of the player screen: info bar, channel list, other lists, options and typed numbers. The list in use is always
  * [Tuner.list], so another list lasts until playback stops. Everything runs on main, the stores move their work to their
@@ -83,6 +86,9 @@ class RealPlayerViewModel(
     /** The info bar is still owed for a channel that loads or has changed. */
     private var announce = true
 
+    /** Whether the hint of the player was seen. Null until the setting is read. */
+    private var hintSeen: Boolean? = null
+
     private var window: ListWindow? = null
 
     private var infoTime: Job? = null
@@ -96,7 +102,27 @@ class RealPlayerViewModel(
     private var numberEntry: Job? = null
 
     init {
+        viewModelScope.launch { readHint() }
         viewModelScope.launch { start() }
+    }
+
+    private suspend fun readHint() {
+        val seen = settings.get(SettingName.PLAYER_HINT_SEEN) == SEEN
+        // A touch or a step that came first counts.
+        if (hintSeen != null) return
+        hintSeen = seen
+        shown.update { it.copy(showHint = !seen) }
+    }
+
+    /** The first touch or step: the hint is gone for good. True if it was on the screen. */
+    private fun useHint(): Boolean {
+        if (hintSeen == true) return false
+        hintSeen = true
+        val wasShown = shown.value.showHint
+        shown.update { it.copy(showHint = false) }
+        // If it is not saved, the hint shows once more with the next view model.
+        viewModelScope.launch { settings.set(SettingName.PLAYER_HINT_SEEN, SEEN) }
+        return wasShown
     }
 
     private suspend fun start() {
@@ -217,10 +243,14 @@ class RealPlayerViewModel(
         setInfo(false)
     }
 
-    /** Shows or hides the info bar of a playing channel. While it loads, the bar stays. */
+    /**
+     * Shows or hides the info bar of a playing channel. While it loads, the bar stays. The touch that removes the hint
+     * only shows the bar.
+     */
     override fun touch() {
+        val removedHint = useHint()
         if (player !is PlayerState.Playing) return
-        if (shown.value.infoVisible) {
+        if (shown.value.infoVisible && !removedHint) {
             hideInfo()
         } else {
             refresh()
@@ -342,7 +372,10 @@ class RealPlayerViewModel(
         tuner.tune(session.filter, title, list, listing)
     }
 
-    override fun step(up: Boolean) = tuner.step(up)
+    override fun step(up: Boolean) {
+        useHint()
+        tuner.step(up)
+    }
 
     override fun retry() = tuner.retry()
 
@@ -405,7 +438,7 @@ class RealPlayerViewModel(
 }
 
 private fun emptyPlayerState() = PlayerScreenState(
-    player = PlayerState.Idle, nowNext = NOTHING_ON, stream = null, infoVisible = false, panel = PlayerScreenState.Panel.NONE,
+    player = PlayerState.Idle, nowNext = NOTHING_ON, stream = null, infoVisible = false, showHint = false, panel = PlayerScreenState.Panel.NONE,
     channels = emptyList(), scope = ScopeChoice.One(Scope.Everything), scopes = emptyList(), lists = emptyList(), list = null,
     typedNumber = null, message = null,
 )
