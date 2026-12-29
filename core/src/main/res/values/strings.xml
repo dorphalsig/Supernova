@@ -321,6 +321,7 @@
     <string name="player_expired_account">Your account</string>
     <string name="player_channel_up">Channel up</string>
     <string name="player_channel_down">Channel down</string>
+    <string name="player_tap_hint">Tap for controls. Swipe up or down to change channel.</string>
 
     <!-- pin -->
     <string name="pin_enter_title">Enter PIN</string>

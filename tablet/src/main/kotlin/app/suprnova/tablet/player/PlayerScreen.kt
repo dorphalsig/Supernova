@@ -82,7 +82,7 @@ import kotlin.math.abs
 
 /**
  * The full screen player. The picture is drawn by the frame below this screen, so this draws only what lies over it: the
- * progress ring, the controls, and without the feature PLAYER_PANELS also a problem with its buttons. A tap shows or
+ * progress ring, the controls, the hint, and without the feature PLAYER_PANELS also a problem with its buttons. A tap shows or
  * hides the controls, a swipe up or down changes the channel. The system bars show only together with the controls.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -141,6 +141,10 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
             is PlayerState.Reconnecting -> Box(Modifier.fillMaxSize().background(AppColors.Background.copy(alpha = 0.84f)))
             is PlayerState.Stopped, is PlayerState.Locked -> Box(Modifier.fillMaxSize().background(AppColors.Background))
             PlayerState.Idle, is PlayerState.Playing -> Unit
+        }
+        // Over the picture and over the ring, not over a problem.
+        if (state.showHint && (player is PlayerState.Loading || player is PlayerState.Playing)) {
+            PlayerHint(Modifier.align(Alignment.BottomCenter))
         }
         if (problem != null) Problem(problem, player, model, onBack)
         if (controls && !problemScreen) PlayerControls(channelOf(player), onBack, model::step)

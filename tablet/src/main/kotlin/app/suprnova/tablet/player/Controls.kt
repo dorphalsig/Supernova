@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsIgnoringVisibility
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.suprnova.core.R
@@ -45,6 +47,9 @@ import app.suprnova.core.storage.ChannelCard
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppIcons
 import app.suprnova.tablet.frame.AppText
+
+/** Behind the buttons and the hint. */
+private val OverPicture = Color(0xB81C1C21)
 
 /**
  * The distances from the edges for everything over the picture. They are the same while the system bars are hidden, so that
@@ -109,12 +114,26 @@ internal fun BackArrow(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * The hint of frame T5b that explains tap and swipe. It takes no touch, so a tap on it is a tap on the picture. It lies as
+ * far from the lower edge as in the frames, whatever the bars.
+ */
+@Composable
+internal fun PlayerHint(modifier: Modifier) {
+    Text(
+        stringResource(R.string.player_tap_hint),
+        modifier.padding(start = 24.dp, end = 24.dp, bottom = 64.dp).testTag("hint")
+            .background(OverPicture, CircleShape).heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = 24.dp),
+        style = AppText.Body, color = AppColors.Text, textAlign = TextAlign.Center,
+    )
+}
+
 @Composable
 private fun ChannelButton(description: String, turn: Float, onClick: () -> Unit, modifier: Modifier) {
     IconButton(
         onClick,
         modifier.size(56.dp).semantics { contentDescription = description },
-        colors = IconButtonDefaults.iconButtonColors(containerColor = Color(0xB81C1C21), contentColor = AppColors.Text),
+        colors = IconButtonDefaults.iconButtonColors(containerColor = OverPicture, contentColor = AppColors.Text),
         shape = CircleShape,
     ) {
         Icon(AppIcons.Back, contentDescription = null, Modifier.size(24.dp).rotate(turn))

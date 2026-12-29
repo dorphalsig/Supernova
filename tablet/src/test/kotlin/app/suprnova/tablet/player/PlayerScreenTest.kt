@@ -72,6 +72,10 @@ private fun FakeViewModels.controls(visible: Boolean) {
     playerModel.state.value = playerModel.state.value.copy(infoVisible = visible)
 }
 
+private fun FakeViewModels.hint(shown: Boolean) {
+    playerModel.state.value = playerModel.state.value.copy(showHint = shown)
+}
+
 private fun withLongName(player: PlayerState): PlayerState {
     val named = channel.copy(card = channel.card.copy(name = LONG_NAME))
     return when (player) {
@@ -267,6 +271,46 @@ class PlayerScreenTest : ScreenChecks() {
     }
 
     @Test
+    fun theHintShowsOverALoadingAndAPlayingChannelAlsoWithoutControls() = runComposeUiTest {
+        val models = models("T5")
+        var left = 0
+        setContent { Player(models, onBack = { left++ }) }
+        onNodeWithTag("hint").assertDoesNotExist()
+
+        models.hint(true)
+        for (state in listOf(PlayerState.Loading(channel), PlayerState.Playing(channel, listing))) {
+            models.show(state)
+            for (visible in listOf(true, false)) {
+                models.controls(visible)
+                waitForIdle()
+                onNodeWithText("Tap for controls. Swipe up or down to change channel.").assertExists()
+            }
+        }
+        // It takes no touch: a tap on it is a tap on the picture, and a swipe over it stays a swipe.
+        onNodeWithTag("hint").performTouchInput { click() }
+        onNodeWithTag("hint").performTouchInput { swipeUp(startY = centerY, endY = centerY - 300f) }
+        waitForIdle()
+        assertEquals(listOf("touch()", "step(true)"), models.playerModel.calls.toList())
+
+        // The arrow is neither, so it leaves the hint as it is.
+        models.controls(true)
+        models.playerModel.calls.clear()
+        choose("back")
+        assertEquals(1, left)
+        assertEquals(emptyList<String>(), models.playerModel.calls.toList())
+
+        for (state in listOf(
+            PlayerState.Stopped(channel, StopCause.NoNetwork, otherListing = null),
+            PlayerState.Reconnecting(channel, attempt = 1),
+            PlayerState.Locked(channel),
+        )) {
+            models.show(state)
+            waitForIdle()
+            onNodeWithTag("hint").assertDoesNotExist()
+        }
+    }
+
+    @Test
     fun theArrowLeadsOutOfEveryProblem() = runComposeUiTest {
         val models = models("T16b")
         var left = 0
@@ -412,13 +456,7 @@ class PlayerScreenTest : ScreenChecks() {
             }
             ScreenState(frame, screen, long) { Player(models(frame)) }
         }
-        // The hint of these frames comes with the second step of the story.
-        val faults = try {
-            checkLayout(Device.TABLET, "S53", states = states).faults
-        } catch (e: AssertionError) {
-            e.message.orEmpty().lines().drop(1)
-        }
-        assertEquals(emptyList<String>(), faults.filterNot { "`hint`" in it })
+        checkLayout(Device.TABLET, "S53", states = states)
     }
 
     @Test
