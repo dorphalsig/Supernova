@@ -33,6 +33,11 @@ import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.tablet.movies.MoviesScreen
 import app.suprnova.tablet.movies.MoviePageScreen
 import app.suprnova.core.screens.MoviePageViewModel
+import app.suprnova.core.screens.MoviePlayerViewModel
+import app.suprnova.core.playback.TitleState
+import app.suprnova.tablet.player.MoviePlayerScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.screens.FrameRules
 import app.suprnova.core.screens.LiveTvViewModel
@@ -71,6 +76,8 @@ internal class Screens(
     ) -> Unit = { model, features, movie, check, menu, back -> MoviesScreen(model, features, movie, check, menu, back) },
     val moviePage: @Composable (MoviePageViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> MoviePageScreen(model, player, back) },
+    val moviePlayer: @Composable (MoviePlayerViewModel, Set<Feature>, onCheckLogin: () -> Unit, onBack: () -> Unit) -> Unit =
+        { model, features, check, back -> MoviePlayerScreen(model, features, check, back) },
     val schedule: @Composable (ScheduleViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> ScheduleScreen(model, player, back) },
     val player: @Composable (
@@ -187,9 +194,9 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                 composable(Page.MOVIE_PAGE) {
                     val model = models.moviePage()
                     LaunchedEffect(model) { rules.loadMoviePage(model) }
-                    // The player of a movie comes with a later story.
-                    PageBox(Page.MOVIE_PAGE) { screens.moviePage(model, {}, { pages.back() }) }
+                    PageBox(Page.MOVIE_PAGE) { screens.moviePage(model, { rules.openMoviePlayer() }, { pages.back() }) }
                 }
+                composable(Page.MOVIE_PLAYER) { Box(Modifier.fillMaxSize()) }
                 composable(Page.SCHEDULE) {
                     val model = models.schedule()
                     LaunchedEffect(model) { rules.loadSchedule(model) }
@@ -197,7 +204,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         screens.schedule(model, { rules.watchFromSchedule() }, { rules.leaveSchedule() })
                     }
                 }
-                // The player is drawn above the video, see below.
+                // The players are drawn above the video, see below.
                 composable(Page.PLAYER) { Box(Modifier.fillMaxSize()) }
                 composable(Page.PIN) {
                     val pin = models.pin()
@@ -222,6 +229,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                     models, screens, rules, onCheckLogin = { rules.checkLogin(liveTv) }, onBack = { rules.closePlayer(liveTv) },
                 )
             }
+            if (current == Page.MOVIE_PLAYER) MoviePlayerPage(models, screens, rules)
         }
     }
 }
@@ -243,6 +251,24 @@ private fun PlayerPage(
         onBack()
     }
     PageBox(Page.PLAYER) { screens.player(model, models.features, rules::openSchedule, onCheckLogin, onBack) }
+}
+
+@Composable
+private fun MoviePlayerPage(models: ViewModels, screens: Screens, rules: FrameRules) {
+    val model = models.moviePlayer()
+    val close = { rules.closeMoviePlayer(model) }
+    LaunchedEffect(model) {
+        rules.awaitMoviePlayerEnd(model.state.map { it.player })
+        close()
+    }
+    // Leaving the app stops the movie. If it was still being read, its state was Idle all the time, so nothing else closes the page.
+    var wasLeft by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { wasLeft = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (wasLeft && model.state.value.player == TitleState.Idle) close() }
+    PageBox(Page.MOVIE_PLAYER) { 
+        // The movie stops before the prompt opens. Live TV was left on the way to Movies.
+        screens.moviePlayer(model, models.features, { close(); rules.checkLogin(null) }, close)
+    }
 }
 
 @Composable

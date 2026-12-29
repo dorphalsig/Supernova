@@ -224,6 +224,8 @@
     <string name="movie_player_jump_forward">Jump forward</string>
     <!-- For the screen reader: the bar that shows how far the movie is. -->
     <string name="movie_player_time_bar">Place in the movie</string>
+    <!-- The place in the movie and its length: 24:52 / 43:00 -->
+    <string name="movie_player_place">"%1$s  /  %2$s"</string>
     <string name="movie_player_no_sound">This device can’t play the sound of this movie.</string>
     <string name="movie_player_not_responding_text">The app kept trying, but the stream didn’t come back. The provider may have a problem with this movie.</string>
     <string name="movie_player_format_title">This device can’t play this movie</string>

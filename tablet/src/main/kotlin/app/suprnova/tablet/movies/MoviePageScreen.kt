@@ -49,6 +49,7 @@ import app.suprnova.core.screens.movieFacts
 import app.suprnova.core.screens.moviePoster
 import app.suprnova.core.screens.textOf
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppIcons
 import app.suprnova.tablet.frame.AppText
@@ -64,8 +65,8 @@ private const val PICTURE_RATIO = 1.5f
 private const val POSTER_PLACE_RATIO = 1.726f
 
 /**
- * The page of a movie on the tablet, frames T3 sideways and P2 upright, without its buttons until the stories of the
- * player. The plot shows in full and the page scrolls. [onPlayer] is for those buttons.
+ * The page of a movie on the tablet, frames T3 sideways and P2 upright. The plot shows in full and the page scrolls.
+ * [onPlayer] opens the movie player after `play`.
  */
 @Composable
 fun MoviePageScreen(model: MoviePageViewModel, onPlayer: () -> Unit, onBack: () -> Unit) {
@@ -83,7 +84,7 @@ fun MoviePageScreen(model: MoviePageViewModel, onPlayer: () -> Unit, onBack: () 
                 Icon(AppIcons.Back, contentDescription = null, Modifier.size(24.dp), tint = AppColors.Text)
             }
             if (card != null) {
-                Page(card, state)
+                Page(card, state, onPlay = { model.play(); onPlayer() })
             } else if (!state.reading) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text(
@@ -112,7 +113,7 @@ private fun Backdrop(card: MovieCard, state: MoviePageState) {
 
 /** Sideways the texts stand beside the poster, upright below it. */
 @Composable
-private fun Page(card: MovieCard, state: MoviePageState) {
+private fun Page(card: MovieCard, state: MoviePageState, onPlay: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideways = maxWidth > maxHeight
         val scroll = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -120,13 +121,13 @@ private fun Page(card: MovieCard, state: MoviePageState) {
             Row(scroll.padding(start = 72.dp, top = 76.dp, end = 24.dp, bottom = 24.dp)) {
                 Poster(card, state, POSTER_SIDEWAYS)
                 Spacer(Modifier.width(40.dp))
-                Texts(card, state, TEXT_WIDTH_SIDEWAYS, Modifier.weight(1f))
+                Texts(card, state, TEXT_WIDTH_SIDEWAYS, onPlay, Modifier.weight(1f))
             }
         } else {
             Column(scroll.padding(start = 24.dp, top = 28.dp, end = 24.dp, bottom = 24.dp)) {
                 Poster(card, state, POSTER_UPRIGHT)
                 Spacer(Modifier.height(24.dp))
-                Texts(card, state, TEXT_WIDTH_UPRIGHT, Modifier.fillMaxWidth())
+                Texts(card, state, TEXT_WIDTH_UPRIGHT, onPlay, Modifier.fillMaxWidth())
             }
         }
     }
@@ -141,9 +142,9 @@ private fun Poster(card: MovieCard, state: MoviePageState, width: Dp) {
     }
 }
 
-/** Title, facts, plot and cast. A missing one leaves no gap. */
+/** Title, facts, plot, cast and the button. A missing text leaves no gap. */
 @Composable
-private fun Texts(card: MovieCard, state: MoviePageState, textWidth: Dp, modifier: Modifier) {
+private fun Texts(card: MovieCard, state: MoviePageState, textWidth: Dp, onPlay: () -> Unit, modifier: Modifier) {
     val details = state.details
     Column(modifier) {
         Text(
@@ -171,6 +172,9 @@ private fun Texts(card: MovieCard, state: MoviePageState, textWidth: Dp, modifie
                 color = AppColors.SecondText, style = AppText.Body, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
+        AppButton(
+            stringResource(R.string.common_play), onPlay, Modifier.padding(top = 36.dp).testTag("play"), AppIcons.Play, primary = true,
+        )
     }
 }
 
