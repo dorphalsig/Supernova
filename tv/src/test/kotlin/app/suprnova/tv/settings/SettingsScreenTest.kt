@@ -1,5 +1,7 @@
 package app.suprnova.tv.settings
 
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.test.v2.runComposeUiTest
 import app.suprnova.core.checks.ActionRow
 import app.suprnova.core.checks.AppUnderTest
@@ -462,6 +465,46 @@ class SettingsScreenTest : ScreenChecks() {
             onNodeWithTag("screen:pin").assertDoesNotExist()
         }
         assertEquals(emptyList<String>(), models.pinModel.calls)
+    }
+
+    /**
+     * Back with the real keys of Android, from the button "Edit" to the list of sections and on to Live TV. In the second
+     * round no frame is drawn between the two, as on a slow device.
+     */
+    @Test
+    fun twoPressesOfBackLeadFromTheSectionToLiveTvAlsoWithoutAPause() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = FakeViewModels(BUILT).also { it.appModel.start.value = StartScreen.LIVE_TV }
+        models.liveTvModel.state.value = ExampleStates.liveRefused
+        setContent {
+            CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models, remember { Screens() }) }
+        }
+        fun back() = runOnUiThread {
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) activity!!.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_BACK))
+        }
+        for (pause in listOf(true, false)) {
+            waitForIdle()
+            walk(Key.DirectionRight to "check_login")
+            press(Key.DirectionCenter)
+            models.pinModel.state.value = PinState.Correct
+            models.settings { it.copy(form = form()) }
+            waitForIdle()
+            focusIsOn("server_address")
+            models.settings { it.copy(form = null) }
+            waitForIdle()
+            focusIsOn("edit_account")
+            models.settingsModel.calls.clear()
+
+            mainClock.autoAdvance = pause
+            back()
+            if (pause) waitForIdle()
+            focusIsOn("section_1")
+            back()
+            mainClock.autoAdvance = true
+            waitForIdle()
+            assertEquals("pause $pause", listOf("leave()"), models.settingsModel.calls)
+            onNodeWithTag("page:live_tv").assertExists()
+            models.pinModel.state.value = PinState.Enter(wrong = false)
+        }
     }
 
     @Test
