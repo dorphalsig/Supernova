@@ -94,8 +94,9 @@ internal class RealTitlePlayer(
 
     override fun seekTo(positionMs: Long) {
         val now = progress.value
-        val open = state.value.let { it is TitleState.Loading || it is TitleState.Playing ||
-            it is TitleState.Paused || it is TitleState.Reconnecting }
+        val open = state.value.let {
+            it is TitleState.Loading || it is TitleState.Playing || it is TitleState.Paused || it is TitleState.Reconnecting
+        }
         if (!open || !now.canSeek) return
         val last = if (now.durationMs > 0) (now.durationMs - BEFORE_END_MS).coerceAtLeast(0) else Long.MAX_VALUE
         progress.value = now.copy(positionMs = positionMs.coerceIn(0, last))
@@ -159,11 +160,10 @@ internal class RealTitlePlayer(
         end(if (cause == null) TitleState.Ended(movie) else TitleState.Stopped(movie, cause))
     }
 
-    /** Keeps [progress] up to date, and notices when the data of the movie ends too early. */
+    /** Keeps [progress] up to date. */
     private suspend fun followPlace() {
         while (true) {
             readProgress()
-            if (started) parts.streams.endWhenNothingIsLeft()
             delay(PROGRESS_STEP)
         }
     }

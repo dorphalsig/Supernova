@@ -353,30 +353,21 @@ class MoviePlayTest {
         assertEquals(emptyList<Int>(), attempts())
     }
 
-    /** Between two pictures at 282 seconds: the reader finds no fault. In the middle of a picture, it does. */
-    @Test fun aCleanEndBetweenTwoPicturesThatComesTooEarlyIsTriedOnceMore() = cleanEndTooEarly(BETWEEN_PICTURES)
-    @Test fun aCleanEndWithinAPictureThatComesTooEarlyIsTriedOnceMore() = cleanEndTooEarly(BETWEEN_PICTURES + 50)
-
-    private fun cleanEndTooEarly(bytes: Int) {
-        rig.provider.movieCut = bytes
+    @Test fun aCleanEndThatComesTooEarlyIsTriedOnceMore() {
         rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
         play(270_000)
         untilReconnecting()
-        assertEquals("the place of the cut", 282_000.0, place.toDouble(), 1_500.0)
+        assertEquals("the place of the cut", 280_000.0, place.toDouble(), 1_500.0)
         rig.provider.reset()
         assertGoesOnHere()
         assertEquals(listOf(1), attempts())
     }
 
-    @Test fun aSecondEndBetweenTwoPicturesAtTheSamePlaceIsTheEnd() = cleanEndTwice(BETWEEN_PICTURES)
-    @Test fun aSecondEndWithinAPictureAtTheSamePlaceIsTheEnd() = cleanEndTwice(BETWEEN_PICTURES + 50)
-
-    private fun cleanEndTwice(bytes: Int) {
-        rig.provider.movieCut = bytes
+    @Test fun aSecondCleanEndAtTheSamePlaceIsTheEnd() {
         rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
         play(270_000)
         rig.until("the movie ends") { state is TitleState.Ended }
-        assertEquals(282_000.0, place.toDouble(), 1_500.0)
+        assertEquals(280_000.0, place.toDouble(), 1_500.0)
         assertEquals("tried once more", listOf(1), attempts())
         assertFalse(rig.connections.permit!!.isOpen)
     }
@@ -439,10 +430,5 @@ class MoviePlayTest {
         play()
         val said = "$state ${movies.progress.value}"
         assertFalse(said.contains("testuser") || said.contains("testpass"))
-    }
-
-    private companion object {
-        /** So many bytes of the movie end after a whole picture, 282 seconds after its beginning. */
-        const val BETWEEN_PICTURES = 1_377_319
     }
 }
