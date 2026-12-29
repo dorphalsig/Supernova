@@ -126,6 +126,11 @@ fun MoviesScreen(
     val scope = rememberCoroutineScope()
     val hasMovies = state.content == Content.MOVIES
     val rows = languageRows(state)
+    // Every Left to the menu from the button or a card goes through here.
+    val openMenu = {
+        place.leftForMenu()
+        onMenu()
+    }
 
     // The window of the list has the focus until it is gone, so the screen takes it back one frame later.
     fun closeList(then: suspend () -> Unit) {
@@ -148,13 +153,13 @@ fun MoviesScreen(
                         .onKey(Key.DirectionDown) {
                             scope.launch { if (place.hasRail) place.toRail() else place.toLast(state.movies) }
                         }
-                        .onKey(Key.DirectionLeft) { onMenu() },
+                        .onKey(Key.DirectionLeft) { openMenu() },
                     icon = AppIcons.Expand,
                 )
             }
         }
         if (hasMovies) {
-            Wall(model, state, place, takeFocus = !menuAsked, onMovie, onMenu, onBack)
+            Wall(model, state, place, takeFocus = !menuAsked, onMovie, openMenu, onBack)
         } else {
             BackHandler { onBack() }
             Notice(
@@ -196,7 +201,13 @@ private class RailPlace(
     fun target(ids: List<Long>): Int = ids.indexOf(movie.longValue).takeIf { it >= 0 } ?: at.intValue.coerceIn(0, ids.lastIndex.coerceAtLeast(0))
 }
 
-/** Where the focus is on the wall, in "Continue watching" above it and on the button above that. */
+/**
+ * Where the focus is on the wall, in "Continue watching" above it and on the button above that.
+ *
+ * A card holds the focus ([onCards], and [RailPlace.isFocusPlace] says in which part), or something else does: the button, the
+ * list of the languages, the menu, or nothing. A new list or a new "Continue watching" moves the focus only if a card held it
+ * before the change. Choosing a language and Back move it to the first card. No such move takes it from the menu.
+ */
 private class WallPlace(val grid: LazyGridState, private val lastState: MutableLongState, val rail: RailPlace) {
     val cards = FocusRequester()
 
@@ -205,17 +216,41 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
 
     val hasRail get() = inProgress.isNotEmpty()
 
+    /** The first movie of the wall as it is on the screen. */
+    var firstOnWall = NONE_YET
+
     /** The items of the grid before the first movie: "Continue watching", if it shows, and the title of the wall. */
     val headers get() = if (hasRail) 2 else 1
 
+    /** How often the menu was asked for. A move that began before the last time is dropped. */
+    var menuOpenings = 0
+        private set
+
+    /** The menu has the focus from now on, also while the screen still shows it on a card until the next frame. */
+    fun leftForMenu() {
+        menuOpenings++
+        onCards = false
+    }
+
+    /**
+     * Sends the focus to [to] with the next frame, when the requester has moved to its card, unless the menu was asked for
+     * after [openings]. True if it did.
+     */
+    private suspend fun send(to: FocusRequester, openings: Int): Boolean {
+        withFrameNanos {}
+        if (openings != menuOpenings) return false
+        to.requestFocus()
+        return true
+    }
+
     /** Goes to the top of the page and to the card of "Continue watching" that was left. */
-    suspend fun toRail() {
+    suspend fun toRail(openings: Int = menuOpenings) {
         grid.scrollToItem(0)
         grid.awaitShown(0)
         // The requester moves to its card with the next frame.
         withFrameNanos {}
         // Its last movie may have gone meanwhile.
-        if (hasRail) rail.focus.requestFocus() else toFirstOfWall()
+        if (!hasRail) toFirstOfWall(openings) else if (openings == menuOpenings) rail.focus.requestFocus()
     }
 
     val button = FocusRequester()
@@ -225,7 +260,7 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
         get() = lastState.longValue
         set(value) { lastState.longValue = value }
 
-    /** Whether a card has the focus, on the wall or in "Continue watching". Only the grid sets it, which holds both. */
+    /** Whether a card has the focus, on the wall or in "Continue watching". The grid sets it, which holds both. */
     var onCards = false
 
     /** How often Down was pressed in the last row while the next page was still being read. */
@@ -270,12 +305,11 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
 
     /** Back from the button to the card that was left. */
     suspend fun toLast(movies: List<MovieCard>) {
+        val openings = menuOpenings
         val index = movies.indexOfFirst { it.movie.value == target(movies) } + headers
         if (grid.layoutInfo.visibleItemsInfo.none { it.index == index }) grid.scrollToItem(index)
         grid.awaitShown(index)
-        // The requester moves to the card with the next frame.
-        withFrameNanos {}
-        cards.requestFocus()
+        send(cards, openings)
     }
 
     /** To the first card of the page, which is one of "Continue watching" if that shows. */
@@ -286,13 +320,13 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
         if (hasRail) toRail() else toFirstOfWall()
     }
 
-    suspend fun toFirstOfWall() {
+    suspend fun toFirstOfWall(openings: Int = menuOpenings) {
+        // The requester goes to the first card.
         last = NONE_YET
         grid.scrollToItem(0)
         grid.awaitShown(headers)
-        // The requester moves to the first card with the next frame.
-        withFrameNanos {}
-        cards.requestFocus()
+        // A card that had the focus already does not report it again, so it is noted here.
+        if (send(cards, openings)) last = firstOnWall
     }
 }
 
@@ -364,6 +398,7 @@ private fun Wall(
     val scope = rememberCoroutineScope()
     val movies = state.movies
     val target = place.target(movies)
+    place.firstOnWall = movies.first().movie.value
     // The language of the list that was on the screen last, also before the page of a movie.
     var shown by rememberSaveable { mutableStateOf(state.language) }
 
@@ -398,14 +433,15 @@ private fun Wall(
         if (shownInProgress == inProgress) return@LaunchedEffect
         shownInProgress = inProgress
         if (follow == null) return@LaunchedEffect
+        val openings = place.menuOpenings
         // Not in this effect, because the next change would end it.
         scope.launch {
             withFrameNanos {}
             if (place.hasRail) {
                 place.rail.remember(follow, place.inProgress.indexOf(follow))
-                place.toRail()
+                place.toRail(openings)
             } else {
-                place.toFirstOfWall()
+                place.toFirstOfWall(openings)
             }
         }
     }
