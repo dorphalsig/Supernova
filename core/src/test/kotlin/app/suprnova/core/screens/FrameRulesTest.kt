@@ -67,7 +67,7 @@ class FrameRulesTest {
     @Test
     fun theStartScreenOpensOnceWhenItIsKnown() = runTest {
         for ((screen, page) in listOf(
-            StartScreen.SETUP to Page.SETUP, StartScreen.LOADING to Page.LOADING, StartScreen.LIVE_TV to Page.LIVE_TV,
+            StartScreen.SETUP to Page.SETUP, StartScreen.LIVE_TV to Page.LIVE_TV,
         )) {
             val stack = Stack()
             val rules = FrameRules(stack, emptySet())
@@ -243,5 +243,76 @@ class FrameRulesTest {
         rules().reloadFromSettings(settings)
         assertEquals(listOf("leave()"), settings.calls)
         assertStack(Page.LIVE_TV, Page.LOADING)
+    }
+
+    @Test
+    fun checkLoginClosesThePlayerStopsItsChannelAndOpensTheFormAfterThePin() {
+        val rules = rules()
+        rules.openPlayer()
+        rules.checkLogin(liveTv)
+        assertStack(Page.LIVE_TV, Page.PIN)
+        assertEquals(listOf("leave()"), liveTv.calls)
+        // The player reports its end after it has been closed.
+        rules.closePlayer(liveTv)
+        assertStack(Page.LIVE_TV, Page.PIN)
+        rules.pinAccepted(settings)
+        assertEquals(listOf("open()", "editAccount(true)"), settings.calls)
+        assertStack(Page.LIVE_TV, Page.SETTINGS)
+        rules.leaveSettings(settings)
+        assertStack(Page.LIVE_TV)
+    }
+
+    @Test
+    fun fromLiveTvAndMoviesCancelAndBackLeadToLiveTv() {
+        for (page in listOf(Page.LIVE_TV, Page.MOVIES)) {
+            val rules = rules()
+            if (page == Page.MOVIES) stack.open(Page.MOVIES)
+            rules.checkLogin(liveTv.takeIf { page == Page.LIVE_TV })
+            assertStack(Page.LIVE_TV, Page.PIN)
+            rules.pinCanceled()
+            assertStack(Page.LIVE_TV)
+            rules.checkLogin(null)
+            rules.pinAccepted(settings)
+            rules.leaveSettings(settings)
+            assertStack(Page.LIVE_TV)
+        }
+    }
+
+    /** With the loading screen as the only page, and with Live TV below it, as after Settings. */
+    @Test
+    fun theLoadingScreenStaysBelowThePinAndSettings() {
+        for (below in listOf(arrayOf(Page.LOADING), arrayOf(Page.LIVE_TV, Page.LOADING))) {
+            stack.pages.clear()
+            stack.pages += below
+            val rules = rules()
+            rules.checkLogin(null)
+            assertStack(*below, Page.PIN)
+            rules.pinCanceled()
+            rules.pinCanceled()
+            assertStack(*below)
+            rules.checkLogin(null)
+            rules.pinAccepted(settings)
+            assertStack(*below, Page.SETTINGS)
+            rules.leaveSettings(settings)
+            rules.leaveSettings(settings)
+            assertStack(*below)
+            rules.checkLogin(null)
+            rules.pinAccepted(settings)
+            rules.reloadFromSettings(settings)
+            assertStack(*below)
+        }
+    }
+
+    @Test
+    fun settingsFromTheMenuForgetTheLoadingScreenAndTheForm() {
+        stack.only(Page.LOADING)
+        val rules = rules()
+        rules.checkLogin(null)
+        stack.only(Page.LIVE_TV)
+        rules.openSettings(liveTv, atRegions = false)
+        rules.pinAccepted(settings)
+        assertEquals(listOf("open()"), settings.calls)
+        rules.leaveSettings(settings)
+        assertStack(Page.LIVE_TV)
     }
 }

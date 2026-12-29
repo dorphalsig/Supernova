@@ -61,22 +61,26 @@ import kotlinx.coroutines.flow.map
 /** The screens that the frame connects. A test replaces them to call their callbacks. */
 internal class Screens(
     val setup: @Composable (SetupViewModel, onFinished: () -> Unit) -> Unit = { model, done -> SetupScreen(model, done) },
-    val loading: @Composable (LoadingViewModel, onLiveTv: () -> Unit) -> Unit = { model, done -> LoadingScreen(model, done) },
+    val loading: @Composable (LoadingViewModel, Set<Feature>, onLiveTv: () -> Unit, onCheckLogin: () -> Unit) -> Unit =
+        { model, features, done, check -> LoadingScreen(model, features, done, check) },
     val liveTv: @Composable (LiveTvViewModel, Set<Feature>, LiveTvEvents) -> Unit = { model, features, events ->
         LiveTvScreen(
-            model, features, events.onFullScreen, events.onSchedule, events.onLoading, events.onMenu, events.onEditRegions,
-            events.onLeaveApp,
+            model, features, events.onFullScreen, events.onSchedule, events.onLoading, events.onCheckLogin, events.onMenu,
+            events.onEditRegions, events.onLeaveApp,
         )
     },
-    val movies: @Composable (MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) -> Unit =
-        { model, movie, menu, back -> MoviesScreen(model, movie, menu, back) },
+    val movies: @Composable (
+        MoviesViewModel, Set<Feature>, onMovie: (MovieId) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit, onBack: () -> Unit,
+    ) -> Unit = { model, features, movie, check, menu, back -> MoviesScreen(model, features, movie, check, menu, back) },
     val moviePage: @Composable (MoviePageViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> MoviePageScreen(model, player, back) },
-    val moviePlayer: @Composable (MoviePlayerViewModel, onBack: () -> Unit) -> Unit = { model, back -> MoviePlayerScreen(model, back) },
+    val moviePlayer: @Composable (MoviePlayerViewModel, Set<Feature>, onCheckLogin: () -> Unit, onBack: () -> Unit) -> Unit =
+        { model, features, check, back -> MoviePlayerScreen(model, features, check, back) },
     val schedule: @Composable (ScheduleViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> ScheduleScreen(model, player, back) },
-    val player: @Composable (PlayerViewModel, Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) -> Unit =
-        { model, features, schedule, back -> PlayerScreen(model, features, schedule, back) },
+    val player: @Composable (
+        PlayerViewModel, Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onCheckLogin: () -> Unit, onBack: () -> Unit,
+    ) -> Unit = { model, features, schedule, check, back -> PlayerScreen(model, features, schedule, check, back) },
     val pin: @Composable (PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) -> Unit =
         { model, correct, cancel -> PinPrompt(model, correct, cancel) },
     val settings: @Composable (SettingsViewModel, startAtRegions: Boolean, onLoading: () -> Unit, onBack: () -> Unit) -> Unit =
@@ -88,6 +92,7 @@ internal class LiveTvEvents(
     val onFullScreen: () -> Unit,
     val onSchedule: (TitleId, OpenList) -> Unit,
     val onLoading: () -> Unit,
+    val onCheckLogin: () -> Unit,
     val onMenu: () -> Unit,
     val onEditRegions: () -> Unit,
     val onLeaveApp: () -> Unit,
@@ -149,7 +154,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                             PageBox(Page.SETUP) { screens.setup(models.setup()) { rules.setupFinished() } }
                         }
                         composable(Page.LOADING) {
-                            PageBox(Page.LOADING) { screens.loading(models.loading()) { rules.loadingFinished() } }
+                            PageBox(Page.LOADING) { screens.loading(models.loading(), models.features, { rules.loadingFinished() }, { rules.checkLogin(null) }) }
                         }
                         composable(Page.LIVE_TV) {
                             val model = models.liveTv()
@@ -162,6 +167,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                                         onFullScreen = { rules.openPlayer() },
                                         onSchedule = rules::openSchedule,
                                         onLoading = { rules.reload() },
+                                        onCheckLogin = { rules.checkLogin(liveTv) },
                                         onMenu = { menuOpen = true },
                                         onEditRegions = { openSettings(atRegions = true) },
                                         onLeaveApp = { activity?.finish() },
@@ -173,7 +179,10 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                             val model = models.movies()
                             LaunchedEffect(model) { rules.loadMovies(model) }
                             PageBox(Page.MOVIES) {
-                                screens.movies(model, { rules.openMovie(it) }, { menuOpen = true }, { pages.backToLiveTv() })
+                                screens.movies(
+                                    model, models.features, { rules.openMovie(it) }, { rules.checkLogin(null) },
+                                    { menuOpen = true }, { pages.backToLiveTv() },
+                                )
                             }
                         }
                         composable(Page.MOVIE_PAGE) {
@@ -211,9 +220,11 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                 }
                 VideoLayer(video)
                 if (current == Page.PLAYER) {
-                    PlayerPage(models, screens, rules, onBack = { rules.closePlayer(liveTv) })
+                    PlayerPage(
+                        models, screens, rules, onCheckLogin = { rules.checkLogin(liveTv) }, onBack = { rules.closePlayer(liveTv) },
+                    )
                 }
-                if (current == Page.MOVIE_PLAYER) MoviePlayerPage(models.moviePlayer(), screens, rules)
+                if (current == Page.MOVIE_PLAYER) MoviePlayerPage(models, screens, rules)
                 // Only Live TV and Movies have the side menu on the TV.
                 if (current == Page.LIVE_TV || current == Page.MOVIES) {
                     fun close() {
@@ -243,7 +254,9 @@ private fun PageBox(name: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun PlayerPage(models: ViewModels, screens: Screens, rules: FrameRules, onBack: () -> Unit) {
+private fun PlayerPage(
+    models: ViewModels, screens: Screens, rules: FrameRules, onCheckLogin: () -> Unit, onBack: () -> Unit,
+) {
     val model = models.player()
     // Back without a handler of the screen.
     BackHandler { onBack() }
@@ -251,11 +264,12 @@ private fun PlayerPage(models: ViewModels, screens: Screens, rules: FrameRules, 
         rules.awaitPlayerEnd(model.state.map { it.player })
         onBack()
     }
-    PageBox(Page.PLAYER) { screens.player(model, models.features, rules::openSchedule, onBack) }
+    PageBox(Page.PLAYER) { screens.player(model, models.features, rules::openSchedule, onCheckLogin, onBack) }
 }
 
 @Composable
-private fun MoviePlayerPage(model: MoviePlayerViewModel, screens: Screens, rules: FrameRules) {
+private fun MoviePlayerPage(models: ViewModels, screens: Screens, rules: FrameRules) {
+    val model = models.moviePlayer()
     val close = { rules.closeMoviePlayer(model) }
     LaunchedEffect(model) {
         rules.awaitMoviePlayerEnd(model.state.map { it.player })
@@ -265,24 +279,34 @@ private fun MoviePlayerPage(model: MoviePlayerViewModel, screens: Screens, rules
     var wasLeft by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { wasLeft = true }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { if (wasLeft && model.state.value.player == TitleState.Idle) close() }
-    PageBox(Page.MOVIE_PLAYER) { screens.moviePlayer(model, close) }
+    PageBox(Page.MOVIE_PLAYER) { 
+        // The movie stops before the prompt opens. Live TV was left on the way to Movies.
+        screens.moviePlayer(model, models.features, { close(); rules.checkLogin(null) }, close)
+    }
 }
 
 @Composable
 private fun SettingsPage(models: ViewModels, screens: Screens, rules: FrameRules) {
     val settings = models.settings()
     val needsPin = settings.state.collectAsStateWithLifecycle().value.needsPin
+    // Leaving closes the pass, so the state asks for the PIN again. No prompt may show while the page goes away.
+    var closing by remember { mutableStateOf(false) }
+    val asks = needsPin && !closing
     var prompt by remember { mutableStateOf(false) }
-    val pin = if (needsPin) models.pin() else null
-    LaunchedEffect(needsPin) {
+    val pin = if (asks) models.pin() else null
+    LaunchedEffect(asks) {
         pin?.let(rules::askForPin)
-        prompt = needsPin
+        prompt = asks
     }
-    val leave = { rules.leaveSettings(settings) }
+    fun close(way: () -> Unit) {
+        closing = true
+        way()
+    }
+    val leave = { close { rules.leaveSettings(settings) } }
     // Before the screen, so that its own handlers for Back come first.
     BackHandler { leave() }
     Box(Modifier.testTag("page:${Page.SETTINGS}").fillMaxSize()) {
-        screens.settings(settings, rules.startAtRegions, { rules.reloadFromSettings(settings) }, leave)
+        screens.settings(settings, rules.startAtRegions, { close { rules.reloadFromSettings(settings) } }, leave)
     }
     if (prompt && pin != null) {
         // The focus cannot leave the prompt for the settings below it.

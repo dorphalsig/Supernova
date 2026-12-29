@@ -1,6 +1,5 @@
 package app.suprnova.tablet.setup
 
-import android.icu.text.ListFormatter
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,7 +32,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,8 +40,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.suprnova.core.screens.hasLoginProblem
+import app.suprnova.core.screens.problemText
+import app.suprnova.tablet.frame.CheckLoginButton
 import app.suprnova.core.R
-import app.suprnova.core.common.SyncProblem
+import app.suprnova.core.common.Feature
 import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.LoadingViewModel
 import app.suprnova.core.screens.numberText
@@ -62,9 +63,9 @@ private val Live by lazy {
         "M9.83 13.31L13.98 10.66C14.4 10.38 14.4 9.79 13.98 9.51L9.83 6.85C9.4 6.6 8.78 6.83 8.78 7.45V12.72C8.78 13.34 9.4 13.6 9.83 13.31Z")
 }
 
-/** The first load, frames T14 and T14b: a line for each part of the catalog, the way to Live TV and the notice about pictures. */
+/** The first load, frames T14 and T14b: a line for each part of the catalog and the way to Live TV. */
 @Composable
-fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
+fun LoadingScreen(model: LoadingViewModel, features: Set<Feature>, onLiveTv: () -> Unit, onCheckLogin: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     Box(
         Modifier.testTag("screen:loading").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
@@ -80,19 +81,19 @@ fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
                     if (index > 0) Spacer(Modifier.height(30.dp))
                     Line(part, state.parts.getValue(part), width) { model.retry(part) }
                 }
+                if (Feature.SETTINGS in features && hasLoginProblem(state.parts)) {
+                    Spacer(Modifier.height(30.dp))
+                    CheckLoginButton(onCheckLogin)
+                }
                 if (state.canStart) {
                     Spacer(Modifier.height(48.dp))
                     AppButton(
                         stringResource(R.string.loading_start),
-                        onClick = {
-                            model.startLiveTv()
-                            onLiveTv()
-                        },
+                        onClick = onLiveTv,
                         modifier = Modifier.testTag("start_live_tv"), icon = Live, primary = true,
                     )
                     Note(state)
                 }
-                if (state.pictureHosts.isNotEmpty()) PictureNotice(state.pictureHosts)
             }
         }
     }
@@ -140,15 +141,7 @@ private fun statusText(state: PartState): Int = when (state) {
     PartState.WaitingForPlayback -> R.string.loading_waiting_playback
     is PartState.Loading -> R.string.common_loading
     PartState.Done -> R.string.loading_done
-    is PartState.Failed -> when (state.problem) {
-        SyncProblem.NO_ANSWER -> R.string.common_provider_not_answering
-        SyncProblem.WRONG_LOGIN -> R.string.common_login_refused
-        SyncProblem.EXPIRED -> R.string.common_account_expired
-        SyncProblem.TOO_MANY_REQUESTS -> R.string.loading_too_many_requests
-        SyncProblem.STORAGE_FULL -> R.string.loading_storage_full
-        SyncProblem.LOGIN_UNREADABLE -> R.string.loading_login_unreadable
-        else -> R.string.loading_part_failed
-    }
+    is PartState.Failed -> problemText(state.problem)
 }
 
 /** Full when the part is done. While it loads, a piece moves along, because nobody knows how much is still to come. */
@@ -175,16 +168,4 @@ private fun Note(state: LoadingState) {
         stringResource(if (state.waitsForPlayback) R.string.loading_playback_note else R.string.loading_start_note),
         style = AppText.Small, color = AppColors.SecondText,
     )
-}
-
-@Composable
-private fun PictureNotice(hosts: List<String>) {
-    val names = ListFormatter.getInstance(LocalConfiguration.current.locales[0]).format(hosts)
-    Spacer(Modifier.height(24.dp))
-    Box(
-        Modifier.testTag("picture_notice").fillMaxWidth().background(AppColors.Raised, RoundedCornerShape(8.dp))
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Text(pluralStringResource(R.plurals.loading_picture_notice, hosts.size, names), style = AppText.Small, color = AppColors.Text)
-    }
 }

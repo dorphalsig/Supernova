@@ -62,6 +62,7 @@ import app.suprnova.core.screens.textOf
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.OpenList
 import app.suprnova.tv.frame.AppButton
+import app.suprnova.tv.frame.CheckLoginButton
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppIcons
 import app.suprnova.tv.frame.AppText
@@ -71,7 +72,10 @@ import app.suprnova.tv.frame.AppText
  * ring, and without the feature PLAYER_PANELS also a problem with its buttons. It takes the keys that change the channel.
  */
 @Composable
-fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
+fun PlayerScreen(
+    model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onCheckLogin: () -> Unit,
+    onBack: () -> Unit,
+) {
     val state = model.state.collectAsStateWithLifecycle().value
     val player = state.player
     val panels = Feature.PLAYER_PANELS in features
@@ -111,14 +115,18 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
             is PlayerState.Stopped, is PlayerState.Locked -> Box(Modifier.fillMaxSize().background(AppColors.Background))
             PlayerState.Idle, is PlayerState.Playing -> Unit
         }
-        if (problem != null) Problem(problem, player, model, onBack)
-        if (panels) PlayerPanels(model, onSchedule, onBack)
+        if (problem != null) {
+            Problem(problem, player, model, onCheckLogin.takeIf { Feature.SETTINGS in features }, onBack)
+        }
+        if (panels) PlayerPanels(model, onSchedule, onCheckLogin, onBack)
     }
 }
 
 /** The channel, the texts and the buttons of a problem, at the places of the frames 08 to 08d. */
 @Composable
-private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onBack: () -> Unit) {
+private fun Problem(
+    problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onCheckLogin: (() -> Unit)?, onBack: () -> Unit,
+) {
     val screen = when (player) {
         is PlayerState.Reconnecting -> "player_reconnecting"
         is PlayerState.Locked -> "player_locked"
@@ -133,14 +141,18 @@ private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerVi
             is PlayerState.Reconnecting -> AppIcons.Replay
             else -> null
         }
-        ProblemPart(problem, icon, model::retry, model::stopTrying, onBack)
+        ProblemPart(problem, icon, model::retry, model::stopTrying, onCheckLogin, onBack)
     }
 }
 
-/** Icon, texts and buttons of a problem of a channel or a movie. The title of a movie can need more lines than a channel. */
+/**
+ * Icon, texts and buttons of a problem of a channel or a movie. The title of a movie can need more lines than a channel.
+ * Without [onCheckLogin] there is no button for it.
+ */
 @Composable
 internal fun ProblemPart(
-    problem: PlayerProblem, icon: ImageVector?, onRetry: () -> Unit, onStopTrying: () -> Unit, onBack: () -> Unit, titleLines: Int = 2,
+    problem: PlayerProblem, icon: ImageVector?, onRetry: () -> Unit, onStopTrying: () -> Unit, onCheckLogin: (() -> Unit)?,
+    onBack: () -> Unit, titleLines: Int = 2,
 ) {
     Column(Modifier.padding(start = 48.dp, top = 176.dp, end = 48.dp)) {
         Box(Modifier.size(40.dp)) {
@@ -151,18 +163,26 @@ internal fun ProblemPart(
             textOf(problem.title), Modifier.testTag("title").width(700.dp), style = AppText.Title, color = AppColors.Text,
             maxLines = titleLines, overflow = TextOverflow.Ellipsis,
         )
-        problem.text?.let {
+        // With "Check login and address" the buttons stand where frames 18 and 18b have them, below two lines of text.
+        val check = onCheckLogin != null && ProblemButton.CHECK_LOGIN in problem.buttons
+        if (check || problem.text != null) {
             Spacer(Modifier.height(8.dp))
-            Text(textOf(it), Modifier.testTag("text").width(560.dp).heightIn(min = 24.dp), style = AppText.Body, color = AppColors.SecondText)
+            Box(Modifier.heightIn(min = if (check) 44.dp else 24.dp)) {
+                problem.text?.let {
+                    Text(textOf(it), Modifier.testTag("text").width(560.dp).heightIn(min = 24.dp), style = AppText.Body, color = AppColors.SecondText)
+                }
+            }
         }
         Spacer(Modifier.height(24.dp))
-        Buttons(problem, onRetry, onStopTrying, onBack)
+        Buttons(problem, onRetry, onStopTrying, onCheckLogin, onBack)
     }
 }
 
 /** The buttons of the problem. The first one has the focus. Another listing comes with the panels. */
 @Composable
-private fun Buttons(problem: PlayerProblem, onRetry: () -> Unit, onStopTrying: () -> Unit, onBack: () -> Unit) {
+private fun Buttons(
+    problem: PlayerProblem, onRetry: () -> Unit, onStopTrying: () -> Unit, onCheckLogin: (() -> Unit)?, onBack: () -> Unit,
+) {
     val buttons = problem.buttons - ProblemButton.OTHER_LISTING
     val first = remember { FocusRequester() }
     LaunchedEffect(buttons) { first.requestFocus() }
@@ -179,6 +199,7 @@ private fun Buttons(problem: PlayerProblem, onRetry: () -> Unit, onStopTrying: (
                 ProblemButton.BROWSE_CATALOG -> AppButton(
                     stringResource(R.string.common_browse_catalog), onBack, modifier.testTag("browse"),
                 )
+                ProblemButton.CHECK_LOGIN -> onCheckLogin?.let { CheckLoginButton(it, modifier) }
                 ProblemButton.BACK -> AppButton(stringResource(R.string.common_back), onBack, modifier.testTag("back"), AppIcons.Back)
                 ProblemButton.OTHER_LISTING -> Unit
             }

@@ -13,6 +13,7 @@ import app.suprnova.core.playback.StopCause
 import app.suprnova.core.playback.TitleState
 import app.suprnova.core.screens.ProblemButton.BACK
 import app.suprnova.core.screens.ProblemButton.BROWSE_CATALOG
+import app.suprnova.core.screens.ProblemButton.CHECK_LOGIN
 import app.suprnova.core.screens.ProblemButton.OTHER_LISTING
 import app.suprnova.core.screens.ProblemButton.RETRY
 import app.suprnova.core.screens.ProblemButton.STOP_TRYING
@@ -75,24 +76,24 @@ class PlayerProblemTest {
     }
 
     @Test fun providerUnreachable() = check(
-        stopped(StopCause.ProviderUnreachable), R.string.common_provider_not_answering, R.string.player_provider_down_text, RETRY, BROWSE_CATALOG,
+        stopped(StopCause.ProviderUnreachable), R.string.common_provider_not_answering, R.string.player_provider_down_text, RETRY, BROWSE_CATALOG, CHECK_LOGIN,
     )
 
     @Test fun noNetwork() =
         check(stopped(StopCause.NoNetwork), R.string.player_no_network_title, R.string.player_no_network_text, RETRY, BACK)
 
     @Test fun loginRefused() =
-        check(stopped(StopCause.LoginRefused), R.string.common_login_refused, R.string.player_login_refused_text, RETRY, BACK)
+        check(stopped(StopCause.LoginRefused), R.string.common_login_refused, R.string.player_login_refused_text, RETRY, BACK, CHECK_LOGIN)
 
     @Test fun accountExpiredWithItsDay() {
         val problem = stopped(StopCause.AccountExpired(86_400L * 2 + 5))
-        check(problem, R.string.common_account_expired, R.string.player_expired_on_text, RETRY, BROWSE_CATALOG)
+        check(problem, R.string.common_account_expired, R.string.player_expired_on_text, RETRY, BROWSE_CATALOG, CHECK_LOGIN)
         assertEquals(listOf("My provider", LocalDate.of(1970, 1, 3)), problem.text!!.values)
     }
 
     @Test fun accountExpiredWithoutADate() {
         val problem = stopped(StopCause.AccountExpired(null))
-        check(problem, R.string.common_account_expired, R.string.player_expired_text, RETRY, BROWSE_CATALOG)
+        check(problem, R.string.common_account_expired, R.string.player_expired_text, RETRY, BROWSE_CATALOG, CHECK_LOGIN)
         assertEquals(listOf("My provider"), problem.text!!.values)
     }
 

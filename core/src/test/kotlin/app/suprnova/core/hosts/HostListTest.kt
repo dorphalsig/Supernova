@@ -53,7 +53,6 @@ class HostListTest {
         assertTrue(setup.list.allowed(OTHER, PROVIDER))
         assertTrue(setup.list.plainAllowed(OTHER))
         assertFalse(setup.list.allowed(OTHER, STREAM))
-        assertFalse(setup.list.allowed(OTHER, PICTURE))
         first.close()
         first.close()
         assertTrue(setup.list.allowed(OTHER, PROVIDER))
@@ -92,12 +91,17 @@ class HostListTest {
     }
 
     @Test
-    fun otherPicturesNeedTheNoticeAndTheSwitch() {
+    fun otherPicturesAreAllowedAtOnceWhileTheSwitchIsOn() {
         assertTrue(setup.list.allowed(SERVER, PICTURE))
-        assertFalse(setup.list.allowed(OTHER, PICTURE))
-        await { setup.list.pictureNoticeSeen() }
         assertTrue(setup.list.allowed(OTHER, PICTURE))
         assertTrue(await { setup.list.setProviderPictures(Pass(Purpose.SETTINGS), false) })
+        assertFalse(setup.list.allowed(OTHER, PICTURE))
+        assertTrue(setup.list.allowed(SERVER, PICTURE))
+    }
+
+    @Test
+    fun aSwitchThatWasStoredAsOffStaysOff() {
+        setup.settings.put(SettingName.PROVIDER_PICTURES, "0")
         assertFalse(setup.list.allowed(OTHER, PICTURE))
         assertTrue(setup.list.allowed(SERVER, PICTURE))
     }
@@ -114,28 +118,11 @@ class HostListTest {
     }
 
     @Test
-    fun theNoticeIsUnknownUntilTheSlowDatabaseAnswers() {
-        setup.store.rows.value = listOf(StoredHost(OTHER, HostPurpose.PICTURE, 0))
-        val answer = CompletableDeferred<Unit>()
-        setup.settings.ready = answer
-        val needed = setup.list.pictureNoticeNeeded
-        Thread.sleep(100)
-        assertNull(needed.value)
-        answer.complete(Unit)
-        assertEquals(true, await { needed.first { it != null } })
-        assertEquals(listOf(OTHER), setup.list.pictureHosts.value)
-    }
-
-    @Test
-    fun theNoticeFollowsTheStoredHostsAndIsNotNeededAfterItWasSeen() {
-        val needed = setup.list.pictureNoticeNeeded
-        assertEquals(false, await { needed.first { it != null } })
-        // A picture host that is a server of the account needs no notice.
+    fun thePictureHostsFollowTheStoredHostsWithoutTheServers() {
+        val pictures = setup.list.pictureHosts
+        // A picture host that is a server of the account is not another host.
         setup.store.rows.value = listOf(StoredHost(SERVER, HostPurpose.PICTURE, 0), StoredHost(OTHER, HostPurpose.PICTURE, 0))
-        await { needed.first { it == true } }
-        assertEquals(listOf(OTHER), setup.list.pictureHosts.value)
-        await { setup.list.pictureNoticeSeen() }
-        assertEquals(false, needed.value)
+        await { pictures.first { it == listOf(OTHER) } }
     }
 
     @Test
@@ -165,7 +152,9 @@ class HostListTest {
     @Test
     fun theHomeNetworkIsRefusedUnlessAServerIsThereToo() {
         val home = listOf("127.0.0.1", "::1", "0.0.0.0", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.1.1", "fe80::1", "fd12::1", "fc00::1")
-        for (address in home) assertFalse(address, setup.list.allowedAddress(OTHER, InetAddress.getByName(address), PROVIDER))
+        for (purpose in listOf(PROVIDER, PICTURE)) {
+            for (address in home) assertFalse("$purpose $address", setup.list.allowedAddress(OTHER, InetAddress.getByName(address), purpose))
+        }
         for (address in listOf("203.0.113.5", "2001:db8::1", "172.32.0.1")) {
             assertTrue(address, setup.list.allowedAddress(OTHER, InetAddress.getByName(address), PICTURE))
         }

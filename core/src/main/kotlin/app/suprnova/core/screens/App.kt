@@ -9,7 +9,7 @@ interface AppViewModel {
     fun firstContentShown()                    // called once by the frame: Live TV or the loading screen stands, also with an empty state
 }
 
-enum class StartScreen { NOTHING, SETUP, LOADING, LIVE_TV }   // NOTHING: only the background color. LOADING: the notice about pictures was not seen
+enum class StartScreen { NOTHING, SETUP, LIVE_TV }   // NOTHING: only the background color
 
 interface ViewModels {                         // RealViewModels in core/graph, a fake in tests
     val features: Set<Feature>

@@ -94,14 +94,14 @@ private fun Setup(models: FakeViewModels, onFinished: () -> Unit = {}) = AppThem
 
 @Composable
 private fun Loading(models: FakeViewModels, onLiveTv: () -> Unit = {}) = AppTheme {
-    Box(Modifier.fillMaxSize().background(AppColors.Background)) { LoadingScreen(models.loadingModel, onLiveTv) }
+    Box(Modifier.fillMaxSize().background(AppColors.Background)) { LoadingScreen(models.loadingModel, models.features, onLiveTv, {}) }
 }
 
 private fun pin(repeat: Boolean = false, didNotMatch: Boolean = false, message: Int? = null) =
     SetupState.ChoosePin(repeat, didNotMatch, message?.let { Message(it) })
 
 private fun loading(vararg parts: Pair<CatalogPart, PartState>, canStart: Boolean = false, waitsForPlayback: Boolean = false) =
-    LoadingState(parts.toMap(), canStart, emptyList(), waitsForPlayback)
+    LoadingState(parts.toMap(), canStart, waitsForPlayback)
 
 private val SIDEWAYS = DpSize(1280.dp, 772.dp)
 private val UPRIGHT = DpSize(800.dp, 1252.dp)
@@ -260,6 +260,24 @@ class SetupScreensTest : ScreenChecks() {
     }
 
     @Test
+    fun thePrivacyPageKeepsTheTypedTextAlsoWhenTheTabletIsTurned() = runComposeUiTest {
+        val models = models(form())
+        var size by mutableStateOf(SIDEWAYS)
+        setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) { Setup(models) } }
+        input("username").performTextInput("anna")
+        // The view model keeps what was typed. The fake does not, so the test does it for it.
+        models.setupModel.state.value = form(username = field("anna"))
+        tapOn("privacy")
+        onNodeWithTag("screen:setup_form").assertDoesNotExist()
+        size = UPRIGHT
+        waitForIdle()
+        onNodeWithTag("screen:setup_privacy").assertExists()
+        tapOn("back")
+        input("username").assert(hasText("anna"))
+        assertEquals(listOf("setUsername(anna)"), models.setupModel.calls)
+    }
+
+    @Test
     fun aRemovedAddressLeavesNoTextInTheOtherField() = runComposeUiTest {
         val models = models(form(addresses = listOf(field("first"), field("second"))))
         setContent { Setup(models) }
@@ -404,17 +422,9 @@ class SetupScreensTest : ScreenChecks() {
         onNodeWithText("Movies, series and the guide keep loading while you watch.").assertExists()
         show(3_500, canStart = true, waits = true)
         onNodeWithText("You can keep watching. The rest loads when nothing is playing.").assertExists()
-        onNodeWithTag("picture_notice").assertDoesNotExist()
         tapOn("start_live_tv")
-        assertEquals(listOf("startLiveTv()"), models.loadingModel.calls)
+        assertEquals(emptyList<String>(), models.loadingModel.calls)
         assertEquals(1, left)
-    }
-
-    @Test
-    fun theNoticeNamesTheHostsOfThePictures() = runComposeUiTest {
-        val models = models("T14")
-        setContent { Loading(models) }
-        onNodeWithText("img.example.net and cdn.example.org", substring = true).assertExists()
     }
 
     @Test
@@ -455,6 +465,16 @@ class SetupScreensTest : ScreenChecks() {
         checkLayout(Device.TABLET, "T48", states = frames + others + pins + loading + failed)
     }
 
+    /** The line about privacy, its button and the page. The note about an unencrypted address still shows in T13f. */
+    @Test
+    fun layoutOfPrivacy() {
+        val form = listOf("T13", "T13e", "T13f").map { frame ->
+            ScreenState(frame, "setup_form", longNames = null) { Setup(models(frame)) }
+        }
+        val page = ScreenState("T13h", "setup_privacy", longNames = null, open = { choose("privacy") }) { Setup(models("T13")) }
+        checkLayout(Device.TABLET, "S52", states = form + page)
+    }
+
     /** `AppFrame` with the fakes, brought to the screen and the condition of a row. */
     private class Frame : AppUnderTest {
         // No start screen until the row is known.
@@ -493,6 +513,7 @@ class SetupScreensTest : ScreenChecks() {
                     checking = row.condition == "checking",
                 )
                 "setup_pin", "setup_pin_repeat" -> setup.value = pin(repeat = row.screen == "setup_pin_repeat")
+                "setup_privacy" -> setup.value = form()
                 "loading" -> ExampleStates.frames.getValue("T14").setUp(models)
                 else -> error("No state for ${row.screen}")
             }
@@ -502,10 +523,15 @@ class SetupScreensTest : ScreenChecks() {
             fromSettings = row.condition == "Opened from Settings"
             models.appModel.start.value = when {
                 fromSettings -> StartScreen.LIVE_TV
-                row.screen == "loading" -> StartScreen.LOADING
                 else -> StartScreen.SETUP
             }
             hand.compose.waitForIdle()
+            // The loading screen follows the end of a setup.
+            if (row.screen == "loading" && !fromSettings) {
+                models.setupModel.state.value = SetupState.Finished
+                hand.compose.waitForIdle()
+            }
+            if (row.screen == "setup_privacy") hand.choose("privacy")
             if (row.condition.startsWith("Fourth digit")) repeat(3) { hand.choose("key_1") }
         }
 
@@ -529,5 +555,10 @@ class SetupScreensTest : ScreenChecks() {
     @Test
     fun navigation() {
         checkNavigation(Device.TABLET, "T48") { Frame() }
+    }
+
+    @Test
+    fun navigationOfPrivacy() {
+        checkNavigation(Device.TABLET, "S52") { Frame() }
     }
 }

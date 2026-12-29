@@ -9,7 +9,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 /** The buttons of a problem of the player, in the order in which they show. */
-enum class ProblemButton { STOP_TRYING, RETRY, OTHER_LISTING, BROWSE_CATALOG, BACK }
+enum class ProblemButton { STOP_TRYING, RETRY, OTHER_LISTING, BROWSE_CATALOG, BACK, CHECK_LOGIN }
 
 /** What the player shows instead of the picture. [text] is null where the title says all. */
 data class PlayerProblem(val title: Message, val text: Message?, val buttons: List<ProblemButton>)
@@ -17,6 +17,7 @@ data class PlayerProblem(val title: Message, val text: Message?, val buttons: Li
 /**
  * The texts and buttons of [player], by the tables of states and causes in the build spec. Null while there is no problem.
  * The button for another listing takes its quality from [PlayerState.Stopped.otherListing].
+ * [ProblemButton.CHECK_LOGIN] shows only with the feature SETTINGS, which is up to the screen.
  *
  * @param accountName the name of the account, for the text of an expired account
  * @param zone the time zone of the device, for the day on which the account ended
@@ -55,6 +56,7 @@ private fun stopped(cause: StopCause, name: String, hasOther: Boolean, accountNa
     val retry = ProblemButton.RETRY
     val back = ProblemButton.BACK
     val browse = ProblemButton.BROWSE_CATALOG
+    val check = ProblemButton.CHECK_LOGIN
     val other = listOfNotNull(ProblemButton.OTHER_LISTING.takeIf { hasOther })
     return when (cause) {
         StopCause.ChannelNotResponding, StopCause.UserStopped -> PlayerProblem(
@@ -68,16 +70,16 @@ private fun stopped(cause: StopCause, name: String, hasOther: Boolean, accountNa
             listOf(retry, back),
         )
         StopCause.ProviderUnreachable ->
-            problem(R.string.common_provider_not_answering, R.string.player_provider_down_text, retry, browse)
+            problem(R.string.common_provider_not_answering, R.string.player_provider_down_text, retry, browse, check)
         StopCause.NoNetwork -> problem(R.string.player_no_network_title, R.string.player_no_network_text, retry, back)
-        StopCause.LoginRefused -> problem(R.string.common_login_refused, R.string.player_login_refused_text, retry, back)
+        StopCause.LoginRefused -> problem(R.string.common_login_refused, R.string.player_login_refused_text, retry, back, check)
         is StopCause.AccountExpired -> PlayerProblem(
             Message(R.string.common_account_expired),
             cause.expiresAt?.let {
                 val day = Instant.ofEpochSecond(it).atZone(zone).toLocalDate()
                 Message(R.string.player_expired_on_text, listOf(accountName, day))
             } ?: Message(R.string.player_expired_text, listOf(accountName)),
-            listOf(retry, browse),
+            listOf(retry, browse, check),
         )
         StopCause.FormatNotSupported -> PlayerProblem(
             Message(R.string.player_format_title), Message(R.string.player_format_text), other + back,

@@ -49,7 +49,7 @@ import org.junit.Test
 private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
     val first = ExampleStates.movies.first()
     val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
-    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList())
+    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList(), problem = null)
 }
 
 /** The screen inside the rail or the bar, as the frame shows it. */
@@ -57,7 +57,7 @@ private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
 private fun Screen(models: FakeViewModels) = AppTheme {
     // The frame of the app paints the background.
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        MainNavigation(onMoviesPage = true, withSettings = true, {}, {}, {}) { MoviesScreen(models.moviesModel, {}, {}, {}) }
+        MainNavigation(onMoviesPage = true, withSettings = true, {}, {}, {}) { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}) }
     }
 }
 
@@ -186,7 +186,7 @@ class MoviesScreenTest : ScreenChecks() {
     }
 
     private fun says(content: Content, message: String?) = runAndroidComposeUiTest<ComponentActivity> {
-        val models = models(MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList()))
+        val models = models(MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null))
         setContent { Screen(models) }
         waitForIdle()
         onNodeWithTag("title").assertIsDisplayed()

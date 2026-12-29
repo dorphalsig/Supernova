@@ -52,7 +52,7 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
 
     private val app = model<AppViewModel>("app", "getStart" to this.start)
     private val setup = model<SetupViewModel>("setup", "getState" to MutableStateFlow<SetupState>(SetupState.MemoryNotice))
-    private val loading = model<LoadingViewModel>("loading", "getState" to MutableStateFlow(LoadingState(emptyMap(), false, emptyList(), false)))
+    private val loading = model<LoadingViewModel>("loading", "getState" to MutableStateFlow(LoadingState(emptyMap(), false, false)))
     private val live = model<LiveTvViewModel>("liveTv", "getState" to liveState, "getPlayerOpens" to playerOpens)
     private val schedule = model<ScheduleViewModel>("schedule", "getState" to MutableStateFlow<ScheduleState?>(null))
     private val playerModel = model<PlayerViewModel>("player", "getState" to playerState)
@@ -60,7 +60,7 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
     private val settings = model<SettingsViewModel>("settings", "getState" to settingsState, "getSaveDialogOpens" to MutableSharedFlow<Unit>())
 
     private val movies = model<MoviesViewModel>(
-        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false, null, emptyList(), emptyList())),
+        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false, null, emptyList(), emptyList(), null)),
     )
 
     private val moviePage = model<MoviePageViewModel>(
@@ -92,17 +92,17 @@ private fun liveTvState() = LiveTvState(
     layout = LiveTvState.Layout.GRID, chips = emptyList(), chip = null, moving = null, rows = emptyList(), firstRow = 0,
     events = emptyList(), unnamed = UnnamedSlots(0, false, emptyList()), windowStart = 0, now = 0,
     eveningLabel = Evening(0, false), days = emptyList(), onlyWithGuide = false, details = null, focused = null, playing = null,
-    guideAge = null, typedNumber = null, message = null, status = ScreenStatus.READY,
+    guideAge = null, typedNumber = null, message = null, status = ScreenStatus.READY, problem = null,
 )
 
 private fun playerState(state: PlayerState) = PlayerScreenState(
-    player = state, nowNext = NowNext(null, null), stream = null, infoVisible = false, panel = PlayerScreenState.Panel.NONE,
+    player = state, nowNext = NowNext(null, null), stream = null, infoVisible = false, showHint = false, panel = PlayerScreenState.Panel.NONE,
     channels = emptyList(), scope = ScopeChoice.MyRegions, scopes = emptyList(), lists = emptyList(), list = null,
     typedNumber = null, message = null,
 )
 
 private fun settingsState() = SettingsState(
-    needsPin = false, account = null, form = null, status = null, scopes = emptyList(), saved = emptyList(),
+    needsPin = false, account = null, username = null, form = null, status = null, scopes = emptyList(), saved = emptyList(),
     publicGuides = true, guideHosts = emptyList(), providerPictures = true, pictureHosts = emptyList(),
     channelReference = true, providerHosts = emptyList(), debugLog = false, logPath = null, appVersion = "1", message = null,
 )

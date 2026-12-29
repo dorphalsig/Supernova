@@ -177,7 +177,7 @@ class TopicsTest : ScreenChecks() {
 
     @Test
     fun theLastRowOfTheRegionsLeadsToTheSettingsOnceTheyAreBuilt() = runComposeUiTest {
-        val models = models(example, setOf(Feature.SETTINGS))
+        val models = models(example, setOf(Feature.SETTINGS, Feature.SAVED_REGIONS))
         setContent { Frame(models) }
         onNodeWithTag("region").performClick()
         waitForIdle()
@@ -188,7 +188,7 @@ class TopicsTest : ScreenChecks() {
 
     @Test
     fun theLayoutIsThatOfTheFrames() {
-        val features = setOf(Feature.SETTINGS)
+        val features = setOf(Feature.SETTINGS, Feature.SAVED_REGIONS)
         fun state(frame: String, screen: String, models: () -> FakeViewModels = { framed(frame, features) }, open: Hand.() -> Unit = {}) =
             ScreenState(frame, screen, longNames = null, open = open) { Frame(models()) }
         // The frame of the regions has ten rows: eight regions, Everything and the row for the settings in the place of
@@ -214,7 +214,7 @@ class TopicsTest : ScreenChecks() {
 
     @Test
     fun theRailAndTheBarAreThoseOfTheFrames() {
-        val features = setOf(Feature.SETTINGS)
+        val features = setOf(Feature.SETTINGS, Feature.SAVED_REGIONS)
         fun state(frame: String, screen: String) = ScreenState(frame, screen, longNames = null) { Frame(framed(frame, features)) }
         val states = listOf(
             state("T1", "live_grid"), state("P1", "live_grid"), state("T1i", "live_grid"), state("P5", "live_grid"), state("T1f", "live_empty"),

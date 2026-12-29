@@ -37,7 +37,7 @@ internal fun idOf(element: JsonElement, type: ListType): Long? =
  * A field with the wrong type counts as missing.
  *
  * @param requested the category that was asked for, or "" for the whole list
- * @param picture turns a picture address into the form that is stored, `Addresses.withMarks`
+ * @param picture turns a picture address into the form that is stored, [Marks.of]
  */
 internal suspend fun entryOf(
     fields: JsonObject, id: Long, type: ListType, requested: String, picture: suspend (String) -> String?,

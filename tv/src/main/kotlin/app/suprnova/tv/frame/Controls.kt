@@ -15,6 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -25,10 +28,15 @@ import androidx.tv.material3.LocalContentColor
 import androidx.tv.material3.SelectableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.suprnova.core.R
 
 /** The button of the frames. [modifier] carries the test tag. */
 @Composable
-fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true) {
+fun AppButton(
+    text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true,
+    // Frames 15 and 15p keep the narrower start of a button with an icon on "Privacy" and "Back", which have none.
+    startPadding: Dp = if (icon == null) 16.dp else 12.dp,
+) {
     Button(
         onClick = onClick,
         modifier = modifier,
@@ -40,7 +48,7 @@ fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
             focusedContainerColor = AppColors.Focus,
             focusedContentColor = AppColors.OnFocus,
         ),
-        contentPadding = PaddingValues(start = if (icon == null) 16.dp else 12.dp, end = 16.dp),
+        contentPadding = PaddingValues(start = startPadding, end = 16.dp),
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, Modifier.size(20.dp))
@@ -49,6 +57,12 @@ fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
         Text(text, style = AppText.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
+/** "Check login and address", the way to the login form from a problem of the provider. */
+@Composable
+fun CheckLoginButton(onClick: () -> Unit, modifier: Modifier = Modifier) = AppButton(
+    stringResource(R.string.common_check_login), onClick, modifier.testTag("check_login"), AppIcons.Settings,
+)
 
 /** A choice in a row of chips. */
 @Composable

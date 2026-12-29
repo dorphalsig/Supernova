@@ -53,6 +53,7 @@ import androidx.tv.material3.IconButton
 import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.Text
 import app.suprnova.core.R
+import app.suprnova.core.common.Feature
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.TitleState
 import app.suprnova.core.screens.MoviePlayerViewModel
@@ -74,7 +75,7 @@ private enum class Control { BAR, JUMP_BACK, PAUSE, JUMP_FORWARD }
  * the title and a ring while the movie loads, the controls, and a drop or a problem with its buttons.
  */
 @Composable
-fun MoviePlayerScreen(model: MoviePlayerViewModel, onBack: () -> Unit) {
+fun MoviePlayerScreen(model: MoviePlayerViewModel, features: Set<Feature>, onCheckLogin: () -> Unit, onBack: () -> Unit) {
     val state = model.state.collectAsStateWithLifecycle().value
     val player = state.player
     val problem = problemOf(player, stringResource(R.string.player_expired_account))
@@ -112,7 +113,7 @@ fun MoviePlayerScreen(model: MoviePlayerViewModel, onBack: () -> Unit) {
         if (player is TitleState.Loading || (player as? TitleState.Playing)?.waiting == true) {
             ProgressRing(Modifier.align(Alignment.Center))
         }
-        if (problem != null) Problem(problem, player, model, onBack)
+        if (problem != null) Problem(problem, player, model, onCheckLogin.takeIf { Feature.SETTINGS in features }, onBack)
     }
 }
 
@@ -323,7 +324,9 @@ private fun ControlButton(icon: ImageVector, name: String, onClick: () -> Unit, 
 
 /** A drop, as frame 08, or the reason why the movie stopped. */
 @Composable
-private fun Problem(problem: PlayerProblem, player: TitleState, model: MoviePlayerViewModel, onBack: () -> Unit) {
+private fun Problem(
+    problem: PlayerProblem, player: TitleState, model: MoviePlayerViewModel, onCheckLogin: (() -> Unit)?, onBack: () -> Unit,
+) {
     val drop = player is TitleState.Reconnecting
     Box(
         Modifier.testTag(if (drop) "screen:movie_player_reconnecting" else "screen:movie_player_problem").fillMaxSize()
@@ -336,6 +339,6 @@ private fun Problem(problem: PlayerProblem, player: TitleState, model: MoviePlay
                 color = AppColors.SecondText, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        ProblemPart(problem, if (drop) AppIcons.Replay else null, model::retry, model::stopTrying, onBack, titleLines = 4)
+        ProblemPart(problem, if (drop) AppIcons.Replay else null, model::retry, model::stopTrying, onCheckLogin, onBack, titleLines = 4)
     }
 }

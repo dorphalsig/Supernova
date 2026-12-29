@@ -14,6 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasTestTag
@@ -51,6 +54,7 @@ import app.suprnova.tv.frame.LiveTvEvents
 import app.suprnova.tv.frame.Screens
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 private val SETUP_FRAMES = listOf("15", "15c", "15d", "15e", "15f", "15g", "15h", "15i", "15j")
 
@@ -73,7 +77,7 @@ private fun Setup(models: FakeViewModels, onFinished: () -> Unit = {}) = AppThem
 
 @Composable
 private fun Loading(models: FakeViewModels, onLiveTv: () -> Unit = {}) = AppTheme {
-    Box(Modifier.fillMaxSize().background(AppColors.Background)) { LoadingScreen(models.loadingModel, onLiveTv) }
+    Box(Modifier.fillMaxSize().background(AppColors.Background)) { LoadingScreen(models.loadingModel, models.features, onLiveTv, {}) }
 }
 
 private fun field(text: String = "", error: Int? = null) = Field(text, error?.let { Message(it) }, marked = error != null)
@@ -84,8 +88,8 @@ private fun form(
     List(addresses) { field() }, field(), field(error = error), field(), checking, message?.let { Message(it) },
 )
 
-private fun loading(vararg parts: Pair<CatalogPart, PartState>, canStart: Boolean = false, hosts: List<String> = emptyList()) =
-    LoadingState(parts.toMap(), canStart, hosts, waitsForPlayback = false)
+private fun loading(vararg parts: Pair<CatalogPart, PartState>, canStart: Boolean = false) =
+    LoadingState(parts.toMap(), canStart, waitsForPlayback = false)
 
 @OptIn(ExperimentalTestApi::class)
 class SetupScreensTest : ScreenChecks() {
@@ -107,6 +111,7 @@ class SetupScreensTest : ScreenChecks() {
         press(Key.DirectionCenter)
         assertEquals("removeAddress(0)", models.setupModel.calls.last())
         press(Key.DirectionLeft)
+        focusIsOn("server_address_1")
         press(Key.DirectionDown)
         focusIsOn("server_address_2")
         press(Key.DirectionDown)
@@ -230,7 +235,7 @@ class SetupScreensTest : ScreenChecks() {
         focusIsOn("retry")
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
-        assertEquals("startLiveTv()", models.loadingModel.calls.last())
+        assertEquals(listOf("retry(CHANNELS)"), models.loadingModel.calls)
         assertEquals(1, left)
     }
 
@@ -285,6 +290,80 @@ class SetupScreensTest : ScreenChecks() {
         checkLayout(Device.TV, "T37", states = setup + loading)
     }
 
+    @Test
+    fun layoutOfPrivacy() {
+        val form = listOf("15", "15g", "15h", "15i").map { frame ->
+            ScreenState(frame, "setup_form", longNames = null) { Setup(models(frame)) }
+        }
+        val page = ScreenState("15p", "setup_privacy", longNames = null, open = { choose("privacy") }) { Setup(models("15")) }
+        checkLayout(Device.TV, "S52", states = form + page)
+    }
+
+    @Test
+    fun navigationOfPrivacy() {
+        checkNavigation(Device.TV, "S52") { Frame() }
+    }
+
+    // The size of the TV, and texts so long that the cursor stands right of "Continue": a field reports only its cursor
+    // as focused, and the focus search for Left then picks a button below instead of "Privacy".
+    @Test
+    @Config(qualifiers = "w960dp-h540dp-television-xhdpi")
+    fun leftFromEveryPartOfTheFormLeadsToPrivacyAndRightLeadsBack() = runComposeUiTest {
+        val models = FakeViewModels()
+        val long = "a text that is longer than Continue is wide"
+        models.setupModel.state.value = SetupState.Form(
+            listOf(Field("http://127.0.0.1:49166", null, false, Message(R.string.common_address_not_encrypted))),
+            field(long), field(long), field(long), checking = false, message = null,
+        )
+        setContent { Setup(models) }
+        waitForIdle()
+        for (tag in listOf("server_address", "add_address", "username", "password", "account_name", "continue")) {
+            focusIsOn(tag)
+            press(Key.DirectionLeft)
+            focusIsOn("privacy")
+            press(Key.DirectionRight)
+            focusIsOn(tag)
+            press(Key.DirectionDown)
+        }
+        assertEquals(emptyList<String>(), models.setupModel.calls)
+    }
+
+    @Test
+    fun thePrivacyPageHasTheFocusOnBackAndThenOnItsButton() = runComposeUiTest {
+        val models = FakeViewModels()
+        models.setupModel.state.value = SetupState.Form(
+            listOf(field()), field("anna"), field(), field(), checking = false, message = null,
+        )
+        setContent { Setup(models) }
+        waitForIdle()
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
+        onNodeWithTag("screen:setup_form").assertDoesNotExist()
+        focusIsOn("back")
+        press(Key.DirectionCenter)
+        onNodeWithText("anna").assertExists()
+        focusIsOn("privacy")
+        press(Key.DirectionRight)
+        focusIsOn("server_address")
+        assertEquals(emptyList<String>(), models.setupModel.calls)
+    }
+
+    @Test
+    fun aPageThatIsTooLongScrollsWithUpAndDownAndKeepsBack() = runComposeUiTest {
+        val models = FakeViewModels()
+        models.setupModel.state.value = form()
+        setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.FontScale(2f)) { Setup(models) } }
+        waitForIdle()
+        press(Key.DirectionLeft)
+        press(Key.DirectionCenter)
+        onNodeWithTag("address_note").assertIsNotDisplayed()
+        repeat(4) { press(Key.DirectionDown) }
+        onNodeWithTag("address_note").assertIsDisplayed()
+        repeat(4) { press(Key.DirectionUp) }
+        onNodeWithTag("title").assertIsDisplayed()
+        focusIsOn("back")
+    }
+
     /** `AppFrame` with the fakes, brought to the screen and the condition of a row. */
     private class Frame : AppUnderTest {
         // No start screen until the row is known.
@@ -321,6 +400,7 @@ class SetupScreensTest : ScreenChecks() {
                 "setup_form" -> setup.value = form(
                     addresses = if (row.condition == "Two or more addresses") 2 else 1, checking = row.condition == "checking",
                 )
+                "setup_privacy" -> setup.value = form()
                 "setup_pin", "setup_pin_repeat" -> setup.value = SetupState.ChoosePin(row.screen == "setup_pin_repeat", didNotMatch = false, message = null)
                 "loading" -> ExampleStates.frames.getValue("16").setUp(models)
                 else -> error("No state for ${row.screen}")
@@ -331,10 +411,15 @@ class SetupScreensTest : ScreenChecks() {
             fromSettings = row.condition == "Opened from Settings"
             models.appModel.start.value = when {
                 fromSettings -> StartScreen.LIVE_TV
-                row.screen == "loading" -> StartScreen.LOADING
                 else -> StartScreen.SETUP
             }
             hand.compose.waitForIdle()
+            // The loading screen follows the end of a setup.
+            if (row.screen == "loading" && !fromSettings) {
+                models.setupModel.state.value = SetupState.Finished
+                hand.compose.waitForIdle()
+            }
+            if (row.screen == "setup_privacy") hand.choose("privacy")
             if (row.condition.startsWith("Fourth digit")) repeat(3) { hand.choose("key_1") }
         }
 

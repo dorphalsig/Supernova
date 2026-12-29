@@ -63,7 +63,7 @@ class RealHostList(
     /** What was read from the stores. */
     private class Stored(
         val account: AccountId?, val servers: List<Pair<Int, HttpUrl>>, val met: List<StoredHost>,
-        val privacySeen: Boolean, val pictureNoticeSeen: Boolean, val providerPictures: Boolean,
+        val privacySeen: Boolean, val providerPictures: Boolean,
         val publicGuides: Boolean, val channelReference: Boolean,
     ) {
         val serverHosts = servers.map { it.second.host }.toSet()
@@ -83,7 +83,6 @@ class RealHostList(
     private val typed = CopyOnWriteArrayList<HttpUrl>()
 
     private val pictureHostsNow = MutableStateFlow(emptyList<String>())
-    private val pictureNoticeNow = MutableStateFlow<Boolean?>(null)
     private val providerHostsNow = MutableStateFlow(emptyList<ProviderHost>())
 
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -92,7 +91,7 @@ class RealHostList(
             // A flag only says that something changed. refresh reads the values itself, so a flag that still holds its start value
             // never counts. The account has no flag: the setup sets it before setup_finished changes.
             val flags = listOf(
-                SettingName.SETUP_FINISHED, SettingName.PRIVACY_NOTICE_SEEN, SettingName.PICTURE_NOTICE_SEEN,
+                SettingName.SETUP_FINISHED, SettingName.PRIVACY_NOTICE_SEEN,
                 SettingName.PROVIDER_PICTURES, SettingName.PUBLIC_GUIDES, SettingName.CHANNEL_REFERENCE,
             ).map { settings().flag(it) }
             combine(flags) { }.flatMapLatest {
@@ -103,7 +102,6 @@ class RealHostList(
     }
 
     override val pictureHosts: StateFlow<List<String>> get() = pictureHostsNow.also { follow() }
-    override val pictureNoticeNeeded: StateFlow<Boolean?> get() = pictureNoticeNow.also { follow() }
     override val providerHosts: StateFlow<List<ProviderHost>> get() = providerHostsNow.also { follow() }
 
     private fun follow() {
@@ -154,10 +152,6 @@ class RealHostList(
         }
     }
 
-    override suspend fun pictureNoticeSeen() {
-        if (settings().set(SettingName.PICTURE_NOTICE_SEEN, "1") is Written.Ok) refresh()
-    }
-
     override suspend fun setProviderPictures(pass: Pass, on: Boolean) = switch(pass, SettingName.PROVIDER_PICTURES, on)
     override suspend fun setPublicGuides(pass: Pass, on: Boolean) = switch(pass, SettingName.PUBLIC_GUIDES, on)
     override suspend fun setChannelReference(pass: Pass, on: Boolean) = switch(pass, SettingName.CHANNEL_REFERENCE, on)
@@ -181,7 +175,7 @@ class RealHostList(
         ClientPurpose.PROVIDER, ClientPurpose.STREAM -> host in serverHosts
         ClientPurpose.PUBLIC_FILE -> privacySeen &&
             (channelReference && host == REFERENCE_HOST || publicGuides && host in publicHosts)
-        ClientPurpose.PICTURE -> host in serverHosts || pictureNoticeSeen && providerPictures
+        ClientPurpose.PICTURE -> host in serverHosts || providerPictures
     }
 
     /** A "no" is checked against fresh data, because a change may not have arrived yet, such as the account of a setup. */
@@ -201,7 +195,6 @@ class RealHostList(
             servers = account?.servers.orEmpty().mapNotNull { server -> server.url.toHttpUrlOrNull()?.let { server.number.value to it } },
             met = id?.let { hosts().hosts(it).first() }.orEmpty(),
             privacySeen = flag(SettingName.PRIVACY_NOTICE_SEEN, default = false),
-            pictureNoticeSeen = flag(SettingName.PICTURE_NOTICE_SEEN, default = false),
             providerPictures = flag(SettingName.PROVIDER_PICTURES, default = true),
             publicGuides = flag(SettingName.PUBLIC_GUIDES, default = true),
             channelReference = flag(SettingName.CHANNEL_REFERENCE, default = true),
@@ -209,7 +202,6 @@ class RealHostList(
         stored.value = data
         pictureHostsNow.value = data.pictures
         providerHostsNow.value = data.providers
-        pictureNoticeNow.value = data.pictures.isNotEmpty() && !data.pictureNoticeSeen
         data
     }
 

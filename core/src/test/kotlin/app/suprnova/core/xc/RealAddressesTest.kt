@@ -21,21 +21,36 @@ class RealAddressesTest {
     )
     private var inUse = servers[0]
     private var known = servers
+    private var reads = 0
     private val addresses = RealAddresses(
-        savedLogin = { login },
+        savedLogin = {
+            reads++
+            login
+        },
         servers = object : Servers by FakeServers() {
             override suspend fun inUse(account: AccountId) = inUse
         },
-        accountServers = { known },
+        accountServers = {
+            reads++
+            known
+        },
     )
 
-    private fun stored(address: String) = runBlocking { addresses.withMarks(account, address) }
+    private fun stored(address: String) = runBlocking { addresses.marks(account).of(address) }
     private fun request(stored: String) = runBlocking { addresses.toRequest(account, stored)?.toString() }
 
     /** The address is stored as [marked] and comes back as [back] for the first server. */
     private fun check(address: String, marked: String, back: String = address) {
         assertEquals(marked, stored(address))
         assertEquals(back, request(marked))
+    }
+
+    /** Reading them for each picture made a first load several times as long. */
+    @Test
+    fun theLoginAndTheServersAreReadOnceForAllPicturesOfAList() = runBlocking {
+        val marks = addresses.marks(account)
+        repeat(100) { assertEquals("http://{server}/$it.png", marks.of("http://one.example:8080/$it.png")) }
+        assertEquals("the login and the servers", 2, reads)
     }
 
     @Test

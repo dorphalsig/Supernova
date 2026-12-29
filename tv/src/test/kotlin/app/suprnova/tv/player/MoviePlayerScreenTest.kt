@@ -73,7 +73,7 @@ private fun Player(models: FakeViewModels, onBack: () -> Unit = {}) =
         AppTheme {
             Box {
                 FakeVideoArea().Show(Modifier)
-                MoviePlayerScreen(models.moviePlayerModel, onBack)
+                MoviePlayerScreen(models.moviePlayerModel, models.features, {}, onBack)
             }
         }
     }
@@ -288,10 +288,7 @@ class MoviePlayerScreenTest : ScreenChecks() {
 
     @Test
     fun theActionsAreThoseOfTheTable() {
-        // The button "Check login and address" comes with S42.
-        checkNavigation(
-            Device.TV, "S07", setOf("movie_player", "movie_player_reconnecting", "movie_player_problem"), only = { it.part != "check_login" },
-        ) { AppOnMoviePlayer() }
+        checkNavigation(Device.TV, "S07", setOf("movie_player", "movie_player_reconnecting", "movie_player_problem")) { AppOnMoviePlayer() }
     }
 
     /** Android's events for the page, without stopping the activity of the test. */
@@ -348,7 +345,7 @@ private class AppOnMoviePlayer : AppUnderTest {
         CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
             AppFrame(
                 models,
-                Screens(liveTv = { _, _, events -> LaunchedEffect(Unit) { events.onMenu() } }, movies = { _, onMovie, _, _ ->
+                Screens(liveTv = { _, _, events -> LaunchedEffect(Unit) { events.onMenu() } }, movies = { _, _, onMovie, _, _, _ ->
                     LaunchedEffect(Unit) { onMovie(movie.card.movie) }
                 }, moviePage = { _, onPlayer, _ ->
                     LaunchedEffect(Unit) {
@@ -366,7 +363,8 @@ private class AppOnMoviePlayer : AppUnderTest {
         models.show(
             when (row.screen) {
                 "movie_player_reconnecting" -> TitleState.Reconnecting(movie, 1)
-                "movie_player_problem" -> TitleState.Stopped(movie, StopCause.ChannelNotResponding)
+                "movie_player_problem" ->
+                    TitleState.Stopped(movie, if (row.part == "check_login") StopCause.LoginRefused else StopCause.ChannelNotResponding)
                 else -> playing
             },
         )
@@ -375,7 +373,8 @@ private class AppOnMoviePlayer : AppUnderTest {
         if (row.condition == "Focus on the bar") hand.focus("time_bar")
     }
 
-    override fun calls() = models.moviePlayerModel.calls.map { "MoviePlayerViewModel.$it" }
+    override fun calls() =
+        models.moviePlayerModel.calls.map { "MoviePlayerViewModel.$it" } + models.pinModel.calls.map { "PinViewModel.$it" }
 
     override fun answer(row: ActionRow) = when {
         row.then == "Paused" -> models.show(TitleState.Paused(movie))

@@ -139,6 +139,7 @@ class RealLiveTvViewModel(
         val session = Session(filter, account, profile, ListWindows(live, filter, account, now))
         this.session = session
         viewModelScope.launch { followPlayer() }
+        viewModelScope.launch { sync.status.collect { status -> shown.update { it.copy(problem = loginProblem(status, CatalogPart.CHANNELS)) } } }
         viewModelScope.launch {
             sync.status.map { it.parts[CatalogPart.CHANNELS] == PartState.Done }.distinctUntilChanged().collect {
                 channelsDone = it
@@ -442,7 +443,7 @@ private fun emptyState() = LiveTvState(
     layout = LiveTvState.Layout.GRID, chips = emptyList(), chip = null, moving = null, rows = emptyList(), firstRow = 0,
     events = emptyList(), unnamed = UnnamedSlots(0, isOpen = false, rows = emptyList()),
     windowStart = 0, now = 0, eveningLabel = Evening(0, isTomorrow = false), days = emptyList(), onlyWithGuide = false,
-    details = null, focused = null, playing = null, guideAge = null, typedNumber = null, message = null, status = ScreenStatus.LOADING,
+    details = null, focused = null, playing = null, guideAge = null, typedNumber = null, message = null, status = ScreenStatus.LOADING, problem = null,
 )
 
 private val ChannelList.chosenChip: Chip? get() = when (this) {

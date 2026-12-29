@@ -17,6 +17,7 @@ import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.ServerNumber
 import app.suprnova.core.common.Sport
 import app.suprnova.core.common.StreamFormat
+import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.Topic
 import app.suprnova.core.common.CountryState
 import app.suprnova.core.common.ListingId
@@ -131,12 +132,13 @@ object ExampleStates {
         onlyWithGuide: Boolean = false,
         tomorrow: Boolean = false,
         message: Message? = null,
+        problem: SyncProblem? = null,
     ) = LiveTvState(
         scope = ScopeChoice.One(Scope.Country("DE")), scopes = scopes, topics = topics, list = list, layout = layout,
         chips = chips, chip = chip, moving = moving, rows = rows, firstRow = 0, events = events, unnamed = unnamed,
         windowStart = now - 1800, now = now, eveningLabel = Evening(eveningAt(tomorrow), tomorrow), days = days,
         onlyWithGuide = onlyWithGuide, details = details, focused = focused, playing = playing, guideAge = guideAge,
-        typedNumber = null, message = message, status = status,
+        typedNumber = null, message = message, status = status, problem = problem,
     )
 
     private val sportEvents = listOf(
@@ -160,9 +162,9 @@ object ExampleStates {
 
     private fun player(
         state: PlayerState = PlayerState.Playing(channel(), streamFhd), nowNext: NowNext = nowNextSport, panel: PlayerScreenState.Panel = PlayerScreenState.Panel.NONE,
-        infoVisible: Boolean = true, rows: List<GridRow> = favoriteRows, lists: List<TopicRow> = menuTopics, message: Message? = null,
+        infoVisible: Boolean = true, showHint: Boolean = false, rows: List<GridRow> = favoriteRows, lists: List<TopicRow> = menuTopics, message: Message? = null,
     ) = PlayerScreenState(
-        player = state, nowNext = nowNext, stream = streamFacts, infoVisible = infoVisible, panel = panel, channels = rows,
+        player = state, nowNext = nowNext, stream = streamFacts, infoVisible = infoVisible, showHint = showHint, panel = panel, channels = rows,
         scope = ScopeChoice.One(Scope.Country("DE")), scopes = listOf(ScopeCount(Scope.Country("DE"), 38)), lists = lists,
         list = OpenList(ChannelList.Favorites(PROFILE), onlyWithGuide = false), typedNumber = null, message = message,
     )
@@ -184,7 +186,7 @@ object ExampleStates {
     private fun settings(
         message: Message? = null, form: AccountForm? = null, needsPin: Boolean = false,
     ) = SettingsState(
-        needsPin = needsPin, account = account, form = form,
+        needsPin = needsPin, account = account, username = "anna-tv", form = form,
         status = CatalogStatus(loadingParts.mapValues { PartState.Done }, running = false, catalogSuccess = NOW, guideSuccess = NOW, guideMissed = false),
         scopes = listOf(ScopeCount(Scope.Country("DE"), 38), ScopeCount(Scope.Country("AT"), 9)),
         saved = listOf(Scope.Country("DE"), Scope.Area("Arabic")),
@@ -203,8 +205,30 @@ object ExampleStates {
 
     /** Stands in while a test has not set a state. The fakes start with it. */
     val placeholderLiveTv: LiveTvState get() = live()
-    val placeholderPlayer: PlayerScreenState get() = player()
+    val placeholderPlayer: PlayerScreenState get() = player(infoVisible = false)
     val placeholderSettings: SettingsState get() = settings()
+
+    // The places of "Check login and address" without a frame, each after a refused login. The player has 18, 18b, T17 and T17b.
+
+    /** The loading screen whose channels failed. */
+    val loadingRefused: LoadingState get() = LoadingState(
+        loadingParts.mapValues { PartState.Waiting } + (CatalogPart.CHANNELS to PartState.Failed(SyncProblem.WRONG_LOGIN)),
+        canStart = false, waitsForPlayback = false,
+    )
+
+    /** Live TV without channels, screen `live_empty`. */
+    val liveRefused: LiveTvState get() = live(
+        rows = emptyList(), status = ScreenStatus.STILL_LOADING_CATALOG, topics = emptyList(), playing = null,
+        problem = SyncProblem.WRONG_LOGIN,
+    )
+
+    /** Movies without movies. */
+    val moviesRefused: MoviesState get() =
+        movieWall.copy(content = MoviesState.Content.FAILED, movies = emptyList(), problem = SyncProblem.WRONG_LOGIN)
+
+    /** The player that the provider refused. */
+    val playerRefused: PlayerScreenState get() =
+        player(infoVisible = false, state = PlayerState.Stopped(channel(), StopCause.LoginRefused, otherListing = null))
 
     /** Invented movies, newest first. Without an address each poster shows its title. */
     val movies: List<MovieCard> = listOf(
@@ -217,7 +241,7 @@ object ExampleStates {
 
     private val movieWall = MoviesState(
         MoviesState.Content.MOVIES, emptyList(), movies, hasMore = false,
-        language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"),
+        language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"), problem = null,
     )
 
     private const val PLOT = "After her father’s funeral, a shipping clerk inherits a warehouse full of folded paper boats, " +
@@ -303,16 +327,16 @@ object ExampleStates {
             setMoviePlayer(it, moviePlayer(TitleState.Stopped(playedMovie, StopCause.ChannelNotResponding), controlsVisible = false))
         },
         // Loading
-        FrameExample("16", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, pictureHosts = pictureHosts, waitsForPlayback = false)) },
+        FrameExample("16", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, waitsForPlayback = false)) },
         FrameExample("16b", "loading") { setLoading(it, LoadingState(
             mapOf(CatalogPart.CHANNELS to PartState.Done, CatalogPart.MOVIES to PartState.WaitingForPlayback,
                 CatalogPart.SERIES to PartState.WaitingForPlayback, CatalogPart.GUIDE to PartState.WaitingForPlayback),
-            canStart = true, pictureHosts = emptyList(), waitsForPlayback = true)) },
-        FrameExample("T14", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, pictureHosts = pictureHosts, waitsForPlayback = false)) },
+            canStart = true, waitsForPlayback = true)) },
+        FrameExample("T14", "loading") { setLoading(it, LoadingState(loadingParts, canStart = true, waitsForPlayback = false)) },
         FrameExample("T14b", "loading") { setLoading(it, LoadingState(
             mapOf(CatalogPart.CHANNELS to PartState.Done, CatalogPart.MOVIES to PartState.WaitingForPlayback,
                 CatalogPart.SERIES to PartState.WaitingForPlayback, CatalogPart.GUIDE to PartState.WaitingForPlayback),
-            canStart = true, pictureHosts = emptyList(), waitsForPlayback = true)) },
+            canStart = true, waitsForPlayback = true)) },
         // PIN prompt and Forgot PIN, tv
         FrameExample("09b", "pin") { setPin(it, pinEnter()) },
         FrameExample("09h", "pin") { setPin(it, pinEnter(wrong = true)) },
@@ -418,6 +442,8 @@ object ExampleStates {
         FrameExample("T19", "schedule") { it.scheduleModel.state.value = schedule },
         // Player, tablet
         FrameExample("T5", "player_info") { setPlayer(it, player()) },
+        FrameExample("T5b", "player_info") { setPlayer(it, player(state = PlayerState.Playing(channel(101, 101, "Norda News", "NN"), streamFhd), showHint = true)) },
+        FrameExample("T5c", "player_info") { setPlayer(it, player(state = PlayerState.Loading(channel(101, 101, "Norda News", "NN")), showHint = true)) },
         FrameExample("T6", "player_channels") { setPlayer(it, player(panel = PlayerScreenState.Panel.CHANNELS)) },
         FrameExample("T7", "player_options") { setPlayer(it, player(panel = PlayerScreenState.Panel.OPTIONS)) },
         FrameExample("T16", "player_reconnecting") { setPlayer(it, player(infoVisible = false, state = PlayerState.Reconnecting(channel(), attempt = 1))) },

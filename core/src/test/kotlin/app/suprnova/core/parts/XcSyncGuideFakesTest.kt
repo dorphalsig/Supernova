@@ -42,6 +42,7 @@ import app.suprnova.core.xc.ListResult
 import app.suprnova.core.xc.ListSummary
 import app.suprnova.core.xc.LoginCheck
 import app.suprnova.core.xc.LoginSource
+import app.suprnova.core.xc.Marks
 import app.suprnova.core.xc.Ready
 import app.suprnova.core.xc.Servers
 import app.suprnova.core.screens.ViewModels
@@ -67,14 +68,14 @@ class XcSyncGuideFakesTest {
     fun addresses() {
         val calls = Calls()
         val fake = FakeAddresses(calls)
-        calls.set("withMarks", "https://server.example.test")
+        calls.set("marks", Marks { "https://$it" })
         calls.set("toRequest", null)
         runBlocking {
-            assertEquals("https://server.example.test", fake.withMarks(account, "server.example.test"))
+            assertEquals("https://server.example.test", fake.marks(account).of("server.example.test"))
             assertNull(fake.toRequest(account, "server.example.test"))
         }
-        assertEquals(listOf("withMarks", "toRequest"), calls.names())
-        assertNoAnswer("withMarks") { runBlocking { FakeAddresses().withMarks(account, "a") } }
+        assertEquals(listOf("marks", "toRequest"), calls.names())
+        assertNoAnswer("marks") { runBlocking { FakeAddresses().marks(account) } }
     }
 
     @Test

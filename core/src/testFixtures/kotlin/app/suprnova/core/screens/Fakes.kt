@@ -49,11 +49,10 @@ class FakeSetupViewModel(initial: SetupState = SetupState.MemoryNotice) : SetupV
     override fun back() = call("back()")
 }
 
-class FakeLoadingViewModel(initial: LoadingState = LoadingState(emptyMap(), canStart = false, pictureHosts = emptyList(), waitsForPlayback = false)) :
+class FakeLoadingViewModel(initial: LoadingState = LoadingState(emptyMap(), canStart = false, waitsForPlayback = false)) :
     LoadingViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)
     override fun retry(part: CatalogPart) = call("retry($part)")
-    override fun startLiveTv() = call("startLiveTv()")
 }
 
 class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder() {
@@ -82,6 +81,7 @@ class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder(
 
 class FakeMoviesViewModel(initial: MoviesState = MoviesState(
     MoviesState.Content.READING, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(),
+    problem = null,
 )) :
     MoviesViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)

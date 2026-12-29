@@ -38,8 +38,9 @@ interface CatalogDao {
     @Query("SELECT * FROM listing WHERE account_id = :account AND type = :type AND provider_id IN (:providerIds)")
     suspend fun listings(account: Long, type: Int, providerIds: List<Long>): List<ListingRow>
 
+    /** Returns the new IDs in the order of [listings]. */
     @Insert
-    suspend fun insertListing(listing: ListingRow): Long
+    suspend fun insertListings(listings: List<ListingRow>): List<Long>
 
     @Update
     suspend fun updateListings(listings: List<ListingRow>)

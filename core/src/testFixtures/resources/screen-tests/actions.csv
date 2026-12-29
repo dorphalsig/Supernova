@@ -39,8 +39,8 @@ N037,tv,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T37
 N038,tablet,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T48
 N039,tv,setup_pin_repeat,back,,,back,ChoosePin,setup_pin,,T37
 N040,tablet,setup_pin_repeat,back,,,back,ChoosePin,setup_pin,,T48
-N041,tv,loading,choose,start_live_tv,canStart,startLiveTv,,live_tv,,T37
-N042,tablet,loading,choose,start_live_tv,canStart,startLiveTv,,live_tv,,T48
+N041,tv,loading,choose,start_live_tv,canStart,,,live_tv,,T37
+N042,tablet,loading,choose,start_live_tv,canStart,,,live_tv,,T48
 N043,tv,loading,choose,retry,A part failed,retry,Loading,stays,,T37
 N044,tablet,loading,choose,retry,A part failed,retry,Loading,stays,,T48
 N045,tv,loading,back,,First load,,,app_closed,,T37
@@ -193,15 +193,15 @@ N191,tv,player,key_right,,,showOptions,OPTIONS,player_options,,T65
 N192,tablet,player,swipe_up,,,step(true),,stays,,T50
 N193,tablet,player,swipe_down,,,step(false),,stays,,T50
 N194,tablet,player,back,,,,,live_tv,,T50
-N195,tablet,player,choose,picture,,touch,infoVisible,player_info,,T66
-N196,tablet,player_info,choose,picture,,,,player,,T66
-N197,tablet,player_info,choose,back,,,,live_tv,,T66
+N195,tablet,player,choose,picture,,touch,infoVisible,player_info,,S53
+N196,tablet,player_info,choose,picture,,touch,,player,,S53
+N197,tablet,player_info,choose,back,,,,live_tv,,S53
 N198,tablet,player_info,choose,channel_list,,showChannelList,CHANNELS,player_channels,,T66
 N199,tablet,player_info,choose,audio,,showOptions,OPTIONS,player_options,,T66
 N200,tablet,player_info,choose,subtitles,,showOptions,OPTIONS,player_options,,T66
 N201,tablet,player_info,choose,quality,,showOptions,OPTIONS,player_options,,T66
 N202,tablet,player_info,choose,favorite,,toggleFavorite,Filled heart,stays,,T66
-N203,tablet,player_info,back,,,,,live_tv,,T66
+N203,tablet,player_info,back,,,,,live_tv,,S53
 N204,tv,player_channels,choose,row_2,,watch,NONE,player,,T65
 N205,tablet,player_channels,choose,row_2,,watch,NONE,player,,T66
 N206,tv,player_channels,back,,,closePanel,NONE,player,,T65
@@ -235,7 +235,7 @@ N233,tablet,player_options,choose,picture,,closePanel,NONE,player,,T66
 N234,tv,player_reconnecting,choose,stop_trying,,stopTrying,Stopped(UserStopped),player_problem,,T65
 N235,tablet,player_reconnecting,choose,stop_trying,,stopTrying,Stopped(UserStopped),player_problem,,T66
 N236,tv,player_reconnecting,back,,,stopTrying,Stopped(UserStopped),player_problem,,T65
-N237,tablet,player_reconnecting,back,,,stopTrying,Stopped(UserStopped),player_problem,,T66
+N237,tablet,player_reconnecting,back,,,,,live_tv,,S53
 N238,tv,player_problem,choose,retry,A cause with Retry,retry,Loading,player,,T39
 N239,tablet,player_problem,choose,retry,A cause with Retry,retry,Loading,player,,T50
 N240,tv,player_problem,choose,back,A cause with Back,,,live_tv,,T39
@@ -486,3 +486,14 @@ N484,tv,movie_player_problem,choose,check_login,LoginUnreadable,"MoviePlayerView
 N485,tablet,movie_player_problem,choose,check_login,LoginUnreadable,"MoviePlayerViewModel.leave, PinViewModel.open",,pin,,S41
 N486,tv,pin_repeat,choose,key_1,"Fourth digit, the same PIN, opened by ""Check login and address""","enter, editAccount(true)",Correct,settings_form,,S41
 N487,tablet,pin_repeat,choose,key_1,"Fourth digit, the same PIN, opened by ""Check login and address""","enter, editAccount(true)",Correct,settings_form,,S41
+N488,tv,setup_form,choose,privacy,,,,setup_privacy,,S52
+N489,tablet,setup_form,choose,privacy,,,,setup_privacy,,S52
+N490,tv,setup_privacy,choose,back,,,,setup_form,,S52
+N491,tablet,setup_privacy,choose,back,,,,setup_form,,S52
+N492,tv,setup_privacy,back,,,,,setup_form,,S52
+N493,tablet,setup_privacy,back,,,,,setup_form,,S52
+N494,tablet,player_info,choose,channel_up,,step(true),,stays,,S53
+N495,tablet,player_info,choose,channel_down,,step(false),,stays,,S53
+N496,tablet,player_reconnecting,choose,arrow,,,,live_tv,,S53
+N497,tablet,player_problem,choose,arrow,,,,live_tv,,S53
+N498,tablet,player_locked,choose,arrow,,,,live_tv,,S53

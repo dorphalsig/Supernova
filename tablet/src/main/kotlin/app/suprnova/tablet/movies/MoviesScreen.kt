@@ -38,7 +38,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.suprnova.core.screens.problemText
+import app.suprnova.core.common.SyncProblem
+import app.suprnova.tablet.frame.CheckLoginButton
 import app.suprnova.core.R
+import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.LocalPoster
 import app.suprnova.core.screens.MoviesState
@@ -61,7 +65,10 @@ private val MARGIN = 24.dp
 
 /** The movies on the tablet, frame T9: the title and the wall of posters. The tablet has no side menu, so [onMenu] is not used. */
 @Composable
-fun MoviesScreen(model: MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) {
+fun MoviesScreen(
+    model: MoviesViewModel, features: Set<Feature>, onMovie: (MovieId) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit,
+    onBack: () -> Unit,
+) {
     val state by model.state.collectAsStateWithLifecycle()
     BackHandler { onBack() }
     Column(Modifier.testTag("screen:movies").fillMaxSize().padding(start = MARGIN, top = 11.dp)) {
@@ -72,7 +79,9 @@ fun MoviesScreen(model: MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () 
                 LanguageButton(state, model::chooseLanguage, Modifier.padding(start = 16.dp))
             }
         }
-        if (state.content == Content.MOVIES) Wall(model, state, onMovie) else Notice(state.content)
+        if (state.content == Content.MOVIES) Wall(model, state, onMovie) else {
+            Notice(state.content, state.problem, onCheckLogin.takeIf { Feature.SETTINGS in features })
+        }
     }
 }
 
@@ -108,10 +117,10 @@ private fun LanguageButton(state: MoviesState, onChoose: (String?) -> Unit, modi
 
 /** What stands in the place of the posters. */
 @Composable
-private fun Notice(content: Content) {
+private fun Notice(content: Content, problem: SyncProblem?, onCheckLogin: (() -> Unit)?) {
     val message = when (content) {
         Content.LOADING -> R.string.movies_loading
-        Content.FAILED -> R.string.movies_failed
+        Content.FAILED -> problem?.let(::problemText) ?: R.string.movies_failed
         Content.NONE -> R.string.movies_none
         Content.READING, Content.MOVIES -> return
     }
@@ -119,6 +128,7 @@ private fun Notice(content: Content) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (content == Content.LOADING) ProgressRing(Modifier)
             Text(stringResource(message), color = AppColors.SecondText, style = AppText.Body, textAlign = TextAlign.Center)
+            if (content == Content.FAILED && problem != null) onCheckLogin?.let { CheckLoginButton(it) }
         }
     }
 }
