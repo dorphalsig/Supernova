@@ -94,7 +94,7 @@ private val listing get() = ExampleStates.placeholderPlayer.stream!!.listings.fi
 @Composable
 private fun Player(models: FakeViewModels, features: Set<Feature> = emptySet(), onBack: () -> Unit = {}) = AppTheme {
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        PlayerScreen(models.playerModel, features, { _, _ -> }, onBack)
+        PlayerScreen(models.playerModel, features, { _, _ -> }, {}, onBack)
     }
 }
 
@@ -475,8 +475,8 @@ private class AppOnPlayer : AppUnderTest {
         CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
             AppFrame(
                 models,
-                Screens(player = { _, features, schedule, back ->
-                    PlayerScreen(remember { Touched(models.playerModel) }, features, schedule, back)
+                Screens(player = { _, features, schedule, check, back ->
+                    PlayerScreen(remember { Touched(models.playerModel) }, features, schedule, check, back)
                 }, liveTv = { _, _, events ->
                     // Only the first time, so that Back ends on Live TV.
                     LaunchedEffect(Unit) {

@@ -44,8 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import app.suprnova.core.R
+import app.suprnova.core.common.Feature
 import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.LoadingViewModel
+import app.suprnova.core.screens.hasLoginProblem
 import app.suprnova.core.screens.loadedShare
 import app.suprnova.core.screens.loadingText
 import app.suprnova.core.sync.CatalogPart
@@ -53,12 +55,13 @@ import app.suprnova.core.sync.PartState
 import app.suprnova.tv.frame.AppButton
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppText
+import app.suprnova.tv.frame.CheckLoginButton
 
 private val WIDTH = 480.dp
 
 /** The first load: a line for each part of the catalog and the way to Live TV. */
 @Composable
-fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
+fun LoadingScreen(model: LoadingViewModel, features: Set<Feature>, onLiveTv: () -> Unit, onCheckLogin: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val start = remember { FocusRequester() }
     val retry = remember { FocusRequester() }
@@ -82,6 +85,10 @@ fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
                 if (index > 0) Spacer(Modifier.height(22.dp))
                 val focus = if (part == failed.firstOrNull()) Modifier.focusRequester(retry) else Modifier
                 Line(part, state.parts.getValue(part), { model.retry(part) }, focus)
+            }
+            if (Feature.SETTINGS in features && hasLoginProblem(state.parts)) {
+                Spacer(Modifier.height(22.dp))
+                CheckLoginButton(onCheckLogin)
             }
             if (state.canStart) {
                 Spacer(Modifier.height(46.dp))

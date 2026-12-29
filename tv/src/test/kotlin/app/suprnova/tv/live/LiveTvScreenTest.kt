@@ -55,7 +55,7 @@ private fun models(frame: String) = FakeViewModels().also { models ->
 private fun Screen(models: FakeViewModels) = AppTheme {
     // The frame of the app paints the background.
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        LiveTvScreen(models.liveTvModel, FEATURES, {}, { _, _ -> }, {}, {}, {}, {})
+        LiveTvScreen(models.liveTvModel, FEATURES, {}, { _, _ -> }, {}, {}, {}, {}, {})
     }
 }
 

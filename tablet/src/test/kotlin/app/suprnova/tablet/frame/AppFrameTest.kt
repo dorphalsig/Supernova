@@ -66,13 +66,14 @@ class AppFrameTest {
     private var startAtRegions: Boolean? = null
     private var settingsLoading: () -> Unit = {}
     private var settingsBack: () -> Unit = {}
+    private var checkLogin: () -> Unit = {}
 
     private val screens = Screens(
         setup = { _, done -> setupDone = done },
-        loading = { _, done -> loadingDone = done },
+        loading = { _, _, done, check -> loadingDone = done; checkLogin = check },
         liveTv = { _, _, events -> live = events },
         schedule = { _, player, back -> onPlayer = player; scheduleBack = back },
-        player = { _, _, schedule, back -> playerSchedule = schedule; playerBack = back },
+        player = { _, _, schedule, check, back -> playerSchedule = schedule; checkLogin = check; playerBack = back },
         pin = { _, correct, cancel -> pinCorrect = correct; pinCancel = cancel },
         settings = { _, atRegions, loading, back -> startAtRegions = atRegions; settingsLoading = loading; settingsBack = back },
     )
@@ -263,5 +264,36 @@ class AppFrameTest {
         run(live.onFullScreen)
         run(playerBack)
         assertEquals(listOf("leave()"), plain.liveTvModel.calls)
+    }
+
+    @Test
+    fun checkLoginLeadsFromTheLoadingScreenOverThePinToTheFormAndBack() {
+        show()
+        run(live.onLoading)
+        run(checkLogin)
+        assertPage("pin")
+        run(pinCancel)
+        assertPage("loading")
+        run(checkLogin)
+        run(pinCorrect)
+        assertPage("settings")
+        assertTrue("editAccount(true)" in models.settingsModel.calls)
+        back()
+        assertPage("loading")
+    }
+
+    @Test
+    fun checkLoginClosesThePlayerAndLiveTvStaysBelow() {
+        show()
+        run(live.onFullScreen)
+        run(checkLogin)
+        assertPage("pin")
+        assertEquals(listOf("leave()"), models.liveTvModel.calls)
+        run(pinCancel)
+        assertPage("live_tv")
+        run(live.onCheckLogin)
+        run(pinCorrect)
+        run(settingsBack)
+        assertPage("live_tv")
     }
 }

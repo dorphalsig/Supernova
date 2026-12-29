@@ -81,6 +81,7 @@ class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder(
 
 class FakeMoviesViewModel(initial: MoviesState = MoviesState(
     MoviesState.Content.READING, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(),
+    problem = null,
 )) :
     MoviesViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)

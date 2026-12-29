@@ -73,7 +73,8 @@ private val XMLTV_STARTS = listOf("<?xml", "<tv", "<!DOCTYPE tv", "<!--")
  *
  * @param savedLogin `SecretReader.login`
  * @param client the client for the provider
- * @param marks `Addresses.marks`
+ * @param marks `Addresses.marks` with the given login in place of the saved one. A login that is saved while an answer
+ * comes must not change what is searched for in it (#297)
  * @param allowTyped `HostList.allowTyped`, for an address that is not saved yet
  * @param playing whether a channel plays now
  */
@@ -81,7 +82,7 @@ class RealXcApi(
     private val savedLogin: suspend (AccountId) -> VaultResult<Login?>,
     private val client: () -> OkHttpClient,
     private val servers: Servers,
-    private val marks: suspend (AccountId) -> Marks,
+    private val marks: suspend (AccountId, Login) -> Marks,
     private val allowTyped: (String) -> AutoCloseable,
     private val network: CoroutineDispatcher,
     private val files: ListFiles,
@@ -116,10 +117,11 @@ class RealXcApi(
         val url = api(server.url, login, action)?.apply { category?.let { addQueryParameter("category_id", it) } }?.build()
         log.info("Reading list {} of account {}", type, account.value)
         val noAnswer = { connected: Boolean -> servers.noAnswer(account, server, connected) }
+        val prepare = suspend { marks(account, login) }
         val result = if (category == null) {
-            readThroughFile(permit, url, account, type, noAnswer, onFound, onBatch)
+            readThroughFile(permit, url, type, prepare, noAnswer, onFound, onBatch)
         } else {
-            request(permit, url, noAnswer) { source -> readEntries(source, account, type, category, onBatch) }
+            request(permit, url, noAnswer) { source -> readEntries(source, type, category, prepare, onBatch) }
         }
         if (result is ListResult.Complete) {
             log.info("Read list {}: {} entries, {} skipped", type, result.value.delivered, result.value.skipped)
@@ -129,7 +131,7 @@ class RealXcApi(
 
     /** Downloads into a file and reads the entries from it at the same time. The file is deleted at the end, whatever happens. */
     private suspend fun readThroughFile(
-        permit: Permit, url: HttpUrl?, account: AccountId, type: ListType, noAnswer: (Boolean) -> Unit,
+        permit: Permit, url: HttpUrl?, type: ListType, prepare: suspend () -> Marks, noAnswer: (Boolean) -> Unit,
         onFound: (Int, Boolean) -> Unit, onBatch: suspend (List<ProviderEntry>) -> Unit,
     ): ListResult<ListSummary> = try {
         coroutineScope {
@@ -144,7 +146,7 @@ class RealXcApi(
                 }
                 val reading = async {
                     try {
-                        file.source().buffer().use { readEntries(it, account, type, requested = "", onBatch) }
+                        file.source().buffer().use { readEntries(it, type, requested = "", prepare, onBatch) }
                     } catch (e: IOException) {
                         // Closing the file ends a cancelled or failed load. That is no fault of the reader, and it can
                         // see the closed file before it is cancelled itself.
@@ -244,7 +246,7 @@ class RealXcApi(
                 val root = Json.parseToJsonElement(source.readUtf8()) as? JsonObject ?: return@request null
                 // Such as the answer to a rejected login. Nothing empty may be kept for it.
                 if ("info" !in root && "movie_data" !in root) return@request null
-                ListResult.Complete(movieDetailsOf(root, marks(account)::of))
+                ListResult.Complete(movieDetailsOf(root, marks(account, login)::of))
             }
         }
 
@@ -367,11 +369,11 @@ class RealXcApi(
     }
 
     private suspend fun readEntries(
-        source: BufferedSource, account: AccountId, type: ListType, requested: String,
+        source: BufferedSource, type: ListType, requested: String, prepare: suspend () -> Marks,
         onBatch: suspend (List<ProviderEntry>) -> Unit,
     ): ListResult<ListSummary>? {
         val elements = elements(source) ?: return null
-        val marks = marks(account)
+        val marks = prepare()
         var batch = ArrayList<ProviderEntry>(Tunables.BATCH)
         var ids = LongArray(Tunables.BATCH)
         var count = 0

@@ -39,6 +39,8 @@ import app.suprnova.core.playback.Tuner
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.publicfiles.FileResult
 import app.suprnova.core.screens.LiveTvViewModel
+import app.suprnova.core.screens.LoadingViewModel
+import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.core.screens.PlayerViewModel
 import app.suprnova.core.secrets.SecretReader
 import app.suprnova.core.storage.ChannelList
@@ -190,6 +192,8 @@ internal class LoadRig : AutoCloseable {
     /** The models of the screens, as the graph makes them. */
     fun liveTv(): LiveTvViewModel = graph.liveTvViewModel().also { models += it as ViewModel }
     fun player(): PlayerViewModel = graph.playerViewModel().also { models += it as ViewModel }
+    fun loading(): LoadingViewModel = graph.loadingViewModel().also { models += it as ViewModel }
+    fun movies(): MoviesViewModel = graph.moviesViewModel().also { models += it as ViewModel }
 
     // Time
 
@@ -257,6 +261,9 @@ internal class CountingConnections(private val real: RealConnections = RealConne
     val runningCatalogRequests: Int get() = answering.count { !it.isClosed }
 
     fun forgetPeak() = peak.set(0)
+
+    /** No catalog request has its socket still open. */
+    fun catalogSocketsClosed(): Boolean = catalog.all { it.isClosed }
 
     /** The network breaks the running stream off. */
     fun breakStream() = streams.filter { !it.isClosed }.forEach { it.close() }

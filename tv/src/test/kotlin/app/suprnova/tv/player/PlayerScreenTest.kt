@@ -52,7 +52,7 @@ private val channel get() = (ExampleStates.placeholderPlayer.player as PlayerSta
 @Composable
 private fun Player(models: FakeViewModels, features: Set<Feature> = emptySet(), onBack: () -> Unit = {}) = AppTheme {
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        PlayerScreen(models.playerModel, features, { _, _ -> }, onBack)
+        PlayerScreen(models.playerModel, features, { _, _ -> }, {}, onBack)
     }
 }
 
