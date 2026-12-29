@@ -127,7 +127,7 @@ private fun LoginForm(model: SetupViewModel, form: SetupState.Form) {
     val last = remember { mutableStateOf<FocusRequester?>(null) }
     Box(Modifier.testTag("screen:setup_form").fillMaxSize()) {
         Welcome(Modifier.padding(start = 48.dp, top = 30.dp).width(350.dp), privacyButton, last) { privacy = true }
-        FormColumn(model, form, privacyButton.takeIf { returned }, last, Modifier.offset(x = 472.dp).width(440.dp))
+        FormColumn(model, form, privacyButton, returned, last, Modifier.offset(x = 472.dp).width(440.dp))
     }
 }
 
@@ -203,37 +203,30 @@ private fun PrivacyPoint(tag: String, title: Int, text: Int) {
     }
 }
 
-/** The fields and buttons of the form. [returnTo] gets the first focus instead of the first address, if it is given. */
+/** The fields and buttons of the form. [returned] says that the page was open: then [privacy] gets the first focus. */
 @Composable
 private fun FormColumn(
-    model: SetupViewModel, form: SetupState.Form, returnTo: FocusRequester?, last: MutableState<FocusRequester?>, modifier: Modifier,
+    model: SetupViewModel, form: SetupState.Form, privacy: FocusRequester, returned: Boolean,
+    last: MutableState<FocusRequester?>, modifier: Modifier,
 ) {
     val firstAddress = remember { FocusRequester() }
     val continueButton = remember { FocusRequester() }
     var addresses by remember { mutableIntStateOf(form.addresses.size) }
     LaunchedEffect(Unit) {
         // After the page, the parts of the form are new ones.
-        if (returnTo != null) last.value = firstAddress
-        (returnTo ?: if (form.checking) continueButton else firstAddress).requestFocus()
+        if (returned) last.value = firstAddress
+        (if (returned) privacy else if (form.checking) continueButton else firstAddress).requestFocus()
     }
     // The fields are off during the check, so the focus must not stay on one.
-    LaunchedEffect(form.checking) { if (form.checking && returnTo == null) continueButton.requestFocus() }
+    LaunchedEffect(form.checking) { if (form.checking && !returned) continueButton.requestFocus() }
     // The button that removed an address is gone, or stands at another address now.
     LaunchedEffect(form.addresses.size) {
         if (form.addresses.size < addresses) firstAddress.requestFocus()
         addresses = form.addresses.size
     }
 
-    val focus = LocalFocusManager.current
-    // Left leads out of the form to "Privacy", from a field too, and does not only move the cursor. From a button that
-    // removes an address it leads to that address.
-    val toPrivacy = Modifier.onPreviewKeyEvent {
-        if (it.key != Key.DirectionLeft) return@onPreviewKeyEvent false
-        if (it.type == KeyEventType.KeyDown) focus.moveFocus(FocusDirection.Left)
-        true
-    }
     Column(
-        modifier.then(toPrivacy)
+        modifier
             .verticalScroll(rememberScrollState()).padding(top = 28.dp, bottom = 10.dp),
     ) {
         form.addresses.forEachIndexed { index, field ->
@@ -241,24 +234,24 @@ private fun FormColumn(
             // A new field after a removed one, so that no typed text moves to another address.
             key(form.addresses.size, index) {
                 val first = if (index == 0) Modifier.focusRequester(firstAddress) else Modifier
-                Address(model, form, index, field, first.remembered(last))
+                Address(model, form, index, field, first.formPart(last, privacy))
             }
         }
         Spacer(Modifier.height(8.dp))
-        AppButton(stringResource(R.string.common_add_address), model::addAddress, Modifier.testTag("add_address").remembered(last), AppIcons.Add)
+        AppButton(stringResource(R.string.common_add_address), model::addAddress, Modifier.testTag("add_address").formPart(last, privacy), AppIcons.Add)
         Spacer(Modifier.height(12.dp))
-        FormField(R.string.common_username, form.username, model::setUsername, "username", form.checking, Modifier.remembered(last))
+        FormField(R.string.common_username, form.username, model::setUsername, "username", form.checking, Modifier.formPart(last, privacy))
         Spacer(Modifier.height(12.dp))
-        FormField(R.string.common_password, form.password, model::setPassword, "password", form.checking, Modifier.remembered(last), password = true)
+        FormField(R.string.common_password, form.password, model::setPassword, "password", form.checking, Modifier.formPart(last, privacy), password = true)
         Spacer(Modifier.height(12.dp))
-        FormField(R.string.setup_account_name, form.accountName, model::setAccountName, "account_name", form.checking, Modifier.remembered(last))
+        FormField(R.string.setup_account_name, form.accountName, model::setAccountName, "account_name", form.checking, Modifier.formPart(last, privacy))
         form.message?.let {
             Spacer(Modifier.height(8.dp))
             Text(textOf(it), Modifier.testTag("message").fillMaxWidth(), style = AppText.Small, color = AppColors.Error)
         }
         Spacer(Modifier.height(if (form.message == null) 20.dp else 8.dp))
         Row {
-            AppButton(stringResource(R.string.common_continue), model::submit, Modifier.testTag("continue").focusRequester(continueButton).remembered(last), AppIcons.Check)
+            AppButton(stringResource(R.string.common_continue), model::submit, Modifier.testTag("continue").focusRequester(continueButton).formPart(last, privacy), AppIcons.Check)
             if (form.checking) {
                 Spacer(Modifier.width(16.dp))
                 Progress(Modifier.padding(top = 10.dp))
@@ -267,11 +260,20 @@ private fun FormColumn(
     }
 }
 
-/** Notes in [last] that this part had the focus. */
+/**
+ * A field or button of the form: notes in [last] that it had the focus, and leads with Left to [privacy], from a field
+ * too, which does not only move its cursor. The button is asked for by name: a focused field counts as large as its
+ * cursor, and behind a long text a search to the left finds a button of the form. The buttons that remove an address are
+ * no such parts, so Left leads from them to their address.
+ */
 @Composable
-private fun Modifier.remembered(last: MutableState<FocusRequester?>): Modifier {
+private fun Modifier.formPart(last: MutableState<FocusRequester?>, privacy: FocusRequester): Modifier {
     val requester = remember { FocusRequester() }
-    return focusRequester(requester).onFocusChanged { if (it.hasFocus) last.value = requester }
+    return focusRequester(requester).onFocusChanged { if (it.hasFocus) last.value = requester }.onPreviewKeyEvent {
+        if (it.key != Key.DirectionLeft) return@onPreviewKeyEvent false
+        if (it.type == KeyEventType.KeyDown) privacy.requestFocus()
+        true
+    }
 }
 
 @Composable
