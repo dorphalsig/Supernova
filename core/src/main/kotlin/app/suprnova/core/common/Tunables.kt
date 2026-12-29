@@ -3,6 +3,7 @@ package app.suprnova.core.common
 import java.time.LocalTime
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -24,6 +25,12 @@ object Tunables {
     val START_RETRY_WAITS = listOf(0.seconds, 1.seconds, 2.seconds)
     val WATCH_RETRY_WAITS = listOf(0.seconds, 1.seconds, 2.seconds, 3.seconds, 4.seconds, 5.seconds)
     val STEADY_AFTER = 15.seconds
+
+    /** The player jumps when no further press came for this time, so several presses are one request. */
+    val SEEK_WAIT = 500.milliseconds
+    /** After this pause a movie gives its connection back. */
+    val PAUSE_KEEPS_STREAM = 5.minutes
+
     const val BUFFER_MAX = 100 * MB
     const val OTHER_MEMORY = 105 * MB
 

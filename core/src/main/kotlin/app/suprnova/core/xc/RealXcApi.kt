@@ -157,13 +157,19 @@ class RealXcApi(
         }
 
     override suspend fun liveAddress(account: AccountId, channel: Long, server: ServerAddress, format: StreamFormat): StreamAddress? {
-        val login = login(account) ?: return null
         val hls = format == StreamFormat.HLS
+        return streamAddress(account, server, "live", "$channel." + if (hls) "m3u8" else "ts", hls)
+    }
+
+    override suspend fun movieAddress(account: AccountId, movie: Long, server: ServerAddress, extension: String?): StreamAddress? =
+        streamAddress(account, server, "movie", "$movie.${extension ?: "mp4"}", isHls = false)
+
+    private suspend fun streamAddress(account: AccountId, server: ServerAddress, folder: String, file: String, isHls: Boolean): StreamAddress? {
+        val login = login(account) ?: return null
         val url = server.url.toHttpUrlOrNull()?.newBuilder()
-            ?.addPathSegment("live")?.addPathSegment(login.username)?.addPathSegment(login.password)
-            ?.addPathSegment("$channel." + if (hls) "m3u8" else "ts")
+            ?.addPathSegment(folder)?.addPathSegment(login.username)?.addPathSegment(login.password)?.addPathSegment(file)
             ?.build() ?: return null
-        return StreamAddress(url, hls)
+        return StreamAddress(url, isHls)
     }
 
     private suspend fun <T> atServerInUse(account: AccountId, block: suspend (Login, ServerAddress) -> ListResult<T>): ListResult<T> =

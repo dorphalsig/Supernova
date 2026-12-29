@@ -39,6 +39,9 @@ internal enum class Failure(
     /** The stream ended, broke off or holds something else than a stream. */
     BROKEN_OFF,
 
+    /** A movie came to its end. A channel has none, so there it is [BROKEN_OFF]. */
+    ENDED,
+
     /** A host that the app must not contact. */
     HOST_REFUSED(isFinal = true),
 
@@ -51,7 +54,7 @@ internal enum class Failure(
     /** The login check before an attempt to reconnect got no answer from any server. */
     NO_SERVER,
 
-    /** The player paused by itself: headphones were unplugged, or another app took the sound for good. */
+    /** The player of a channel paused by itself: headphones were unplugged, or another app took the sound for good. */
     PAUSED(isFinal = true),
 
     /** The device can decode neither the picture nor the sound. */

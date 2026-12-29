@@ -22,7 +22,7 @@ import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("playback")
 
-/** The other parts that playing a channel needs. The same for every channel. */
+/** The other parts that playing needs. The same for every channel and movie. */
 internal class PlaybackParts(
     val accounts: AccountStore,
     val connections: Connections,
@@ -33,7 +33,14 @@ internal class PlaybackParts(
     val client: () -> OkHttpClient,
     val streams: StreamPlayer,
     val now: () -> Long,
-)
+) {
+    /** A new permit for playing. */
+    fun openPermit(account: Account): Permit {
+        // The user can start a channel or a movie before the start of the app has set the limit.
+        connections.setLimit(account.id, account.maxConnections, account.catalogCounts)
+        return connections.openForPlayback(account.id)
+    }
+}
 
 /** What [Viewing] shows. [Tuner] turns it into its states. */
 internal interface ViewingEvents {

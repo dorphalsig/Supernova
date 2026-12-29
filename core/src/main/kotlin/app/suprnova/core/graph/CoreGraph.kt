@@ -22,7 +22,9 @@ import app.suprnova.core.images.Poster
 import app.suprnova.core.images.pictureLoader
 import app.suprnova.core.log.LogFile
 import app.suprnova.core.playback.Leaving
+import app.suprnova.core.playback.PlaybackParts
 import app.suprnova.core.playback.PlayerHolder
+import app.suprnova.core.playback.TitlePlayer
 import app.suprnova.core.playback.Tuner
 import app.suprnova.core.playback.VideoArea
 import app.suprnova.core.profiles.Gate
@@ -160,7 +162,9 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     val cleanup: Cleanup by lazy { cleanupPart(this) }
     val syncQueue: SyncQueue by lazy { syncQueuePart(this) }
     val shortGuide: ShortGuide by lazy { shortGuidePart(this) }
+    internal val playbackParts: PlaybackParts by lazy { playbackPartsPart(this) }
     val tuner: Tuner by lazy { tunerPart(this) }
+    val titlePlayer: TitlePlayer by lazy { titlePlayerPart(this) }
     val logFile: LogFile by lazy { logFilePart(this) }
 
     override val viewModels: ViewModels by lazy { RealViewModels(this) }

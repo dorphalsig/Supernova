@@ -73,6 +73,11 @@ internal class TestRenderers : RenderersFactory {
             readUntilUs = Long.MIN_VALUE
         }
 
+        override fun onPositionReset(positionUs: Long, joining: Boolean, sampleStreamIsResetToKeyFrame: Boolean) {
+            readUntilUs = Long.MIN_VALUE
+            starved = true
+        }
+
         override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
             starved = false
             while (readUntilUs <= positionUs) {

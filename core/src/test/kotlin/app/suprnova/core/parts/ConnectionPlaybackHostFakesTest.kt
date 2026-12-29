@@ -3,19 +3,23 @@ package app.suprnova.core.parts
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.Login
+import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.TitleId
+import app.suprnova.core.common.VaultResult
 import app.suprnova.core.hosts.ClientPurpose
 import app.suprnova.core.hosts.ProviderHost
 import app.suprnova.core.playback.LeaveAction
 import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.Progress
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.profiles.Pass
 import app.suprnova.core.profiles.Purpose
 import app.suprnova.core.secrets.PinVault
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
-import app.suprnova.core.common.VaultResult
+import java.net.InetAddress
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -28,7 +32,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.net.InetAddress
 
 /** Fakes of connections, playback, hosts and secrets. */
 class ConnectionPlaybackHostFakesTest {
@@ -102,6 +105,25 @@ class ConnectionPlaybackHostFakesTest {
             calls.names(),
         )
         assertNoAnswer("state") { FakeTuner().state }
+    }
+
+    @Test
+    fun titlePlayer() {
+        val calls = Calls()
+        val fake = FakeTitlePlayer(calls)
+        calls.set("state", MutableStateFlow<TitleState>(TitleState.Idle))
+        calls.set("progress", MutableStateFlow(Progress(1, 2, canSeek = true, soundNotSupported = false)))
+        fake.play(Filter(ProfileId(1), false, false, null), MovieId(2), 3)
+        fake.pause()
+        fake.goOn()
+        fake.seekTo(4)
+        fake.retry()
+        fake.stopTrying()
+        fake.stop()
+        assertEquals(TitleState.Idle, fake.state.value)
+        assertEquals(1L, fake.progress.value.positionMs)
+        assertEquals(listOf("play", "pause", "goOn", "seekTo", "retry", "stopTrying", "stop", "state", "progress"), calls.names())
+        assertNoAnswer("state") { FakeTitlePlayer().state }
     }
 
     @Test

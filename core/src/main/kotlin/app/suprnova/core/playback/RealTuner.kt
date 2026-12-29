@@ -223,9 +223,7 @@ internal class RealTuner(
     /** The permit in use if it belongs to the account, otherwise a new one. */
     private fun permitFor(account: Account): Permit {
         permit?.let { if (it.isOpen && permitAccount == account.id) return it }
-        // The user can start a channel before the start of the app has set the limit.
-        parts.connections.setLimit(account.id, account.maxConnections, account.catalogCounts)
-        return parts.connections.openForPlayback(account.id).also {
+        return parts.openPermit(account).also {
             permit = it
             permitAccount = account.id
         }

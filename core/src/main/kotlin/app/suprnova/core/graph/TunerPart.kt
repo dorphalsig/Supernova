@@ -1,10 +1,7 @@
 package app.suprnova.core.graph
 
-import app.suprnova.core.hosts.ClientPurpose
-import app.suprnova.core.playback.PlaybackParts
 import app.suprnova.core.playback.ProgramLock
 import app.suprnova.core.playback.RealTuner
-import app.suprnova.core.playback.StreamPlayer
 import app.suprnova.core.playback.Tracks
 import app.suprnova.core.playback.Tuner
 import app.suprnova.core.playback.decodableQualities
@@ -19,16 +16,7 @@ internal fun tunerPart(graph: CoreGraph): Tuner {
         users = graph.userStore,
         settings = graph.settings,
         holder = graph.playerHolder,
-        parts = PlaybackParts(
-            accounts = graph.accountStore,
-            connections = graph.connections,
-            servers = graph.servers,
-            api = graph.xcApi,
-            device = graph.deviceFacts,
-            client = { graph.clients.client(ClientPurpose.STREAM) },
-            streams = StreamPlayer(graph.context, graph.playerHolder),
-            now = graph.now,
-        ),
+        parts = graph.playbackParts,
         tracks = Tracks(),
         programLock = ProgramLock(),
         // The first question asks Android about every decoder, which takes too long for main.
