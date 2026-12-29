@@ -31,6 +31,7 @@
     <string name="common_locked_program">Locked program</string>
     <string name="common_more_options">More options for %1$s</string>
     <string name="common_browse_catalog">Browse stored catalog</string>
+    <string name="common_home">Home</string>
 
     <!-- common: formats that join values -->
     <string name="common_two_parts">"%1$s  ·  %2$s"</string>

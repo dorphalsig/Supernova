@@ -30,7 +30,7 @@ open class CallRecorder {
     protected fun call(text: String) { calls += text }
 }
 
-class FakeAppViewModel(initial: StartScreen = StartScreen.LIVE_TV) : AppViewModel, CallRecorder() {
+class FakeAppViewModel(initial: StartScreen = StartScreen.HOME) : AppViewModel, CallRecorder() {
     override val start = MutableStateFlow(initial)
     override fun firstContentShown() = call("firstContentShown()")
 }
@@ -198,6 +198,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     @Composable override fun app(): AppViewModel = appModel
     @Composable override fun setup(): SetupViewModel = setupModel
     @Composable override fun loading(): LoadingViewModel = loadingModel
+    @Composable override fun home(): HomeViewModel = homeModel
     @Composable override fun liveTv(): LiveTvViewModel = liveTvModel
     @Composable override fun movies(): MoviesViewModel = moviesModel
     @Composable override fun moviePage(): MoviePageViewModel = moviePageModel

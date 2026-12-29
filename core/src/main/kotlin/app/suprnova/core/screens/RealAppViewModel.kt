@@ -45,7 +45,7 @@ class RealAppViewModel(
             log.info("The app starts with the setup")
             return StartScreen.SETUP
         }
-        return StartScreen.LIVE_TV
+        return StartScreen.HOME
     }
 
     override fun firstContentShown() {

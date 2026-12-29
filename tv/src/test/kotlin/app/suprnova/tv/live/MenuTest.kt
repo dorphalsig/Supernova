@@ -1,5 +1,6 @@
 package app.suprnova.tv.live
 
+import app.suprnova.tv.frame.toLiveTv
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,7 +66,6 @@ class MenuTest : ScreenChecks() {
 
     private fun use(frame: String) {
         ExampleStates.frames.getValue(frame).setUp(models)
-        models.appModel.start.value = StartScreen.LIVE_TV
     }
 
     @Composable
@@ -111,7 +111,7 @@ class MenuTest : ScreenChecks() {
     fun theKeysReachEveryTopicAndComeBackToTheTopicTheyLeft() = runComposeUiTest {
         use("02d")
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         assertEquals("topic_sports", focus())
 
@@ -137,7 +137,7 @@ class MenuTest : ScreenChecks() {
             scopes = (countries.map { Scope.Country(it) } + Scope.Area("Arabic") + Scope.Everything).map { ScopeCount(it, 5) },
         )
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         walk(Key.DirectionUp)
         press(Key.DirectionCenter)
@@ -159,7 +159,7 @@ class MenuTest : ScreenChecks() {
     fun theLastRegionIsEverythingAndACountryIsChosenByItsName() = runComposeUiTest {
         use("02c")
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         walk(Key.DirectionUp)
         press(Key.DirectionCenter)
@@ -180,7 +180,7 @@ class MenuTest : ScreenChecks() {
         use("02d")
         live.state.value = live.state.value.copy(rows = rows(1..40), playing = TitleId(25), focused = TitleId(25))
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
@@ -198,7 +198,7 @@ class MenuTest : ScreenChecks() {
         use("02d")
         live.state.value = live.state.value.copy(rows = rows(1..40), playing = TitleId(25), focused = TitleId(25))
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         press(Key.DirectionDown)
         press(Key.DirectionRight)
@@ -217,7 +217,7 @@ class MenuTest : ScreenChecks() {
         val old = ChannelList.InTopic(listOf(Scope.Country("FR")), Topic.SPORTS)
         live.state.value = live.state.value.copy(list = old)
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         press(Key.DirectionCenter)
         assertEquals("topic_sports", focus())
@@ -231,7 +231,7 @@ class MenuTest : ScreenChecks() {
     fun theListBesideTheTopicsNeverTakesTheFocus() = runComposeUiTest {
         use("02d")
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         // Another region: other rows, and the topic with the focus is gone.
         val state = live.state.value
@@ -248,7 +248,7 @@ class MenuTest : ScreenChecks() {
     fun theFocusStaysOnTheButtonWhileTheChosenRegionIsRead() = runComposeUiTest {
         use("02d")
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         walk(Key.DirectionUp)
         press(Key.DirectionCenter)
@@ -276,7 +276,7 @@ class MenuTest : ScreenChecks() {
         use("02d")
         live.state.value = live.state.value.copy(rows = emptyList())
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         assertEquals("topic_sports", focus())
     }
 
@@ -285,7 +285,7 @@ class MenuTest : ScreenChecks() {
         use("02c")
         models.features = Feature.entries.toSet() - Feature.SAVED_REGIONS
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         walk(Key.DirectionUp)
         press(Key.DirectionCenter)
@@ -298,7 +298,7 @@ class MenuTest : ScreenChecks() {
         use("02r")
         live.state.value = live.state.value.copy(status = ScreenStatus.EMPTY)
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         assertEquals("menu_live_tv", focus())
     }
@@ -307,7 +307,7 @@ class MenuTest : ScreenChecks() {
     fun inLocalEachStateHasAHeading() = runComposeUiTest {
         use("02f")
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         // Once each: a second one would be a second node.
         listOf("Baden-Württemberg", "Bavaria", "Other").forEach { state ->
             assertEquals(state, 1, headings(state))
@@ -326,7 +326,10 @@ class MenuTest : ScreenChecks() {
 
     @Test
     fun layoutOfTheFrames() {
-        val openTopics: Hand.() -> Unit = { key("key_left") }
+        val openTopics: Hand.() -> Unit = {
+            compose.toLiveTv()
+            key("key_left")
+        }
         fun state(name: String, frame: String, screen: String, open: Hand.() -> Unit) = ScreenState(
             name, screen, open = open, content = { use(frame); App() },
             longNames = {
@@ -353,7 +356,7 @@ class MenuTest : ScreenChecks() {
     fun theSideMenuHasTheSizeOfItsFrames() = runComposeUiTest {
         use("02d")
         setContent { App() }
-        waitForIdle()
+        toLiveTv()
         press(Key.DirectionLeft)
         assertSideMenu("02d")
         press(Key.DirectionLeft)
@@ -389,10 +392,13 @@ class MenuTest : ScreenChecks() {
         return object : AppUnderTest {
             override val content: @Composable () -> Unit = { CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models) } }
 
+            // Back to Home leaves Live TV (table "What changes in the navigation"), which the row does not name.
+            private var leavesForHome = false
+
             override fun arrange(row: ActionRow, hand: Hand) {
+                leavesForHome = row.action == "back" && row.next == "home"
                 ExampleStates.frames.getValue(if (row.screen == "live_empty") "02r" else "02d").setUp(models)
-                models.appModel.start.value = StartScreen.LIVE_TV
-                hand.compose.waitForIdle()
+                hand.compose.toLiveTv()
                 if (row.screen in setOf("live_empty", "live_list")) return
                 hand.key("key_left")
                 hand.compose.waitForIdle()
@@ -403,7 +409,7 @@ class MenuTest : ScreenChecks() {
                 }
             }
 
-            override fun calls() = live.calls + models.pinModel.calls.map { "PinViewModel.$it" }
+            override fun calls() = live.calls.filterNot { leavesForHome && it == "leave()" } + models.pinModel.calls.map { "PinViewModel.$it" }
 
             override fun answer(row: ActionRow) {
                 live.state.value = live.state.value.copy(list = ChannelList.InTopic(DE, Topic.RADIO), layout = LiveTvState.Layout.PLAIN_LIST)
