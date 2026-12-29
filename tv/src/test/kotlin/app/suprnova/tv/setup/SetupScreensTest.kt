@@ -79,7 +79,7 @@ private fun Setup(models: FakeViewModels, onFinished: () -> Unit = {}) = AppThem
 
 @Composable
 private fun Loading(models: FakeViewModels, onLiveTv: () -> Unit = {}) = AppTheme {
-    Box(Modifier.fillMaxSize().background(AppColors.Background)) { LoadingScreen(models.loadingModel, onLiveTv) }
+    Box(Modifier.fillMaxSize().background(AppColors.Background)) { LoadingScreen(models.loadingModel, models.features, onLiveTv, {}) }
 }
 
 private fun field(text: String = "", error: Int? = null) = Field(text, error?.let { Message(it) }, marked = error != null)

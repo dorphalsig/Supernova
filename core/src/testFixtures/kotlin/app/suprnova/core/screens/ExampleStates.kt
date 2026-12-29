@@ -17,6 +17,7 @@ import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.ServerNumber
 import app.suprnova.core.common.Sport
 import app.suprnova.core.common.StreamFormat
+import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.Topic
 import app.suprnova.core.common.CountryState
 import app.suprnova.core.common.ListingId
@@ -128,12 +129,13 @@ object ExampleStates {
         onlyWithGuide: Boolean = false,
         tomorrow: Boolean = false,
         message: Message? = null,
+        problem: SyncProblem? = null,
     ) = LiveTvState(
         scope = ScopeChoice.One(Scope.Country("DE")), scopes = scopes, topics = topics, list = list, layout = layout,
         chips = chips, chip = chip, moving = moving, rows = rows, firstRow = 0, events = events, unnamed = unnamed,
         windowStart = now - 1800, now = now, eveningLabel = Evening(eveningAt(tomorrow), tomorrow), days = days,
         onlyWithGuide = onlyWithGuide, details = details, focused = focused, playing = playing, guideAge = guideAge,
-        typedNumber = null, message = message, status = status,
+        typedNumber = null, message = message, status = status, problem = problem,
     )
 
     private val sportEvents = listOf(
@@ -181,7 +183,7 @@ object ExampleStates {
     private fun settings(
         message: Message? = null, form: AccountForm? = null, needsPin: Boolean = false,
     ) = SettingsState(
-        needsPin = needsPin, account = account, form = form,
+        needsPin = needsPin, account = account, username = "anna-tv", form = form,
         status = CatalogStatus(loadingParts.mapValues { PartState.Done }, running = false, catalogSuccess = NOW, guideSuccess = NOW, guideMissed = false),
         scopes = listOf(ScopeCount(Scope.Country("DE"), 38), ScopeCount(Scope.Country("AT"), 9)),
         saved = listOf(Scope.Country("DE"), Scope.Area("Arabic")),
@@ -203,6 +205,28 @@ object ExampleStates {
     val placeholderPlayer: PlayerScreenState get() = player(infoVisible = false)
     val placeholderSettings: SettingsState get() = settings()
 
+    // The places of "Check login and address" without a frame, each after a refused login. The player has 18, 18b, T17 and T17b.
+
+    /** The loading screen whose channels failed. */
+    val loadingRefused: LoadingState get() = LoadingState(
+        loadingParts.mapValues { PartState.Waiting } + (CatalogPart.CHANNELS to PartState.Failed(SyncProblem.WRONG_LOGIN)),
+        canStart = false, waitsForPlayback = false,
+    )
+
+    /** Live TV without channels, screen `live_empty`. */
+    val liveRefused: LiveTvState get() = live(
+        rows = emptyList(), status = ScreenStatus.STILL_LOADING_CATALOG, topics = emptyList(), playing = null,
+        problem = SyncProblem.WRONG_LOGIN,
+    )
+
+    /** Movies without movies. */
+    val moviesRefused: MoviesState get() =
+        movieWall.copy(content = MoviesState.Content.FAILED, movies = emptyList(), problem = SyncProblem.WRONG_LOGIN)
+
+    /** The player that the provider refused. */
+    val playerRefused: PlayerScreenState get() =
+        player(infoVisible = false, state = PlayerState.Stopped(channel(), StopCause.LoginRefused, otherListing = null))
+
     /** Invented movies, newest first. Without an address each poster shows its title. */
     val movies: List<MovieCard> = listOf(
         "Paper Harbor", "Glass Tundra", "The Long Ferry", "River Machines: The Early Years", "Copper Rain", "Cinder Row",
@@ -214,7 +238,7 @@ object ExampleStates {
 
     private val movieWall = MoviesState(
         MoviesState.Content.MOVIES, emptyList(), movies, hasMore = false,
-        language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"),
+        language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"), problem = null,
     )
 
     private const val PLOT = "After her father’s funeral, a shipping clerk inherits a warehouse full of folded paper boats, " +

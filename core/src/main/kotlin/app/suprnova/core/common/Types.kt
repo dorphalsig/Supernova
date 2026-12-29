@@ -81,7 +81,7 @@ class Message(val id: Int, val values: List<Any> = emptyList(), val count: Int? 
 
 enum class DeviceType { TV, TABLET }
 
-enum class Feature { GUIDE, PLAYER_PANELS, SETTINGS }
+enum class Feature { GUIDE, PLAYER_PANELS, SETTINGS, SAVED_REGIONS }
 
 data class GuideNames(val xmltvId: String, val names: List<String>)          // one channel entry of a guide file, names as in the file
 

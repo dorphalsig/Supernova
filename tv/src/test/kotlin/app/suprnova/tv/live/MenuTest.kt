@@ -281,9 +281,9 @@ class MenuTest : ScreenChecks() {
     }
 
     @Test
-    fun editRegionsNeedsTheSettings() = runComposeUiTest {
+    fun editRegionsNeedsTheSavedRegions() = runComposeUiTest {
         use("02c")
-        models.features = Feature.entries.toSet() - Feature.SETTINGS
+        models.features = Feature.entries.toSet() - Feature.SAVED_REGIONS
         setContent { App() }
         waitForIdle()
         press(Key.DirectionLeft)

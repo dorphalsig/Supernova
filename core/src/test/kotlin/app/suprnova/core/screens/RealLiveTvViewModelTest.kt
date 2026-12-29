@@ -10,6 +10,7 @@ import app.suprnova.core.common.Quality
 import app.suprnova.core.common.Scope
 import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.TitleId
+import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.Topic
 import app.suprnova.core.common.Written
 import app.suprnova.core.parts.Calls
@@ -289,6 +290,19 @@ class RealLiveTvViewModelTest {
     }
 
     // Loading
+
+    @Test fun aRefusedLoginIsTheProblemUntilANewRoundLoads() {
+        status.value = status(PartState.Failed(SyncProblem.WRONG_LOGIN))
+        test { model ->
+            assertEquals(SyncProblem.WRONG_LOGIN, model.now.problem)
+            status.value = status(PartState.Loading(0))
+            runCurrent()
+            assertEquals(null, model.now.problem)
+            status.value = status(PartState.Failed(SyncProblem.EMPTY))
+            runCurrent()
+            assertEquals(null, model.now.problem)
+        }
+    }
 
     @Test fun theListOpensWhenTheFirstLoadHasChannels() {
         val menus = store.menus.value

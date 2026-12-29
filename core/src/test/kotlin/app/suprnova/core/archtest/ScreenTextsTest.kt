@@ -36,8 +36,8 @@ class ScreenTextsTest {
         // Not shown: the value of a hidden input in logs.
         "Setup.kt" to setOf("Field"),
         // The beginnings of a typed address, the same in every language.
-        "RealSetupViewModel.kt" to setOf("https://", "http://"),
-        "SetupScreen.kt" to setOf("http://", "username", "password"),
+        "LoginForm.kt" to setOf("https://", "http://"),
+        "LoginFields.kt" to setOf("http://", "username", "password"),
         "Form.kt" to setOf("http://"),
         // Test tags that are passed on.
         "Menu.kt" to setOf("region"),

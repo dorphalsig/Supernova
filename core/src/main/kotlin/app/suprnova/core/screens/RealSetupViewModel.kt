@@ -27,7 +27,6 @@ import app.suprnova.core.sync.SyncQueue
 import app.suprnova.core.xc.LoginCheck
 import app.suprnova.core.xc.LoginSource
 import app.suprnova.core.xc.Servers
-import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -42,8 +41,6 @@ private val log = LoggerFactory.getLogger("screens")
 
 /** The account of the login check, before there is one. */
 private val TEMPORARY = AccountId(0)
-
-private val SERVER_FAULTS = setOf(500, 502, 503, 504)
 
 /** The logic of the setup: the steps of the setup table of the build spec, in one setup pass. Everything runs on main. */
 class RealSetupViewModel(
@@ -94,51 +91,26 @@ class RealSetupViewModel(
 
     // The form
 
-    override fun setAddress(index: Int, text: String) = edit { form ->
-        val old = form.addresses.getOrNull(index) ?: return@edit form
-        if (old.text == text) return@edit form
-        val cleared = form.changed(old)
-        cleared.copy(addresses = cleared.addresses.mapIndexed { i, field -> if (i == index) old.typed(text).copy(note = noteFor(text)) else field })
-    }
+    override fun setAddress(index: Int, text: String) = editLogin { it.setAddress(index, text) }
 
-    override fun addAddress() = edit { it.copy(addresses = it.addresses + emptyField()) }
+    override fun addAddress() = editLogin { it.addAddress() }
 
-    override fun removeAddress(index: Int) = edit { form ->
-        if (form.addresses.size < 2 || index !in form.addresses.indices) form
-        else form.copy(addresses = form.addresses.filterIndexed { i, _ -> i != index })
-    }
+    override fun removeAddress(index: Int) = editLogin { it.removeAddress(index) }
 
-    override fun setUsername(text: String) = edit { form ->
-        if (form.username.text == text) form else form.changed(form.username).copy(username = form.username.typed(text))
-    }
+    override fun setUsername(text: String) = editLogin { it.setUsername(text) }
 
-    override fun setPassword(text: String) = edit { form ->
-        if (form.password.text == text) form else form.changed(form.password).copy(password = form.password.typed(text))
-    }
+    override fun setPassword(text: String) = editLogin { it.setPassword(text) }
 
     override fun setAccountName(text: String) = edit { it.copy(accountName = it.accountName.typed(text)) }
 
     private fun edit(change: (SetupState.Form) -> SetupState.Form) =
         shown.update { if (it is SetupState.Form && !it.checking) change(it) else it }
 
-    /** The first change in a marked field removes the message. The field loses its mark by [typed]. */
-    private fun SetupState.Form.changed(field: Field): SetupState.Form = if (!field.marked) this else copy(
-        addresses = addresses.map { it.copy(error = null) },
-        username = username.copy(error = null),
-        password = password.copy(error = null),
-        message = null,
-    )
+    private fun editLogin(change: (LoginFields) -> LoginFields) = edit { it.withLogin(change) }
 
-    private fun Field.typed(text: String) = Field(text, error = null, marked = false, note = note)
-
-    private fun noteFor(text: String): Message? {
-        val typed = text.trim()
-        val plain = when {
-            typed.startsWith("https://", ignoreCase = true) -> false
-            typed.startsWith("http://", ignoreCase = true) -> typed.length > "http://".length
-            else -> typed.isNotEmpty()
-        }
-        return if (plain) Message(R.string.common_address_not_encrypted) else null
+    private fun SetupState.Form.withLogin(change: (LoginFields) -> LoginFields): SetupState.Form {
+        val fields = change(LoginFields(addresses, username, password, message))
+        return copy(addresses = fields.addresses, username = fields.username, password = fields.password, message = fields.message)
     }
 
     // The login check
@@ -170,14 +142,10 @@ class RealSetupViewModel(
         val (result, place) = ask(urls, login)
         check = null
         log.debug("The login check of the setup ended")
-        when (result) {
-            is LoginCheck.Right -> save(pass, form, urls, ServerNumber(place + 1), login, result.facts)
-            LoginCheck.WrongLogin -> fail { it.refused() }
-            LoginCheck.NoAnswer -> if (device.hasNetwork) fail { it.unanswered() } else fail(R.string.common_login_no_network)
-            is LoginCheck.OtherCode -> fail { it.copy(message = otherCode(result.code)) }
-            is LoginCheck.Expired -> fail { it.copy(message = expired(result.expiresAt)) }
-            LoginCheck.TooManyRequests, LoginCheck.NotNow -> fail(R.string.common_login_too_many_requests)
-            LoginCheck.LoginUnreadable -> fail(R.string.common_login_not_stored)
+        if (result is LoginCheck.Right) {
+            save(pass, form, urls, ServerNumber(place + 1), login, result.facts)
+        } else {
+            fail { failed -> failed.withLogin { it.failed(result, device.hasNetwork, zone()) } }
         }
     }
 
@@ -226,30 +194,6 @@ class RealSetupViewModel(
         shown.update { if (it is SetupState.Form) change(it).copy(checking = false) else it }
 
     private fun fail(message: Int) = fail { it.copy(message = Message(message)) }
-
-    private fun SetupState.Form.refused() = copy(
-        username = username.copy(marked = true),
-        password = password.copy(marked = true, error = Message(R.string.common_login_wrong)),
-    )
-
-    /** All addresses are marked, and the message stands below the last one. */
-    private fun SetupState.Form.unanswered() = copy(
-        addresses = addresses.mapIndexed { i, field ->
-            field.copy(marked = true, error = if (i == addresses.lastIndex) Message(R.string.common_login_no_answer) else null)
-        },
-    )
-
-    /** Codes of a fault in the server. Other codes above 500 are no such sign: a provider answers a wrong password with 513. */
-    private fun otherCode(code: Int): Message {
-        val text = if (code in SERVER_FAULTS) R.string.common_login_server_problem else R.string.common_login_other_code
-        return Message(text, listOf(code))
-    }
-
-    private fun expired(at: Long?): Message = if (at == null) {
-        Message(R.string.common_login_expired)
-    } else {
-        Message(R.string.common_login_expired_on, listOf(Instant.ofEpochSecond(at).atZone(zone()).toLocalDate()))
-    }
 
     // The PIN
 
@@ -311,8 +255,6 @@ class RealSetupViewModel(
         fail { it }
     }
 }
-
-private fun emptyField() = Field("", error = null, marked = false)
 
 private fun emptyForm() = SetupState.Form(
     listOf(emptyField()), emptyField(), emptyField(), emptyField(), checking = false, message = null,

@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import app.suprnova.core.R
 import app.suprnova.core.catalog.MovieLanguages
+import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.storage.MovieCard
 import app.suprnova.core.storage.MovieInProgress
 import kotlinx.coroutines.flow.StateFlow
@@ -33,10 +34,13 @@ interface MoviesViewModel {
  *
  * [language] is the one of [movies]: a code, "" for the movies without one, null for all. [languages] are those that have a
  * movie, and [own] the user's own among them, best first. There is nothing to choose with fewer than two [languages].
+ *
+ * [problem] is the one of [loginProblem]. With [Content.FAILED], the screen shows its text and "Check login and address".
  */
 data class MoviesState(
     val content: Content, val continueWatching: List<MovieInProgress>, val movies: List<MovieCard>, val hasMore: Boolean,
     val language: String?, val languages: List<String>, val own: List<String>,
+    val problem: SyncProblem?,
 ) {
     enum class Content { READING, MOVIES, LOADING, NONE, FAILED }   // READING: only the title of the page shows
 }

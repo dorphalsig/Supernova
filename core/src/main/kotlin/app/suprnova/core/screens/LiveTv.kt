@@ -2,6 +2,7 @@ package app.suprnova.core.screens
 
 import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.Message
+import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.Topic
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.common.Scope
@@ -51,7 +52,8 @@ data class LiveTvState(
     val events: List<EventRow>, val unnamed: UnnamedSlots,
     val windowStart: Long, val now: Long, val eveningLabel: Evening, val days: List<LocalDate>, val onlyWithGuide: Boolean,
     val details: GridProgram?, val focused: TitleId?, val playing: TitleId?, val guideAge: Long?,
-    val typedNumber: String?, val message: Message?, val status: ScreenStatus) {
+    val typedNumber: String?, val message: Message?, val status: ScreenStatus,
+    val problem: SyncProblem?) {                                            // see loginProblem
     enum class Layout { GRID, PLAIN_LIST }
 }
 

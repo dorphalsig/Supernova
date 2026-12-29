@@ -59,7 +59,7 @@ class RealMoviesViewModel(
     private val device: DeviceFacts,
 ) : ViewModel(), MoviesViewModel {
     private val shown = MutableStateFlow(
-        MoviesState(Content.READING, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList()),
+        MoviesState(Content.READING, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null),
     )
     override val state: StateFlow<MoviesState> get() = shown
 
@@ -118,7 +118,10 @@ class RealMoviesViewModel(
         readFirst(session)
         val load = sync.status.map { it.parts[CatalogPart.MOVIES] }
         val job = jobs.jobs(session.account).map { rows -> rows.firstOrNull { it.step.step == SyncStep.MOVIES } }
-        combine(load, job, ::Pair).distinctUntilChanged().conflate().collect {
+        // A refused login ends the round before the movies, so their line alone does not tell.
+        val problem = sync.status.map { loginProblem(it, CatalogPart.MOVIES) }
+        combine(load, job, problem, ::Triple).distinctUntilChanged().conflate().collect { (_, _, login) ->
+            shown.update { it.copy(problem = login) }
             val empty = shown.value.content.let { it == Content.LOADING || it == Content.FAILED }
             if (!furtherPages && (empty || !listWasRead)) readFirst(session)
         }
@@ -131,10 +134,11 @@ class RealMoviesViewModel(
         val there = movies.languages(session.filter, session.account)
         val language = languageToShow(session, there)
         val rows = movies.newest(session.filter, session.account, language, after = null, Tunables.PAGE_MOVIES)
+        val problem = loginProblem(sync.status.value, CatalogPart.MOVIES)
         val content = when {
             rows.movies.isNotEmpty() -> Content.MOVIES
             complete -> Content.NONE
-            lastTryFailed(session.account) -> Content.FAILED
+            problem != null || lastTryFailed(session.account) -> Content.FAILED
             else -> Content.LOADING
         }
         // A further page may have been asked for during the read.
@@ -144,7 +148,7 @@ class RealMoviesViewModel(
         shown.update {
             it.copy(
                 content = content, movies = rows.movies, hasMore = rows.next != null,
-                language = language, languages = there, own = session.own.filter { code -> code in there },
+                language = language, languages = there, own = session.own.filter { code -> code in there }, problem = problem,
             )
         }
     }

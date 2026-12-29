@@ -51,8 +51,10 @@ class UpdateSetUpTest : TabletAppTest() {
             runBlocking { graph.catalogStore.listState(AccountId(1), ListType.MOVIE).lastComplete != null }
         }
         // As after a setup whose loading screen was left without its button, which the versions before S52 then showed at
-        // each start. Named by its text, because this file is also compiled with the newer version, which has no such setting.
-        assertTrue(runBlocking { graph.settings.set(enumValueOf<SettingName>("PICTURE_NOTICE_SEEN"), "0") } is Written.Ok)
+        // each start. The versions since S52 have no such setting, so it is looked up by its name and left out there.
+        SettingName.entries.firstOrNull { it.name == "PICTURE_NOTICE_SEEN" }?.let { notice ->
+            assertTrue(runBlocking { graph.settings.set(notice, "0") } is Written.Ok)
+        }
         updatePortFile().writeText("${provider.port}")
         Log.i("TestResult", "Set up with version ${AppDatabase.VERSION} of the database")
     }

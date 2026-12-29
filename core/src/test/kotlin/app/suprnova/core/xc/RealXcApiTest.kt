@@ -50,7 +50,7 @@ class RealXcApiTest : ServersTestBase() {
         savedLogin = secrets::login,
         client = { client },
         servers = fakeServers,
-        marks = {
+        marks = { _, _ ->
             marksMade++
             Marks { address -> "marked:" + address.substringAfterLast('/') }
         },

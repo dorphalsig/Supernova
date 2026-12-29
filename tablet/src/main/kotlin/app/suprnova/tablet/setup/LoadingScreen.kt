@@ -43,8 +43,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.suprnova.core.R
+import app.suprnova.core.common.Feature
 import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.LoadingViewModel
+import app.suprnova.core.screens.hasLoginProblem
 import app.suprnova.core.screens.loadedShare
 import app.suprnova.core.screens.loadingText
 import app.suprnova.core.sync.CatalogPart
@@ -52,6 +54,7 @@ import app.suprnova.core.sync.PartState
 import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppText
+import app.suprnova.tablet.frame.CheckLoginButton
 import app.suprnova.tablet.pin.pathIcon
 
 private val WIDTH = 560.dp
@@ -64,7 +67,7 @@ private val Live by lazy {
 
 /** The first load, frames T14 and T14b: a line for each part of the catalog and the way to Live TV. */
 @Composable
-fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
+fun LoadingScreen(model: LoadingViewModel, features: Set<Feature>, onLiveTv: () -> Unit, onCheckLogin: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     Box(
         Modifier.testTag("screen:loading").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
@@ -79,6 +82,10 @@ fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
                 CatalogPart.entries.filter { it in state.parts }.forEachIndexed { index, part ->
                     if (index > 0) Spacer(Modifier.height(30.dp))
                     Line(part, state.parts.getValue(part), width) { model.retry(part) }
+                }
+                if (Feature.SETTINGS in features && hasLoginProblem(state.parts)) {
+                    Spacer(Modifier.height(30.dp))
+                    CheckLoginButton(onCheckLogin)
                 }
                 if (state.canStart) {
                     Spacer(Modifier.height(48.dp))

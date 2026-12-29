@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import app.suprnova.core.R
-import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
 
@@ -61,13 +60,5 @@ private fun plainText(state: PartState): Int = when (state) {
     PartState.WaitingForPlayback -> R.string.loading_waiting_playback
     is PartState.Loading -> R.string.common_loading
     PartState.Done -> R.string.loading_done
-    is PartState.Failed -> when (state.problem) {
-        SyncProblem.NO_ANSWER -> R.string.common_provider_not_answering
-        SyncProblem.WRONG_LOGIN -> R.string.common_login_refused
-        SyncProblem.EXPIRED -> R.string.common_account_expired
-        SyncProblem.TOO_MANY_REQUESTS -> R.string.loading_too_many_requests
-        SyncProblem.STORAGE_FULL -> R.string.loading_storage_full
-        SyncProblem.LOGIN_UNREADABLE -> R.string.loading_login_unreadable
-        else -> R.string.loading_part_failed
-    }
+    is PartState.Failed -> problemText(state.problem)
 }

@@ -78,6 +78,7 @@ import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppIcons
 import app.suprnova.tablet.frame.AppText
+import app.suprnova.tablet.frame.CheckLoginButton
 import kotlin.math.abs
 
 /**
@@ -87,7 +88,10 @@ import kotlin.math.abs
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
+fun PlayerScreen(
+    model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onCheckLogin: () -> Unit,
+    onBack: () -> Unit,
+) {
     val panels = Feature.PLAYER_PANELS in features
     val state = model.state.collectAsStateWithLifecycle().value
     val player = state.player
@@ -146,9 +150,11 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
         if (state.showHint && (player is PlayerState.Loading || player is PlayerState.Playing)) {
             PlayerHint(Modifier.align(Alignment.BottomCenter))
         }
-        if (problem != null) Problem(problem, player, model, onBack)
+        if (problem != null) {
+            Problem(problem, player, model, onCheckLogin.takeIf { Feature.SETTINGS in features }, onBack)
+        }
         if (controls && !problemScreen) PlayerControls(channelOf(player), onBack, model::step)
-        if (panels) PlayerPanels(model, onSchedule, onBack)
+        if (panels) PlayerPanels(model, onSchedule, onCheckLogin, onBack)
     }
 }
 
@@ -169,7 +175,9 @@ private fun HideSystemBars(hidden: Boolean) {
 
 /** The channel, the texts and the buttons of a problem, at the places of the frames T16 to T17b. */
 @Composable
-private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onBack: () -> Unit) {
+private fun Problem(
+    problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onCheckLogin: (() -> Unit)?, onBack: () -> Unit,
+) {
     val screen = when (player) {
         is PlayerState.Reconnecting -> "player_reconnecting"
         is PlayerState.Locked -> "player_locked"
@@ -196,7 +204,7 @@ private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerVi
             } else {
                 Spacer(Modifier.height(38.dp))
             }
-            Buttons(problem, player, model, onBack)
+            Buttons(problem, player, model, onCheckLogin, onBack)
         }
     }
 }
@@ -216,7 +224,9 @@ private fun iconOf(player: PlayerState): Pair<ImageVector, Color> = when (player
 
 /** The buttons of the problem. Retry is the white one. */
 @Composable
-private fun Buttons(problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onBack: () -> Unit) {
+private fun Buttons(
+    problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onCheckLogin: (() -> Unit)?, onBack: () -> Unit,
+) {
     FlowRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -247,6 +257,7 @@ private fun Buttons(problem: PlayerProblem, player: PlayerState, model: PlayerVi
                 ProblemButton.BROWSE_CATALOG -> AppButton(
                     stringResource(R.string.common_browse_catalog), onBack, Modifier.testTag("browse"), AppIcons.Browse,
                 )
+                ProblemButton.CHECK_LOGIN -> onCheckLogin?.let { CheckLoginButton(it) }
                 ProblemButton.BACK -> AppButton(stringResource(R.string.common_back), onBack, Modifier.testTag("back"), AppIcons.Back)
             }
         }

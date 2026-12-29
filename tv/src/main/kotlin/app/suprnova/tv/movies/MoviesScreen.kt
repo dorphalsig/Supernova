@@ -1,5 +1,8 @@
 package app.suprnova.tv.movies
 
+import app.suprnova.core.common.SyncProblem
+import app.suprnova.core.screens.problemText
+import app.suprnova.tv.frame.CheckLoginButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -55,6 +58,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.suprnova.core.R
+import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.LanguageRow
 import app.suprnova.core.screens.LocalPoster
@@ -85,7 +89,10 @@ private const val NONE_YET = -1L
  * the first card and from there calls [onBack].
  */
 @Composable
-fun MoviesScreen(model: MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) {
+fun MoviesScreen(
+    model: MoviesViewModel, features: Set<Feature>, onMovie: (MovieId) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit,
+    onBack: () -> Unit,
+) {
     val state by model.state.collectAsStateWithLifecycle()
     ShowMenuRail()
     // True while the menu was opened from a page without movies: movies that arrive then must not take the focus from it.
@@ -128,7 +135,10 @@ fun MoviesScreen(model: MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () 
             Wall(model, state, place, takeFocus = !menuAsked, onMovie, onMenu, onBack)
         } else {
             BackHandler { onBack() }
-            Notice(state.content, onFocus = { menuAsked = false }, onMenu = { menuAsked = true; onMenu() })
+            Notice(
+                state.content, state.problem, onCheckLogin.takeIf { Feature.SETTINGS in features }, menuAsked,
+                onFocus = { menuAsked = false }, onMenu = { menuAsked = true; onMenu() },
+            )
         }
     }
     if (listOpen && hasMovies) {
@@ -234,25 +244,35 @@ private fun Languages(rows: List<LanguageRow>, chosen: String?, onChoose: (Strin
     }
 }
 
-/** What stands in the place of the posters. It holds the focus, so that Left still opens the menu. */
+/**
+ * What stands in the place of the posters. It holds the focus, so that Left still opens the menu. A failed load with a
+ * [problem] of the login or the address names it, and the focus is on the button to the form if [onCheckLogin] is there.
+ */
 @Composable
-private fun Notice(content: Content, onFocus: () -> Unit, onMenu: () -> Unit) {
+private fun Notice(
+    content: Content, problem: SyncProblem?, onCheckLogin: (() -> Unit)?, menuAsked: Boolean,
+    onFocus: () -> Unit, onMenu: () -> Unit,
+) {
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    val check = onCheckLogin.takeIf { content == Content.FAILED && problem != null }
+    // What holds the focus changes with the button. An open menu keeps it.
+    LaunchedEffect(check == null) { if (!menuAsked) focus.requestFocus() }
+    val holder = Modifier.focusRequester(focus).onFocusChanged { if (it.isFocused) onFocus() }
+        .onPreviewKeyEvent { leftOpens(it.key, it.type, onMenu) }
     Box(
-        Modifier.fillMaxSize().padding(end = 108.dp).focusRequester(focus).onFocusChanged { if (it.isFocused) onFocus() }
-            .onPreviewKeyEvent { leftOpens(it.key, it.type, onMenu) }.focusable(),
+        Modifier.fillMaxSize().padding(end = 108.dp).then(if (check == null) holder.focusable() else Modifier),
         contentAlignment = Alignment.Center,
     ) {
         val message = when (content) {
             Content.LOADING -> R.string.movies_loading
-            Content.FAILED -> R.string.movies_failed
+            Content.FAILED -> problem?.let(::problemText) ?: R.string.movies_failed
             Content.NONE -> R.string.movies_none
             Content.READING, Content.MOVIES -> return@Box
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (content == Content.LOADING) ProgressRing(Modifier)
             Text(stringResource(message), color = AppColors.SecondText, style = AppText.Body, textAlign = TextAlign.Center)
+            if (check != null) CheckLoginButton(check, holder)
         }
     }
 }

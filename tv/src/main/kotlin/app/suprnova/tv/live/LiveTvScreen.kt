@@ -1,5 +1,9 @@
 package app.suprnova.tv.live
 
+import app.suprnova.tv.frame.CheckLoginButton
+import app.suprnova.core.screens.problemText
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
@@ -77,6 +81,7 @@ fun LiveTvScreen(
     onFullScreen: () -> Unit,
     onSchedule: (TitleId, OpenList) -> Unit,
     onLoading: () -> Unit,
+    onCheckLogin: () -> Unit,
     onMenu: () -> Unit,
     onEditRegions: () -> Unit,
     onLeaveApp: () -> Unit,
@@ -92,8 +97,9 @@ fun LiveTvScreen(
         },
     ) {
         when (state.status) {
-            ScreenStatus.READY -> Channels(state, model, onMenu, onEditRegions.takeIf { Feature.SETTINGS in features }, onLeaveApp)
-            ScreenStatus.STILL_LOADING_CATALOG, ScreenStatus.EMPTY -> NoChannels(state, onLoading, onMenu, onLeaveApp)
+            ScreenStatus.READY -> Channels(state, model, onMenu, onEditRegions.takeIf { Feature.SAVED_REGIONS in features }, onLeaveApp)
+            ScreenStatus.STILL_LOADING_CATALOG, ScreenStatus.EMPTY ->
+                NoChannels(state, onLoading, onCheckLogin.takeIf { Feature.SETTINGS in features }, onMenu, onLeaveApp)
             // The first page is on its way.
             ScreenStatus.LOADING -> Unit
         }
@@ -149,27 +155,44 @@ private fun Channels(state: LiveTvState, model: LiveTvViewModel, onMenu: () -> U
     }
 }
 
-/** Frame 02r. A provider without channels has no progress to show (item 214). */
+/**
+ * Frame 02r. A provider without channels has no progress to show (item 214). While the catalog loads, a problem of the
+ * login or the address is named, with the button to the form if [onCheckLogin] is there.
+ */
 @Composable
-private fun NoChannels(state: LiveTvState, onLoading: () -> Unit, onMenu: () -> Unit, onLeaveApp: () -> Unit) {
+private fun NoChannels(
+    state: LiveTvState, onLoading: () -> Unit, onCheckLogin: (() -> Unit)?, onMenu: () -> Unit, onLeaveApp: () -> Unit,
+) {
     val loading = state.status == ScreenStatus.STILL_LOADING_CATALOG
+    val problem = state.problem.takeIf { loading }
     val focus = remember { FocusRequester() }
     // Without the button the screen itself takes the focus, because keys go only to the focus.
-    val ownFocus = if (loading) Modifier else Modifier.focusRequester(focus).focusable()
+    val ownFocus = if (loading) Modifier else Modifier.focusRequester(focus).focusable().onKey(Key.DirectionLeft, onMenu)
     LaunchedEffect(loading) { focus.requestFocus() }
     BackHandler { onLeaveApp() }
-    Box(Modifier.fillMaxSize().testTag("screen:live_empty").onKey(Key.DirectionLeft, onMenu).then(ownFocus)) {
+    Box(Modifier.fillMaxSize().testTag("screen:live_empty").then(ownFocus)) {
         Icon(Clock, contentDescription = null, Modifier.offset(48.dp, 176.dp).size(40.dp), tint = AppColors.Text)
         Text(
-            stringResource(if (loading) R.string.live_still_loading else R.string.live_no_channels),
+            stringResource(
+                when {
+                    !loading -> R.string.live_no_channels
+                    problem != null -> problemText(problem)
+                    else -> R.string.live_still_loading
+                },
+            ),
             Modifier.offset(48.dp, 232.dp).testTag("title").width(700.dp),
             color = AppColors.Text, style = AppText.Title,
         )
         if (loading) {
-            AppButton(
-                stringResource(R.string.live_show_progress), onLoading,
-                Modifier.offset(48.dp, 290.dp).testTag("show_progress").focusRequester(focus), icon = AppIcons.Download,
-            )
+            Row(Modifier.offset(48.dp, 290.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                // Left from the first button opens the menu, from the second one it leads to the first.
+                AppButton(
+                    stringResource(R.string.live_show_progress), onLoading,
+                    Modifier.testTag("show_progress").focusRequester(focus).onKey(Key.DirectionLeft, onMenu),
+                    icon = AppIcons.Download,
+                )
+                if (problem != null && onCheckLogin != null) CheckLoginButton(onCheckLogin)
+            }
         }
     }
 }

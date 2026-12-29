@@ -111,9 +111,10 @@ abstract class TvAppTest {
         waitForChannelList()
     }
 
-    private fun enterPin() {
+    /** The PIN 1234, in the setup and in the PIN prompt: the 1 with OK on the number pad, the rest with the number keys. */
+    protected fun enterPin() {
         waitForFocus("the 1 of the number pad") { "1" in it.texts() }
-        repeat(4) { press(KeyEvent.KEYCODE_DPAD_CENTER) }
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4)) press(key)
     }
 
     /** A row has the focus, so OK plays a channel. */
@@ -177,10 +178,10 @@ abstract class TvAppTest {
 
     protected fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
 
-    private fun type(text: String) = instrumentation.sendStringSync(text)
+    protected fun type(text: String) = instrumentation.sendStringSync(text)
 
     /** Presses Down until the control with the text [id] has the focus. */
-    private fun moveDownTo(id: Int) {
+    protected fun moveDownTo(id: Int) {
         repeat(6) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             val end = SystemClock.uptimeMillis() + 2 * SECOND

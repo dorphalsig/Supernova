@@ -123,7 +123,10 @@ class DetailsStoreTest {
             val secrets = FakeSecretReader().apply { calls.set("login", VaultResult.Ok(Login(FakeProvider.USER, FakeProvider.PASSWORD))) }
             val servers = FakeServers().apply { calls.set("inUse", server) }
             val addresses = RealAddresses(secrets::login, servers) { listOf(server) }
-            val api = RealXcApi(secrets::login, { client }, servers, addresses::marks, { AutoCloseable {} }, Dispatchers.IO, ListFiles(File("unused")), { false })
+            val api = RealXcApi(
+                secrets::login, { client }, servers, { id, _ -> addresses.marks(id) }, { AutoCloseable {} }, Dispatchers.IO,
+                ListFiles(File("unused")), { false },
+            )
             val permit = FakePermit().apply {
                 calls.set("isOpen", true)
                 calls.set("requests", client)
