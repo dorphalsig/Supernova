@@ -42,7 +42,7 @@ class TabletMoviesTest : TabletAppTest() {
         val title = scrolled[scrolled.size / 2]
         val place = checkNotNull(card(title)()).bounds()
         tap(card(title))
-        waitFor("the page of the movie") { sees(R.string.common_not_built) }
+        waitFor("the page of the movie") { button(R.string.common_back)() != null }
         press(KeyEvent.KEYCODE_BACK)
         waitFor("the same card at the same place") { card(title)()?.bounds() == place }
         assertEquals(scrolled, steady { titles() })
