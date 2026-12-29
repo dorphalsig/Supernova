@@ -20,7 +20,7 @@ internal fun readLoginAnswer(code: Int, body: String, server: ServerNumber?, now
     200 -> readUserInfo(body, server, now)
     401, 403 -> LoginCheck.WrongLogin
     429 -> LoginCheck.TooManyRequests
-    else -> LoginCheck.NoAnswer
+    else -> LoginCheck.OtherCode(code)
 }
 
 private fun readUserInfo(body: String, server: ServerNumber?, now: Long): LoginCheck {

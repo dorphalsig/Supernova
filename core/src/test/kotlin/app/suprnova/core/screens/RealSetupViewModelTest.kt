@@ -201,6 +201,28 @@ class RealSetupViewModelTest {
         failure(LoginCheck.NoAnswer) { it.onlyMessage(R.string.common_login_no_network) }
     }
 
+    @Test fun aServerWithAnotherCodeIsNamedWithItsCodeAndMarksNothing() = failure(LoginCheck.OtherCode(511)) {
+        it.onlyMessage(R.string.common_login_other_code)
+        assertEquals(listOf(511), it.message?.values)
+    }
+
+    @Test fun aServerWithAnotherCodeCountsMoreThanOneThatIsNotReached() {
+        rig.answers[TWO] = LoginCheck.NoAnswer
+        failure(LoginCheck.OtherCode(511), second = TWO) { it.onlyMessage(R.string.common_login_other_code) }
+    }
+
+    @Test fun afterAnotherCodeTheNextAddressCanStillWork() {
+        rig.answers[ONE] = LoginCheck.OtherCode(511)
+        test { model ->
+            model.fill()
+            model.addAddress()
+            model.setAddress(1, TWO)
+            model.submit()
+            runCurrent()
+            assertTrue(model.state.value is SetupState.ChoosePin)
+        }
+    }
+
     @Test fun anExpiredAccountIsNamedWithItsDay() = failure(LoginCheck.Expired(86_400)) {
         it.onlyMessage(R.string.common_login_expired_on)
         assertEquals(listOf(LocalDate.of(1970, 1, 2)), it.message?.values)

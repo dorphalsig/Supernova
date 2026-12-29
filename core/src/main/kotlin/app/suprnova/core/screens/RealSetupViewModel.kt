@@ -172,24 +172,31 @@ class RealSetupViewModel(
             is LoginCheck.Right -> save(pass, form, urls, ServerNumber(place + 1), login, result.facts)
             LoginCheck.WrongLogin -> fail { it.refused() }
             LoginCheck.NoAnswer -> if (device.hasNetwork) fail { it.unanswered() } else fail(R.string.common_login_no_network)
+            is LoginCheck.OtherCode -> fail { it.copy(message = Message(R.string.common_login_other_code, listOf(result.code))) }
             is LoginCheck.Expired -> fail { it.copy(message = expired(result.expiresAt)) }
             LoginCheck.TooManyRequests, LoginCheck.NotNow -> fail(R.string.common_login_too_many_requests)
             LoginCheck.LoginUnreadable -> fail(R.string.common_login_not_stored)
         }
     }
 
-    /** Tries the addresses in their order until one answers. Returns the answer and the place of its address. */
+    /**
+     * Tries the addresses in their order until one gives a usable answer. Returns the answer and the place of its address.
+     * Without one, a server that answered with another code says more than one that was not reached.
+     */
     private suspend fun ask(urls: List<String>, login: Login): Pair<LoginCheck, Int> {
         connections.setLimit(TEMPORARY, 1, true)
         val open = connections.openForSync(TEMPORARY, onScreen = true) ?: return LoginCheck.NotNow to 0
         permit = open
         return open.use {
-            var place = 0
-            var result = servers.checkNew(it, urls[place], LoginSource.Typed(login))
-            while (result == LoginCheck.NoAnswer && place < urls.lastIndex) {
-                result = servers.checkNew(it, urls[++place], LoginSource.Typed(login))
+            var unusable: Pair<LoginCheck, Int> = LoginCheck.NoAnswer to 0
+            for ((place, url) in urls.withIndex()) {
+                when (val result = servers.checkNew(it, url, LoginSource.Typed(login))) {
+                    LoginCheck.NoAnswer -> Unit
+                    is LoginCheck.OtherCode -> if (unusable.first == LoginCheck.NoAnswer) unusable = result to place
+                    else -> return@use result to place
+                }
             }
-            result to place
+            unusable
         }
     }
 

@@ -89,7 +89,7 @@ class SetupRig {
         calls.set("createOwner", Written.Ok(ProfileId(2)))
     }
 
-    fun model() = RealSetupViewModel(
+    fun model(servers: Servers = this.servers) = RealSetupViewModel(
         FakeGate(calls), settings, FakeAccountStore(calls), FakeUserStore(calls), FakeVault(calls), FakeConnections(calls),
         servers, typed, FakeSyncQueue(calls), FakeDeviceFacts(calls),
     ) { ZoneOffset.UTC }
