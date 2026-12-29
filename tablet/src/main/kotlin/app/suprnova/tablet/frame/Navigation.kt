@@ -37,10 +37,10 @@ import androidx.compose.ui.unit.dp
 import app.suprnova.core.R
 
 internal val RailWidth = 96.dp
-private val BarHeight = 88.dp
+internal val BarHeight = 88.dp
 
 /**
- * The main navigation around Live TV and Movies: the rail of frame 38:2519 sideways, a bar at the bottom upright. [content] keeps
+ * The main navigation around Live TV, Movies and Settings: the rail of frame 38:2519 sideways, a bar at the bottom upright. [content] keeps
  * its place in the tree when the tablet turns, so it loses nothing. Settings is there only with [withSettings].
  */
 @Composable
@@ -50,9 +50,13 @@ internal fun MainNavigation(
     onLiveTv: () -> Unit,
     onMovies: () -> Unit,
     onSettings: () -> Unit,
+    onSettingsPage: Boolean = false,
+    // Settings leaves the keyboard to its form, so that the menu stays in its place.
+    insets: WindowInsets = WindowInsets.safeDrawing,
     content: @Composable () -> Unit,
 ) {
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    val onLiveTvPage = !onMoviesPage && !onSettingsPage
+    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(insets)) {
         val sideways = maxWidth > maxHeight
         Box(Modifier.fillMaxSize().padding(start = if (sideways) RailWidth else 0.dp, bottom = if (sideways) 0.dp else BarHeight)) {
             content()
@@ -64,12 +68,12 @@ internal fun MainNavigation(
             Box(Modifier.testTag("rail").width(RailWidth).fillMaxHeight()) {
                 // A column, so that a name of two lines moves the next entry down.
                 Column(Modifier.padding(top = 136.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Entry(AppIcons.LiveTv, liveTv, selected = !onMoviesPage, onLiveTv, Modifier.testTag("menu_live_tv").width(RailWidth))
+                    Entry(AppIcons.LiveTv, liveTv, selected = onLiveTvPage, onLiveTv, Modifier.testTag("menu_live_tv").width(RailWidth))
                     Entry(AppIcons.Movie, movies, selected = onMoviesPage, onMovies, Modifier.testTag("menu_movies").width(RailWidth))
                 }
                 if (withSettings) {
                     Entry(
-                        AppIcons.Settings, settings, selected = false, onSettings,
+                        AppIcons.Settings, settings, selected = onSettingsPage, onSettings,
                         Modifier.align(Alignment.BottomStart).padding(bottom = 28.dp).testTag("menu_settings").width(RailWidth),
                     )
                 }
@@ -81,9 +85,9 @@ internal fun MainNavigation(
                     .padding(bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Entry(AppIcons.LiveTv, liveTv, selected = !onMoviesPage, onLiveTv, Modifier.testTag("menu_live_tv").weight(1f))
+                Entry(AppIcons.LiveTv, liveTv, selected = onLiveTvPage, onLiveTv, Modifier.testTag("menu_live_tv").weight(1f))
                 Entry(AppIcons.Movie, movies, selected = onMoviesPage, onMovies, Modifier.testTag("menu_movies").weight(1f))
-                if (withSettings) Entry(AppIcons.Settings, settings, selected = false, onSettings, Modifier.testTag("menu_settings").weight(1f))
+                if (withSettings) Entry(AppIcons.Settings, settings, selected = onSettingsPage, onSettings, Modifier.testTag("menu_settings").weight(1f))
             }
         }
     }

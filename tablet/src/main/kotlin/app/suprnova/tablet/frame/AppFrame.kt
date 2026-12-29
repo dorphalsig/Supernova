@@ -22,6 +22,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import app.suprnova.core.screens.Pages
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.MoviesViewModel
@@ -209,7 +214,7 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         }
                     }
                 }
-                composable(Page.SETTINGS) { SettingsPage(models, screens, rules) }
+                composable(Page.SETTINGS) { SettingsPage(models, screens, rules, pages) }
             }
             VideoLayer(video)
             if (current == Page.PLAYER) {
@@ -241,20 +246,38 @@ private fun PlayerPage(
 }
 
 @Composable
-private fun SettingsPage(models: ViewModels, screens: Screens, rules: FrameRules) {
+private fun SettingsPage(models: ViewModels, screens: Screens, rules: FrameRules, pages: Pages) {
     val settings = models.settings()
     val needsPin = settings.state.collectAsStateWithLifecycle().value.needsPin
+    // Leaving closes the pass, so the state asks for the PIN again. No prompt may show while the page goes away.
+    var closing by remember { mutableStateOf(false) }
+    val asks = needsPin && !closing
     var prompt by remember { mutableStateOf(false) }
-    val pin = if (needsPin) models.pin() else null
-    LaunchedEffect(needsPin) {
+    val pin = if (asks) models.pin() else null
+    LaunchedEffect(asks) {
         pin?.let(rules::askForPin)
-        prompt = needsPin
+        prompt = asks
     }
-    val leave = { rules.leaveSettings(settings) }
+    fun close(way: () -> Unit) {
+        closing = true
+        way()
+    }
+    val leave = { close { rules.leaveSettings(settings) } }
     // Before the screen, so that its own handlers for Back come first.
     BackHandler { leave() }
     Box(Modifier.testTag("page:${Page.SETTINGS}").fillMaxSize()) {
-        screens.settings(settings, rules.startAtRegions, { rules.reloadFromSettings(settings) }, leave)
+        MainNavigation(
+            onMoviesPage = false,
+            withSettings = true,
+            onLiveTv = { close { settings.leave(); pages.backToLiveTv() } },
+            // Movies stands on top of Live TV.
+            onMovies = { close { settings.leave(); pages.backToLiveTv(); rules.openMovies(null) } },
+            onSettings = {},
+            onSettingsPage = true,
+            insets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
+        ) {
+            screens.settings(settings, rules.startAtRegions, { close { rules.reloadFromSettings(settings) } }, leave)
+        }
     }
     if (prompt && pin != null) {
         // No touch reaches the settings below the prompt.
