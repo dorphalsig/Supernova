@@ -1,19 +1,38 @@
 package app.suprnova.tablet.pin
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,17 +47,114 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.suprnova.core.R
+import app.suprnova.core.screens.PinState
 import app.suprnova.core.screens.PinViewModel
 import app.suprnova.core.screens.numberText
+import app.suprnova.core.screens.waitText
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppText
-import app.suprnova.tablet.frame.NotBuilt
 
-/** The PIN prompt, a later story. */
+/**
+ * The PIN prompt before Settings and its wait, frames T18, T18b and T18e. [onCancel] is also called for Back. "Forgot PIN"
+ * and the screens behind it come with S41.
+ */
 @Composable
 fun PinPrompt(model: PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) {
-    NotBuilt()
+    val state by model.state.collectAsStateWithLifecycle()
+    fun cancel() {
+        model.cancel()
+        onCancel()
+    }
+    BackHandler { cancel() }
+    val correct by rememberUpdatedState(onCorrect)
+    LaunchedEffect(state == PinState.Correct) { if (state == PinState.Correct) correct() }
+
+    val wait = state as? PinState.Wait
+    // Not saved with the state of the activity, so that no digit is written there.
+    var digits by remember(wait != null) { mutableStateOf("") }
+    fun add(digit: Int) {
+        digits += digit.toString()
+        if (digits.length == PIN_LENGTH) {
+            val pin = digits
+            // The boxes are empty again while the PIN is tried, and after a wrong one.
+            digits = ""
+            model.enter(pin)
+        }
+    }
+    val message = when {
+        state == PinState.Unreadable -> stringResource(R.string.pin_unreadable)
+        (state as? PinState.Enter)?.wrong == true && digits.isEmpty() -> stringResource(R.string.pin_wrong)
+        else -> null
+    }
+    val cancelKey = PadKey(stringResource(R.string.common_cancel), "key_cancel", ::cancel)
+    PinScreen(
+        screen = "pin",
+        title = stringResource(if (wait != null) R.string.pin_wait_title else R.string.pin_enter_title),
+        text = if (wait != null) stringResource(R.string.pin_wait_text, waitText(wait.seconds))
+        else stringResource(R.string.pin_enter_for_settings),
+        textColor = if (wait != null) AppColors.Error else AppColors.SecondText,
+        entered = digits.length,
+        message = message,
+    ) { modifier ->
+        NumberPad(
+            onDigit = ::add, onDelete = { digits = digits.dropLast(1) }, modifier = modifier, extra = cancelKey,
+            enabled = wait == null,
+        )
+    }
+}
+
+/** The narrowest screen on which the number pad stands beside the text, as in the frames. Below, it stands under it. */
+private val SIDE_BY_SIDE = 740.dp
+
+private val Lock by lazy {
+    pathIcon("lock", 24f, "M5.5 22C4.7 22 4 21.3 4 20.5V9.65C4 8.85 4.7 8.15 5.5 8.15H7.25V5.75C7.25 3.1 9.35 1 12 1S16.75 3.1 16.75 5.75V8.15H18.5C19.3 8.15 20 8.85 20 9.65V20.5C20 21.3 19.3 22 18.5 22ZM8.75 8.15H15.25V5.75C15.25 3.95 13.8 2.5 12 2.5S8.75 3.95 8.75 5.75Z")
+}
+
+/**
+ * The layout of a PIN entry, the same in the setup and in the prompt: the lock, the texts, the boxes with [entered] digits and
+ * the [message], with the number [pad] beside or below them.
+ */
+@Composable
+internal fun PinScreen(
+    screen: String, title: String, text: String, textColor: Color, entered: Int, message: String?,
+    pad: @Composable (Modifier) -> Unit,
+) {
+    val entry: @Composable (Modifier) -> Unit = { modifier ->
+        Column(modifier) {
+            Icon(Lock, contentDescription = null, Modifier.size(56.dp), tint = AppColors.Text)
+            Spacer(Modifier.height(32.dp))
+            Text(title, Modifier.testTag("title").fillMaxWidth(), style = AppText.Title, color = AppColors.Text)
+            Spacer(Modifier.height(2.dp))
+            Text(text, style = AppText.Body, color = textColor)
+            Spacer(Modifier.height(38.dp))
+            PinBoxes(entered)
+            if (message != null) {
+                Spacer(Modifier.height(12.dp))
+                Text(message, Modifier.testTag("message").fillMaxWidth(), style = AppText.Body, color = AppColors.Error)
+            }
+        }
+    }
+    BoxWithConstraints(Modifier.testTag("screen:$screen").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val middle = maxWidth / 2
+        if (maxWidth >= SIDE_BY_SIDE) {
+            // The places of the frames, measured from the middle of the screen.
+            Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+                entry(Modifier.padding(start = middle - 370.dp, top = 258.dp, bottom = 16.dp).width(360.dp))
+                pad(Modifier.padding(start = middle + 90.dp, top = 202.dp, bottom = 16.dp))
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 48.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                entry(Modifier.widthIn(max = 360.dp).fillMaxWidth())
+                Spacer(Modifier.height(32.dp))
+                pad(Modifier)
+            }
+        }
+    }
 }
 
 /** How many digits a PIN has. */
@@ -59,22 +175,24 @@ private val Backspace by lazy {
 
 /** The number pad of the PIN screens, 280 dp wide. The keys have the tags `key_0` to `key_9` and `key_delete`. */
 @Composable
-internal fun NumberPad(onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, extra: PadKey? = null) {
+internal fun NumberPad(
+    onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, extra: PadKey? = null, enabled: Boolean = true,
+) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in 0..2) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (column in 1..3) DigitKey(row * 3 + column, onDigit)
+            for (column in 1..3) DigitKey(row * 3 + column, enabled, onDigit)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (extra == null) {
                 Spacer(Modifier.size(KeyWidth, KeyHeight))
             } else {
-                PadButton(extra.onClick, Modifier.testTag(extra.tag)) {
+                PadButton(extra.onClick, Modifier.testTag(extra.tag), enabled = true) {
                     Text(extra.label, style = AppText.Row, textAlign = TextAlign.Center, maxLines = 2)
                 }
             }
-            DigitKey(0, onDigit)
+            DigitKey(0, enabled, onDigit)
             val delete = stringResource(R.string.common_delete_digit)
-            PadButton(onDelete, Modifier.testTag("key_delete").semantics { contentDescription = delete }) {
+            PadButton(onDelete, Modifier.testTag("key_delete").semantics { contentDescription = delete }, enabled) {
                 Icon(Backspace, contentDescription = null, Modifier.size(24.dp))
             }
         }
@@ -85,20 +203,21 @@ private val KeyWidth = 88.dp
 private val KeyHeight = 68.dp
 
 @Composable
-private fun DigitKey(digit: Int, onDigit: (Int) -> Unit) {
-    PadButton({ onDigit(digit) }, Modifier.testTag("key_$digit")) {
+private fun DigitKey(digit: Int, enabled: Boolean, onDigit: (Int) -> Unit) {
+    PadButton({ onDigit(digit) }, Modifier.testTag("key_$digit"), enabled) {
         Text(numberText(digit), style = AppText.Row.copy(fontSize = 20.sp, lineHeight = 26.sp))
     }
 }
 
 @Composable
-private fun PadButton(onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+private fun PadButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean, content: @Composable () -> Unit) {
     Surface(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier.size(KeyWidth, KeyHeight),
         shape = RoundedCornerShape(8.dp),
         color = AppColors.Raised,
-        contentColor = AppColors.Text,
+        contentColor = if (enabled) AppColors.Text else AppColors.Text.copy(alpha = 0.3f),
     ) {
         Box(Modifier.size(KeyWidth, KeyHeight), contentAlignment = Alignment.Center) { content() }
     }

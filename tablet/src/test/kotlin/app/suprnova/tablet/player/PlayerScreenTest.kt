@@ -475,8 +475,8 @@ private class AppOnPlayer : AppUnderTest {
         CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
             AppFrame(
                 models,
-                Screens(player = { _, features, schedule, back ->
-                    PlayerScreen(remember { Touched(models.playerModel) }, features, schedule, back)
+                Screens(player = { _, features, schedule, check, back ->
+                    PlayerScreen(remember { Touched(models.playerModel) }, features, schedule, check, back)
                 }, liveTv = { _, _, events ->
                     // Only the first time, so that Back ends on Live TV.
                     LaunchedEffect(Unit) {

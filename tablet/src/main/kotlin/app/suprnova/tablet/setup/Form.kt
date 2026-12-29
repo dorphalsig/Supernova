@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import app.suprnova.core.common.Message
 import app.suprnova.core.R
 import app.suprnova.core.screens.Field
 import app.suprnova.core.screens.SetupState
@@ -118,63 +120,86 @@ private fun PrivacyPoint(tag: String, title: Int, text: Int) {
     }
 }
 
-/**
- * The fields and buttons. Enter, or the action key of the on-screen keyboard, leads from a field to the next one, and
- * from the last one it does the same as Continue.
- */
+/** The fields and buttons of the setup. */
 @Composable
 private fun Fields(model: SetupViewModel, form: SetupState.Form) {
-    // One for each address, then username, password and account name.
-    val fields = remember(form.addresses.size) { List(form.addresses.size + 3) { FocusRequester() } }
+    val accountName = remember { FocusRequester() }
     val focus = LocalFocusManager.current
-    fun next(index: Int): () -> Unit = { fields[index + 1].requestFocus() }
     fun submit() {
         // Closes the keyboard, so that the messages of the login check can be seen.
         focus.clearFocus()
         model.submit()
     }
 
-    form.addresses.forEachIndexed { index, field ->
-        if (index > 0) Spacer(Modifier.height(8.dp))
-        // A new field after a removed one, so that no typed text moves to another address.
-        key(form.addresses.size, index) {
-            Address(model, form, index, field, fields[index], next(index))
-        }
-    }
-    Spacer(Modifier.height(8.dp))
-    AppButton(stringResource(R.string.common_add_address), model::addAddress, Modifier.testTag("add_address"), AppIcons.Add)
-
-    val username = form.addresses.size
-    Spacer(Modifier.height(10.dp))
-    AppTextField(
-        stringResource(R.string.common_username), form.username.text, model::setUsername, fields[username], next(username),
-        Modifier.testTag("username"), error = form.username.error?.let { textOf(it) }, marked = form.username.marked,
-        enabled = !form.checking,
+    LoginFields(
+        form.addresses, form.username, form.password, enabled = !form.checking,
+        model::setAddress, model::addAddress, model::removeAddress, model::setUsername, model::setPassword,
+        passwordLabel = stringResource(R.string.common_password), after = accountName, onDone = ::submit,
     )
     Spacer(Modifier.height(10.dp))
     AppTextField(
-        stringResource(R.string.common_password), form.password.text, model::setPassword, fields[username + 1],
-        next(username + 1), Modifier.testTag("password"), password = true,
-        error = form.password.error?.let { textOf(it) }, marked = form.password.marked, enabled = !form.checking,
-    )
-    Spacer(Modifier.height(10.dp))
-    AppTextField(
-        stringResource(R.string.setup_account_name), form.accountName.text, model::setAccountName, fields[username + 2],
+        stringResource(R.string.setup_account_name), form.accountName.text, model::setAccountName, accountName,
         ::submit, Modifier.testTag("account_name"), imeAction = ImeAction.Done,
         error = form.accountName.error?.let { textOf(it) }, marked = form.accountName.marked, enabled = !form.checking,
     )
-    form.message?.let {
+    FormEnd(form.message, form.checking) {
+        AppButton(stringResource(R.string.common_continue), ::submit, Modifier.testTag("continue"), AppIcons.Check, primary = true)
+    }
+}
+
+/**
+ * The addresses, the username and the password of a login. Enter, or the action key of the on-screen keyboard, leads from a
+ * field to the next one. From the password it leads to [after], or without it calls [onDone].
+ */
+@Composable
+internal fun LoginFields(
+    addresses: List<Field>, username: Field, password: Field, enabled: Boolean,
+    onAddress: (Int, String) -> Unit, onAddAddress: () -> Unit, onRemoveAddress: (Int) -> Unit,
+    onUsername: (String) -> Unit, onPassword: (String) -> Unit,
+    passwordLabel: String, after: FocusRequester? = null, usernameGap: Dp = 10.dp, onDone: () -> Unit,
+) {
+    // One for each address, then username and password.
+    val fields = remember(addresses.size) { List(addresses.size + 2) { FocusRequester() } }
+    fun next(index: Int): () -> Unit = { fields[index + 1].requestFocus() }
+
+    addresses.forEachIndexed { index, field ->
+        if (index > 0) Spacer(Modifier.height(8.dp))
+        // A new field after a removed one, so that no typed text moves to another address.
+        key(addresses.size, index) {
+            Address(index, addresses.size, field, enabled, onAddress, onRemoveAddress, fields[index], next(index))
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    AppButton(stringResource(R.string.common_add_address), onAddAddress, Modifier.testTag("add_address"), AppIcons.Add)
+
+    val name = addresses.size
+    Spacer(Modifier.height(usernameGap))
+    AppTextField(
+        stringResource(R.string.common_username), username.text, onUsername, fields[name], next(name),
+        Modifier.testTag("username"), error = username.error?.let { textOf(it) }, marked = username.marked, enabled = enabled,
+    )
+    Spacer(Modifier.height(10.dp))
+    AppTextField(
+        passwordLabel, password.text, onPassword, fields[name + 1], { after?.requestFocus() ?: onDone() },
+        Modifier.testTag("password"), imeAction = if (after == null) ImeAction.Done else ImeAction.Next, password = true,
+        error = password.error?.let { textOf(it) }, marked = password.marked, enabled = enabled,
+    )
+}
+
+/** The message of a form, then the [buttons] of its end, with a progress beside them while the login is checked. */
+@Composable
+internal fun FormEnd(message: Message?, checking: Boolean, gap: Dp = 18.dp, buttons: @Composable () -> Unit) {
+    message?.let {
         Spacer(Modifier.height(8.dp))
         Text(textOf(it), Modifier.testTag("message").fillMaxWidth(), style = AppText.Small, color = AppColors.Error)
     }
-    Spacer(Modifier.height(if (form.message == null) 18.dp else 8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        AppButton(stringResource(R.string.common_continue), ::submit, Modifier.testTag("continue"), AppIcons.Check, primary = true)
-        if (form.checking) {
+    Spacer(Modifier.height(if (message == null) gap else 8.dp))
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        buttons()
+        if (checking) {
             val loading = stringResource(R.string.common_loading)
-            Spacer(Modifier.width(16.dp))
             CircularProgressIndicator(
-                Modifier.testTag("progress").size(20.dp).semantics { contentDescription = loading },
+                Modifier.padding(start = 4.dp).testTag("progress").size(20.dp).semantics { contentDescription = loading },
                 color = AppColors.Accent, strokeWidth = 3.dp,
             )
         }
@@ -183,18 +208,19 @@ private fun Fields(model: SetupViewModel, form: SetupState.Form) {
 
 @Composable
 private fun Address(
-    model: SetupViewModel, form: SetupState.Form, index: Int, field: Field, focus: FocusRequester, onNext: () -> Unit,
+    index: Int, count: Int, field: Field, enabled: Boolean, onChange: (Int, String) -> Unit, onRemove: (Int) -> Unit,
+    focus: FocusRequester, onNext: () -> Unit,
 ) {
-    val several = form.addresses.size > 1
+    val several = count > 1
     val suffix = if (several) "_${index + 1}" else ""
     val label = if (index == 0) stringResource(R.string.common_server_address)
     else stringResource(R.string.common_server_address_number, numberText(index + 1))
     Row {
         Column(Modifier.weight(1f)) {
             AppTextField(
-                label, field.text, { model.setAddress(index, it) }, focus, onNext, Modifier.testTag("server_address$suffix"),
+                label, field.text, { onChange(index, it) }, focus, onNext, Modifier.testTag("server_address$suffix"),
                 keyboardType = KeyboardType.Uri, placeholder = ADDRESS_START,
-                error = field.error?.let { textOf(it) }, marked = field.marked, enabled = !form.checking,
+                error = field.error?.let { textOf(it) }, marked = field.marked, enabled = enabled,
             )
             field.note?.let {
                 Spacer(Modifier.height(4.dp))
@@ -205,7 +231,7 @@ private fun Address(
             Spacer(Modifier.width(12.dp))
             AppIconButton(
                 AppIcons.Delete, stringResource(R.string.common_remove_address, numberText(index + 1)),
-                { model.removeAddress(index) }, Modifier.padding(top = 34.dp).testTag("remove_address$suffix"),
+                { onRemove(index) }, Modifier.padding(top = 34.dp).testTag("remove_address$suffix"),
             )
         }
     }

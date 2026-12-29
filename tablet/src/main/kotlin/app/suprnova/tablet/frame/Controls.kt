@@ -1,5 +1,8 @@
 package app.suprnova.tablet.frame
 
+import app.suprnova.core.R
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -80,6 +83,11 @@ fun AppButton(
         }
     }
 }
+
+/** "Check login and address", the way to the login form from a problem of the provider. */
+@Composable
+fun CheckLoginButton(onClick: () -> Unit) =
+    AppButton(stringResource(R.string.common_check_login), onClick, Modifier.testTag("check_login"), AppIcons.Settings)
 
 /** A round button with only an icon. [description] is what a screen reader says. */
 @Composable
