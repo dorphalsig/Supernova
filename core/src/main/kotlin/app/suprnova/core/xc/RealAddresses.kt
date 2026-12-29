@@ -24,15 +24,19 @@ class RealAddresses(
     private val accountServers: suspend (AccountId) -> List<ServerAddress>,
 ) : Addresses {
 
-    /** Also null if the address is no web address, or if the login can't be read and so can't be searched for. */
-    override suspend fun withMarks(account: AccountId, address: String): String? {
+    /** A list has one picture for each entry, so the login, the servers and the search patterns are prepared before them. */
+    override suspend fun marks(account: AccountId): Marks {
+        // Without the login nothing can be searched for, so no address may be used.
+        val secrets = Secrets(login(account) ?: return Marks { null })
+        val own = accountServers(account).mapNotNull { it.url.toHttpUrlOrNull() }
+        return Marks { withMarks(it, secrets, own) }
+    }
+
+    /** Also null if the address is no web address. */
+    private fun withMarks(address: String, secrets: Secrets, servers: List<HttpUrl>): String? {
         val url = address.toHttpUrlOrNull() ?: return null
-        val login = login(account) ?: return null
-        val secrets = Secrets(login)
         val parts = Parts.of(url.toString())
-        val own = accountServers(account).any { server ->
-            server.url.toHttpUrlOrNull()?.let { it.host == url.host && it.port == url.port } == true
-        }
+        val own = servers.any { it.host == url.host && it.port == url.port }
         if (own) return "${parts.scheme}${secrets.mark(parts.userInfo)}$SERVER${secrets.mark(parts.rest)}"
         return url.toString().takeUnless { secrets.areIn(parts.userInfo + parts.rest, url.host) }
     }
@@ -89,10 +93,12 @@ class RealAddresses(
             .filter { it.first.isNotEmpty() }
             .sortedByDescending { it.first.length }
         private val pattern = values.joinToString("|") { "(${pattern(it.first)})" }
+        private val exact = Regex(pattern)
+        private val inAnyCase = Regex(pattern, RegexOption.IGNORE_CASE)
 
         fun mark(text: String): String {
             if (values.isEmpty()) return text
-            return Regex(pattern).replace(text) { found ->
+            return exact.replace(text) { found ->
                 val index = values.indices.first { found.groups[it + 1] != null }
                 val (value, name) = values[index]
                 if (found.value == value) "{$name}" else "{${name}e}"
@@ -101,7 +107,7 @@ class RealAddresses(
 
         /** Host names have no case, so in [host] the case does not count. */
         fun areIn(text: String, host: String): Boolean = values.isNotEmpty() &&
-            (Regex(pattern).containsMatchIn(text) || Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(host))
+            (exact.containsMatchIn(text) || inAnyCase.containsMatchIn(host))
 
         private fun pattern(value: String): String = value.codePoints().toArray().joinToString("") { point ->
             val character = String(Character.toChars(point))

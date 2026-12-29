@@ -16,6 +16,7 @@ import app.suprnova.core.xc.ListResult
 import app.suprnova.core.xc.ListSummary
 import app.suprnova.core.xc.LoginCheck
 import app.suprnova.core.xc.LoginSource
+import app.suprnova.core.xc.Marks
 import app.suprnova.core.xc.Ready
 import app.suprnova.core.xc.Servers
 import app.suprnova.core.xc.ServerMemory
@@ -25,7 +26,7 @@ import java.io.File
 import okhttp3.HttpUrl
 
 class FakeAddresses(val calls: Calls = Calls()) : Addresses {
-    override suspend fun withMarks(account: AccountId, address: String): String? = calls.answer("withMarks", account, address)
+    override suspend fun marks(account: AccountId): Marks = calls.answer("marks", account)
     override suspend fun toRequest(account: AccountId, stored: String): HttpUrl? = calls.answer("toRequest", account, stored)
 }
 
