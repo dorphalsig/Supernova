@@ -56,6 +56,14 @@ fun qualityName(quality: Quality): String = when (quality) {
     Quality.UHD_8K -> stringResource(R.string.common_quality_8k)
 }
 
+/** The line below the name of a channel: its number and its quality, without a part that is not known. Null without both. */
+@Composable
+fun channelFacts(number: Int?, quality: Quality): String? {
+    val known = qualityName(quality).ifEmpty { null }
+    return if (number != null && known != null) stringResource(R.string.common_two_parts, number.toString(), known)
+    else number?.toString() ?: known
+}
+
 /** The name of a list, as in the menu. */
 @Composable
 fun listName(list: ChannelList): String = stringResource(

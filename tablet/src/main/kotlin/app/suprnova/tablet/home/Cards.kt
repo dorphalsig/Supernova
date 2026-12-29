@@ -21,9 +21,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.suprnova.core.R
 import app.suprnova.core.screens.LocalChannelLogo
+import app.suprnova.core.screens.channelFacts
 import app.suprnova.core.screens.listName
 import app.suprnova.core.screens.numberText
-import app.suprnova.core.screens.qualityName
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.TopicRow
 import app.suprnova.tablet.frame.AppColors
@@ -42,11 +42,7 @@ private fun Modifier.card(onClick: () -> Unit) =
 internal fun ChannelTile(channel: ChannelCard, modifier: Modifier, onClick: () -> Unit) {
     Row(modifier.card(onClick), verticalAlignment = Alignment.CenterVertically) {
         LocalChannelLogo.current.Show(channel.logo, Modifier.size(48.dp, 36.dp).clip(RoundedCornerShape(4.dp)))
-        val number = channel.number?.toString()
-        val quality = qualityName(channel.quality).ifEmpty { null }
-        val second = if (number != null && quality != null) stringResource(R.string.common_two_parts, number, quality)
-        else number ?: quality
-        TwoLines(channel.name, second, Modifier.padding(start = 10.dp))
+        TwoLines(channel.name, channelFacts(channel.number, channel.quality), Modifier.padding(start = 10.dp))
     }
 }
 
