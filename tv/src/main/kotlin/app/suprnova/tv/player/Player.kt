@@ -149,9 +149,15 @@ private fun Problem(
                 textOf(problem.title), Modifier.testTag("title").width(700.dp), style = AppText.Title, color = AppColors.Text,
                 maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
-            problem.text?.let {
+            // With "Check login and address" the buttons stand where frames 18 and 18b have them, below two lines of text.
+            val check = onCheckLogin != null && ProblemButton.CHECK_LOGIN in problem.buttons
+            if (check || problem.text != null) {
                 Spacer(Modifier.height(8.dp))
-                Text(textOf(it), Modifier.testTag("text").width(560.dp).heightIn(min = 24.dp), style = AppText.Body, color = AppColors.SecondText)
+                Box(Modifier.heightIn(min = if (check) 44.dp else 24.dp)) {
+                    problem.text?.let {
+                        Text(textOf(it), Modifier.testTag("text").width(560.dp).heightIn(min = 24.dp), style = AppText.Body, color = AppColors.SecondText)
+                    }
+                }
             }
             Spacer(Modifier.height(24.dp))
             Buttons(problem, model, onCheckLogin, onBack)

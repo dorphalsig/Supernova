@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -134,6 +136,7 @@ private fun Modifier.leads(
 }
 
 /** The facts of the account and the buttons of the section. The saved password is not part of any of them. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Facts(
     model: SettingsViewModel, state: SettingsState, section: FocusRequester, edit: FocusRequester, onLoading: () -> Unit,
@@ -150,9 +153,11 @@ private fun Facts(
     // The loading screen opens again while a part is not loaded.
     val unfinished = state.status?.parts?.values?.any { it != PartState.Done } == true
     var onLoadingButton by remember { mutableStateOf(false) }
-    // The button that had the focus is gone when the load finishes.
-    LaunchedEffect(unfinished) { if (!unfinished && onLoadingButton) edit.requestFocus() }
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    // The button that had the focus is gone when the load finishes. Read while it is still there.
+    val hadFocus = remember(unfinished) { onLoadingButton }
+    LaunchedEffect(unfinished) { if (!unfinished && hadFocus) edit.requestFocus() }
+    // A longer language puts the second button below the first.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         AppButton(
             stringResource(R.string.settings_refresh), model::refreshCatalog,
             Modifier.testTag("refresh").leads(left = section), AppIcons.Replay,
@@ -247,7 +252,7 @@ private fun Form(model: SettingsViewModel, form: AccountForm, section: FocusRequ
         stringResource(R.string.settings_new_password_note), Modifier.testTag("password_note"),
         style = AppText.Body, color = AppColors.SecondText,
     )
-    FormEnd(form.message, form.checking, gap = 22.dp) {
+    FormEnd(form.message, form.checking, gap = 14.dp) {
         AppButton(
             stringResource(R.string.settings_save), model::saveAccount,
             Modifier.testTag("save").focusRequester(save).leads(up = password, left = section), AppIcons.Check,
