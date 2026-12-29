@@ -97,8 +97,8 @@ class MoviesScreenTest : ScreenChecks() {
 
     @Test
     fun theActionsAreThoseOfTheTable() {
-        // N396 starts on the sections of Settings, which the tablet does not draw yet. N398 opens the model of the movie page (S06).
-        checkNavigation(Device.TABLET, "S05", only = { it.id !in setOf("N396", "N398") }) { AppOnMovies() }
+        // N396 starts on the sections of Settings, which the tablet does not draw yet.
+        checkNavigation(Device.TABLET, "S05", only = { it.id != "N396" }) { AppOnMovies() }
         checkNavigation(Device.TABLET, "S09") { AppOnMovies() }
     }
 
@@ -143,7 +143,7 @@ class MoviesScreenTest : ScreenChecks() {
         waitForIdle()
         tap("movie_201")
         onNodeWithTag("page:movie_page").assertExists()
-        onNodeWithText("Not built yet").assertExists()
+        onNodeWithTag("screen:movie_page").assertExists()
         back()
         onNodeWithTag("movie_201").assertIsDisplayed()
         assertEquals(listOf("open()"), models.moviesModel.calls.filter { it == "open()" })
@@ -227,11 +227,12 @@ private class AppOnMovies : AppUnderTest {
 
     /** The calls of all models in the order in which they were first seen: each model adds to the end. */
     private val seen = mutableListOf<String>()
-    private val taken = IntArray(3)
+    private val taken = IntArray(4)
 
     override fun calls(): List<String> {
         val sources = listOf(
-            models.liveTvModel.calls, models.moviesModel.calls.map { "MoviesViewModel.$it" }, models.pinModel.calls.map { "PinViewModel.$it" },
+            models.liveTvModel.calls, models.moviesModel.calls.map { "MoviesViewModel.$it" },
+            models.moviePageModel.calls.map { "MoviePageViewModel.$it" }, models.pinModel.calls.map { "PinViewModel.$it" },
         )
         sources.forEachIndexed { index, calls ->
             seen += calls.drop(taken[index])

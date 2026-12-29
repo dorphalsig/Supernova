@@ -26,6 +26,8 @@ import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.tablet.movies.MoviesScreen
+import app.suprnova.tablet.movies.MoviePageScreen
+import app.suprnova.core.screens.MoviePageViewModel
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.screens.FrameRules
 import app.suprnova.core.screens.LiveTvViewModel
@@ -60,6 +62,8 @@ internal class Screens(
     },
     val movies: @Composable (MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, movie, menu, back -> MoviesScreen(model, movie, menu, back) },
+    val moviePage: @Composable (MoviePageViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
+        { model, player, back -> MoviePageScreen(model, player, back) },
     val schedule: @Composable (ScheduleViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> ScheduleScreen(model, player, back) },
     val player: @Composable (PlayerViewModel, Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) -> Unit =
@@ -167,7 +171,12 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                         }
                     }
                 }
-                composable(Page.MOVIE_PAGE) { PageBox(Page.MOVIE_PAGE) { NotBuilt() } }
+                composable(Page.MOVIE_PAGE) {
+                    val model = models.moviePage()
+                    LaunchedEffect(model) { rules.loadMoviePage(model) }
+                    // The player of a movie comes with a later story.
+                    PageBox(Page.MOVIE_PAGE) { screens.moviePage(model, {}, { pages.back() }) }
+                }
                 composable(Page.SCHEDULE) {
                     val model = models.schedule()
                     LaunchedEffect(model) { rules.loadSchedule(model) }
