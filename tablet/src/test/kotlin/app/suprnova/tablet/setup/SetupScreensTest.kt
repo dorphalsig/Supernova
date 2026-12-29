@@ -452,10 +452,7 @@ class SetupScreensTest : ScreenChecks() {
             val parts = CatalogPart.entries.map { it to failure }.toTypedArray()
             Loading(FakeViewModels().also { it.loadingModel.state.value = loading(*parts, canStart = true) })
         }
-        // S52 moves the login form up for the line about privacy. Until then only the sizes of its parts are compared.
-        val (form, rest) = (frames + others + pins + loading + failed).partition { it.screen == "setup_form" }
-        checkLayout(Device.TABLET, "T48", setOf("setup_form"), form, places = false)
-        checkLayout(Device.TABLET, "T48", rest.map { it.screen }.toSet(), rest)
+        checkLayout(Device.TABLET, "T48", states = frames + others + pins + loading + failed)
     }
 
     /** `AppFrame` with the fakes, brought to the screen and the condition of a row. */
@@ -531,7 +528,6 @@ class SetupScreensTest : ScreenChecks() {
 
     @Test
     fun navigation() {
-        // S52 takes the notice about pictures away and with it the call of this row.
-        checkNavigation(Device.TABLET, "T48", only = { it.id != "N042" }) { Frame() }
+        checkNavigation(Device.TABLET, "T48") { Frame() }
     }
 }

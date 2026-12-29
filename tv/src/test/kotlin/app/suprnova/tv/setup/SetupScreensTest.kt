@@ -357,7 +357,6 @@ class SetupScreensTest : ScreenChecks() {
 
     @Test
     fun navigation() {
-        // S52 takes the notice about pictures away and with it the call of this row.
-        checkNavigation(Device.TV, "T37", only = { it.id != "N041" }) { Frame() }
+        checkNavigation(Device.TV, "T37") { Frame() }
     }
 }

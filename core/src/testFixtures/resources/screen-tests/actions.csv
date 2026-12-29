@@ -39,8 +39,8 @@ N037,tv,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T37
 N038,tablet,setup_pin_repeat,choose,key_back,,back,ChoosePin,setup_pin,,T48
 N039,tv,setup_pin_repeat,back,,,back,ChoosePin,setup_pin,,T37
 N040,tablet,setup_pin_repeat,back,,,back,ChoosePin,setup_pin,,T48
-N041,tv,loading,choose,start_live_tv,canStart,,,live_tv,,T37
-N042,tablet,loading,choose,start_live_tv,canStart,,,live_tv,,T48
+N041,tv,loading,choose,start_live_tv,canStart,startLiveTv,,live_tv,,T37
+N042,tablet,loading,choose,start_live_tv,canStart,startLiveTv,,live_tv,,T48
 N043,tv,loading,choose,retry,A part failed,retry,Loading,stays,,T37
 N044,tablet,loading,choose,retry,A part failed,retry,Loading,stays,,T48
 N045,tv,loading,back,,First load,,,app_closed,,T37
@@ -486,9 +486,3 @@ N484,tv,movie_player_problem,choose,check_login,LoginUnreadable,"MoviePlayerView
 N485,tablet,movie_player_problem,choose,check_login,LoginUnreadable,"MoviePlayerViewModel.leave, PinViewModel.open",,pin,,S41
 N486,tv,pin_repeat,choose,key_1,"Fourth digit, the same PIN, opened by ""Check login and address""","enter, editAccount(true)",Correct,settings_form,,S41
 N487,tablet,pin_repeat,choose,key_1,"Fourth digit, the same PIN, opened by ""Check login and address""","enter, editAccount(true)",Correct,settings_form,,S41
-N488,tv,setup_form,choose,privacy,,,,setup_privacy,,S52
-N489,tablet,setup_form,choose,privacy,,,,setup_privacy,,S52
-N490,tv,setup_privacy,choose,back,,,,setup_form,,S52
-N491,tablet,setup_privacy,choose,back,,,,setup_form,,S52
-N492,tv,setup_privacy,back,,,,,setup_form,,S52
-N493,tablet,setup_privacy,back,,,,,setup_form,,S52

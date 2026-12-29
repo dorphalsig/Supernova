@@ -61,9 +61,11 @@ class MoviePageTest : TvAppTest() {
         repeat(to % COLUMNS) { press(KeyEvent.KEYCODE_DPAD_RIGHT) }
     }
 
-    /** The long plot has the focus, shows three lines and all of it after OK. */
+    /** Up from Play leads to the long plot. It shows three lines and all of it after OK. */
     private fun showAllOfThePlot() {
         fun height() = focused()?.let { node -> Rect().also(node::getBoundsInScreen).height() } ?: 0
+        waitForFocus("Play") { text(R.string.common_play) in it.texts() }
+        press(KeyEvent.KEYCODE_DPAD_UP)
         waitForFocus("the plot") { node -> node.texts().any { it.startsWith(LONG_PLOT_START) && it.endsWith(LONG_PLOT_END) } }
         val short = height()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
