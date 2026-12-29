@@ -2,6 +2,8 @@ package app.suprnova.tv.setup
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -18,22 +20,28 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -64,6 +72,8 @@ import app.suprnova.tv.frame.NumberPad
 import app.suprnova.tv.frame.PIN_LENGTH
 import app.suprnova.tv.frame.PadKey
 import app.suprnova.tv.frame.PinBoxes
+import app.suprnova.tv.frame.onKey
+import kotlinx.coroutines.launch
 
 /** The text that the frames show in an empty address field. It is only drawn, the view model keeps the field empty. */
 private const val ADDRESS_START = "http://"
@@ -101,65 +111,167 @@ private fun MemoryNotice(onContinue: () -> Unit) {
 
 @Composable
 private fun LoginForm(model: SetupViewModel, form: SetupState.Form) {
+    var privacy by rememberSaveable { mutableStateOf(false) }
+    // Back from the page, the focus is on "Privacy" again and not on the address.
+    var returned by remember { mutableStateOf(false) }
+    if (privacy) {
+        PrivacyPage {
+            privacy = false
+            returned = true
+        }
+        return
+    }
     BackHandler(enabled = form.checking) { model.back() }
+    val privacyButton = remember { FocusRequester() }
+    // The part of the form that had the focus last, where Right from "Privacy" goes.
+    val last = remember { mutableStateOf<FocusRequester?>(null) }
     Box(Modifier.testTag("screen:setup_form").fillMaxSize()) {
-        PrivacyNotice(Modifier.padding(start = 48.dp, top = 30.dp).width(350.dp))
-        FormColumn(model, form, Modifier.offset(x = 472.dp).width(440.dp).verticalScroll(rememberScrollState()).padding(top = 28.dp, bottom = 10.dp))
+        Welcome(Modifier.padding(start = 48.dp, top = 30.dp).width(350.dp), privacyButton, last) { privacy = true }
+        FormColumn(model, form, privacyButton.takeIf { returned }, last, Modifier.offset(x = 472.dp).width(440.dp))
     }
 }
 
+/** The title, the line about privacy and the button to the page that says more. */
 @Composable
-private fun PrivacyNotice(modifier: Modifier) {
+private fun Welcome(modifier: Modifier, button: FocusRequester, last: State<FocusRequester?>, onPrivacy: () -> Unit) {
     Column(modifier) {
         Text(stringResource(R.string.setup_welcome), Modifier.testTag("title"), style = AppText.Title, color = AppColors.Text)
         Spacer(Modifier.height(12.dp))
         Text(stringResource(R.string.setup_privacy_line), Modifier.testTag("privacy_line"), style = AppText.Body, color = AppColors.SecondText)
+        Spacer(Modifier.height(12.dp))
+        AppButton(
+            stringResource(R.string.setup_privacy), onPrivacy,
+            Modifier.testTag("privacy").focusRequester(button).onPreviewKeyEvent {
+                val back = last.value
+                if (it.key != Key.DirectionRight || back == null) return@onPreviewKeyEvent false
+                if (it.type == KeyEventType.KeyDown) back.requestFocus()
+                true
+            },
+            startPadding = 12.dp,
+        )
     }
 }
 
+/**
+ * The Privacy page, frame 15p: each service that the app uses, what it is for and what it gets. [onBack] is called for the
+ * button and for Back.
+ */
 @Composable
-private fun FormColumn(model: SetupViewModel, form: SetupState.Form, modifier: Modifier) {
+internal fun PrivacyPage(onBack: () -> Unit) {
+    BackHandler { onBack() }
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    var height by remember { mutableIntStateOf(0) }
+    fun scrollBy(pages: Float) {
+        scope.launch { scroll.animateScrollBy(pages * height) }
+    }
+    Column(Modifier.testTag("screen:setup_privacy").fillMaxSize().padding(start = 48.dp, top = 30.dp, bottom = 30.dp)) {
+        // In English all of it fits. A longer language scrolls with Up and Down, and "Back" stays in place below.
+        Column(Modifier.weight(1f, fill = false).onSizeChanged { height = it.height }.verticalScroll(scroll)) {
+            Text(stringResource(R.string.setup_privacy), Modifier.testTag("title"), style = AppText.Title, color = AppColors.Text)
+            Spacer(Modifier.height(16.dp))
+            Column(Modifier.width(760.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                PrivacyPoint("text_1", R.string.setup_privacy_device_title, R.string.setup_privacy_device_text)
+                PrivacyPoint("text_2", R.string.setup_privacy_provider_title, R.string.setup_privacy_provider_text)
+                PrivacyPoint("text_3", R.string.setup_privacy_guides_title, R.string.setup_privacy_guides_text)
+                PrivacyPoint("text_4", R.string.setup_privacy_list_title, R.string.setup_privacy_list_text)
+                Text(
+                    stringResource(R.string.setup_privacy_address_note), Modifier.testTag("address_note").fillMaxWidth(),
+                    style = AppText.Body, color = AppColors.SecondText,
+                )
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        AppButton(
+            stringResource(R.string.common_back), onBack,
+            Modifier.testTag("back").focusRequester(focus)
+                .onKey(Key.DirectionUp) { scrollBy(-0.5f) }.onKey(Key.DirectionDown) { scrollBy(0.5f) },
+            startPadding = 12.dp,
+        )
+    }
+}
+
+/** One paragraph of the page. [tag] names its heading. */
+@Composable
+private fun PrivacyPoint(tag: String, title: Int, text: Int) {
+    Column {
+        Text(stringResource(title), Modifier.testTag(tag), style = AppText.Row.copy(lineHeight = 20.sp), color = AppColors.Text)
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(text), style = AppText.Body, color = AppColors.SecondText)
+    }
+}
+
+/** The fields and buttons of the form. [returnTo] gets the first focus instead of the first address, if it is given. */
+@Composable
+private fun FormColumn(
+    model: SetupViewModel, form: SetupState.Form, returnTo: FocusRequester?, last: MutableState<FocusRequester?>, modifier: Modifier,
+) {
     val firstAddress = remember { FocusRequester() }
     val continueButton = remember { FocusRequester() }
     var addresses by remember { mutableIntStateOf(form.addresses.size) }
-    LaunchedEffect(Unit) { (if (form.checking) continueButton else firstAddress).requestFocus() }
+    LaunchedEffect(Unit) {
+        // After the page, the parts of the form are new ones.
+        if (returnTo != null) last.value = firstAddress
+        (returnTo ?: if (form.checking) continueButton else firstAddress).requestFocus()
+    }
     // The fields are off during the check, so the focus must not stay on one.
-    LaunchedEffect(form.checking) { if (form.checking) continueButton.requestFocus() }
+    LaunchedEffect(form.checking) { if (form.checking && returnTo == null) continueButton.requestFocus() }
     // The button that removed an address is gone, or stands at another address now.
     LaunchedEffect(form.addresses.size) {
         if (form.addresses.size < addresses) firstAddress.requestFocus()
         addresses = form.addresses.size
     }
 
-    Column(modifier) {
+    val focus = LocalFocusManager.current
+    // Left leads out of the form to "Privacy", from a field too, and does not only move the cursor. From a button that
+    // removes an address it leads to that address.
+    val toPrivacy = Modifier.onPreviewKeyEvent {
+        if (it.key != Key.DirectionLeft) return@onPreviewKeyEvent false
+        if (it.type == KeyEventType.KeyDown) focus.moveFocus(FocusDirection.Left)
+        true
+    }
+    Column(
+        modifier.then(toPrivacy)
+            .verticalScroll(rememberScrollState()).padding(top = 28.dp, bottom = 10.dp),
+    ) {
         form.addresses.forEachIndexed { index, field ->
             if (index > 0) Spacer(Modifier.height(8.dp))
             // A new field after a removed one, so that no typed text moves to another address.
             key(form.addresses.size, index) {
-                Address(model, form, index, field, if (index == 0) Modifier.focusRequester(firstAddress) else Modifier)
+                val first = if (index == 0) Modifier.focusRequester(firstAddress) else Modifier
+                Address(model, form, index, field, first.remembered(last))
             }
         }
         Spacer(Modifier.height(8.dp))
-        AppButton(stringResource(R.string.common_add_address), model::addAddress, Modifier.testTag("add_address"), AppIcons.Add)
+        AppButton(stringResource(R.string.common_add_address), model::addAddress, Modifier.testTag("add_address").remembered(last), AppIcons.Add)
         Spacer(Modifier.height(12.dp))
-        FormField(R.string.common_username, form.username, model::setUsername, "username", form.checking)
+        FormField(R.string.common_username, form.username, model::setUsername, "username", form.checking, Modifier.remembered(last))
         Spacer(Modifier.height(12.dp))
-        FormField(R.string.common_password, form.password, model::setPassword, "password", form.checking, password = true)
+        FormField(R.string.common_password, form.password, model::setPassword, "password", form.checking, Modifier.remembered(last), password = true)
         Spacer(Modifier.height(12.dp))
-        FormField(R.string.setup_account_name, form.accountName, model::setAccountName, "account_name", form.checking)
+        FormField(R.string.setup_account_name, form.accountName, model::setAccountName, "account_name", form.checking, Modifier.remembered(last))
         form.message?.let {
             Spacer(Modifier.height(8.dp))
             Text(textOf(it), Modifier.testTag("message").fillMaxWidth(), style = AppText.Small, color = AppColors.Error)
         }
         Spacer(Modifier.height(if (form.message == null) 20.dp else 8.dp))
         Row {
-            AppButton(stringResource(R.string.common_continue), model::submit, Modifier.testTag("continue").focusRequester(continueButton), AppIcons.Check)
+            AppButton(stringResource(R.string.common_continue), model::submit, Modifier.testTag("continue").focusRequester(continueButton).remembered(last), AppIcons.Check)
             if (form.checking) {
                 Spacer(Modifier.width(16.dp))
                 Progress(Modifier.padding(top = 10.dp))
             }
         }
     }
+}
+
+/** Notes in [last] that this part had the focus. */
+@Composable
+private fun Modifier.remembered(last: MutableState<FocusRequester?>): Modifier {
+    val requester = remember { FocusRequester() }
+    return focusRequester(requester).onFocusChanged { if (it.hasFocus) last.value = requester }
 }
 
 @Composable
@@ -201,10 +313,11 @@ private fun Address(model: SetupViewModel, form: SetupState.Form, index: Int, fi
 
 @Composable
 private fun FormField(
-    label: Int, field: Field, onChange: (String) -> Unit, tag: String, checking: Boolean, password: Boolean = false,
+    label: Int, field: Field, onChange: (String) -> Unit, tag: String, checking: Boolean, modifier: Modifier,
+    password: Boolean = false,
 ) {
     AppTextField(
-        stringResource(label), field.text, onChange, Modifier.testTag(tag), password = password,
+        stringResource(label), field.text, onChange, modifier.testTag(tag), password = password,
         error = field.error?.let { textOf(it) }, marked = field.marked, enabled = !checking,
     )
 }

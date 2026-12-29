@@ -82,12 +82,17 @@ abstract class TvAppTest {
 
     // The steps of the person
 
-    /** The login, the PIN and the first load, up to the list of the channels. */
-    protected fun setUp() {
+    /**
+     * The login, the PIN and the first load, up to the list of the channels.
+     *
+     * @param withAddress what the person does after typing the address. It must leave the focus on that field
+     */
+    protected fun setUp(withAddress: () -> Unit = {}) {
         waitFor("the login or the notice about memory") { sees(R.string.setup_welcome) || sees(R.string.setup_low_memory_title) }
         if (sees(R.string.setup_low_memory_title)) press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitForFocus("the address") { it.isEditable }
         type(provider.address)
+        withAddress()
         moveDownTo(R.string.common_username)
         type(FakeProvider.USER)
         moveDownTo(R.string.common_password)

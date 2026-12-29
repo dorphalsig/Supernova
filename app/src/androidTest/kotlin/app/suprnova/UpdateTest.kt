@@ -32,6 +32,7 @@ class UpdateTest : TabletAppTest(installedPort = portOfTheSetUp()) {
         waitFor("Live TV without a login or a PIN", LONG) {
             assertFalse("The app asks for the login", sees(R.string.setup_welcome))
             assertFalse("The app asks for a new PIN", sees(R.string.setup_choose_pin_title))
+            assertFalse("The app shows the loading screen", sees(R.string.loading_title))
             channel()() != null
         }
         Log.i("TestResult", "Opened on Live TV with version ${AppDatabase.VERSION} of the database")

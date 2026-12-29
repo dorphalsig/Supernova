@@ -13,6 +13,7 @@ import app.suprnova.core.R
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ListType
 import app.suprnova.core.common.ProfileId
+import app.suprnova.core.common.SettingName
 import app.suprnova.core.common.Written
 import app.suprnova.core.storage.AppDatabase
 import java.io.File
@@ -49,6 +50,9 @@ class UpdateSetUpTest : TabletAppTest() {
         waitFor("the movies of the provider", LONG) {
             runBlocking { graph.catalogStore.listState(AccountId(1), ListType.MOVIE).lastComplete != null }
         }
+        // As after a setup whose loading screen was left without its button, which the versions before S52 then showed at
+        // each start. Named by its text, because this file is also compiled with the newer version, which has no such setting.
+        assertTrue(runBlocking { graph.settings.set(enumValueOf<SettingName>("PICTURE_NOTICE_SEEN"), "0") } is Written.Ok)
         updatePortFile().writeText("${provider.port}")
         Log.i("TestResult", "Set up with version ${AppDatabase.VERSION} of the database")
     }
