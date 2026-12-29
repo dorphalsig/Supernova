@@ -9,6 +9,7 @@ import app.suprnova.core.common.TitleId
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.profiles.Purpose
 import app.suprnova.core.storage.OpenList
+import app.suprnova.core.sync.CatalogPart
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -75,6 +76,14 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
 
     /** The catalog is loaded far enough: Live TV, as the only screen. */
     fun loadingFinished() = pages.only(Page.LIVE_TV)
+
+    /** [part] is the first one with something to show, so the user need not wait on the loading screen. Series has no page yet. */
+    fun partIsReady(part: CatalogPart) {
+        if (pages.current != Page.LOADING) return
+        log.info("The first part that is ready opens: {}", part)
+        loadingFinished()
+        if (part == CatalogPart.MOVIES) openMovies(liveTv = null)
+    }
 
     /**
      * Movies was chosen in the menu: the channel stops and the page stands directly on top of Live TV. While Movies stands,

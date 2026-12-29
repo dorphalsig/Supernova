@@ -34,6 +34,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -168,6 +169,49 @@ class RealAppAndLoadingViewModelTest {
         model.startLiveTv()
         runCurrent()
         assertTrue("pictureNoticeSeen" in calls.names())
+    }
+
+    private fun TestScope.moviesStored(count: Int) {
+        status.value = status(mapOf(CatalogPart.MOVIES to PartState.Loading(count)))
+        runCurrent()
+    }
+
+    private fun TestScope.channelsSorted() {
+        topics.value = listOf(TopicRow(ChannelList.All(emptyList()), 12))
+        runCurrent()
+    }
+
+    @Test fun theFirstPartWithSomethingToShowOpensByItself() = loading { model ->
+        moviesStored(0)
+        assertNull(model.state.value.opens)
+        moviesStored(500)
+        assertEquals(CatalogPart.MOVIES, model.state.value.opens)
+        channelsSorted()
+        assertEquals("the page that opens does not change", CatalogPart.MOVIES, model.state.value.opens)
+    }
+
+    @Test fun sortedChannelsOpenIfTheyAreFirst() = loading { model ->
+        channelsSorted()
+        moviesStored(500)
+        assertEquals(CatalogPart.CHANNELS, model.state.value.opens)
+    }
+
+    @Test fun nothingOpensByItselfForAUserWhoLooksAtTheProgress() {
+        topics.value = listOf(TopicRow(ChannelList.All(emptyList()), 12))
+        loading { model ->
+            moviesStored(500)
+            assertNull(model.state.value.opens)
+        }
+    }
+
+    @Test fun whoWaitsForTheChannelsIsNotLedToMoviesThatWereThereBefore() {
+        status.value = status(mapOf(CatalogPart.MOVIES to PartState.Loading(500)))
+        loading { model ->
+            moviesStored(1_000)
+            assertNull(model.state.value.opens)
+            channelsSorted()
+            assertEquals(CatalogPart.CHANNELS, model.state.value.opens)
+        }
     }
 
     @Test fun retryLoadsThePartAgain() = loading { model ->

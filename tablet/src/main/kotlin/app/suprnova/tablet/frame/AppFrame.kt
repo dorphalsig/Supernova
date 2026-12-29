@@ -125,7 +125,10 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                     PageBox(Page.SETUP) { screens.setup(models.setup()) { rules.setupFinished() } }
                 }
                 composable(Page.LOADING) {
-                    PageBox(Page.LOADING) { screens.loading(models.loading()) { rules.loadingFinished() } }
+                    val model = models.loading()
+                    val opens = model.state.collectAsStateWithLifecycle().value.opens
+                    LaunchedEffect(opens) { opens?.let(rules::partIsReady) }
+                    PageBox(Page.LOADING) { screens.loading(model) { rules.loadingFinished() } }
                 }
                 composable(Page.LIVE_TV) {
                     val model = models.liveTv()

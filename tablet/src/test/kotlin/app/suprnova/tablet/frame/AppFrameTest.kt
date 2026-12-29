@@ -36,6 +36,8 @@ import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
 import app.suprnova.core.storage.PlayableChannel
+import app.suprnova.core.sync.CatalogPart
+import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -113,6 +115,15 @@ class AppFrameTest {
         run(loadingDone)
         assertPage("live_tv")
         assertEquals(listOf("firstContentShown()"), models.appModel.calls)
+    }
+
+    @Test
+    fun theFirstPartThatIsReadyOpensByItself() {
+        show(StartScreen.LOADING)
+        run { models.loadingModel.state.update { it.copy(opens = CatalogPart.MOVIES) } }
+        assertPage("movies")
+        back()
+        assertPage("live_tv")
     }
 
     @Test

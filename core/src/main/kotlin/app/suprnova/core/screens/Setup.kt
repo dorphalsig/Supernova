@@ -38,4 +38,6 @@ interface LoadingViewModel {
     fun startLiveTv()                          // also counts as having seen the notice about pictures
 }
 
-data class LoadingState(val parts: Map<CatalogPart, PartState>, val canStart: Boolean, val pictureHosts: List<String>, val waitsForPlayback: Boolean)
+/** [opens]: the first part that got something to show while this screen stands. Its page opens by itself. */
+data class LoadingState(val parts: Map<CatalogPart, PartState>, val canStart: Boolean, val pictureHosts: List<String>, val waitsForPlayback: Boolean,
+                        val opens: CatalogPart? = null)

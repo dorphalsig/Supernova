@@ -12,6 +12,7 @@ import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
 import app.suprnova.core.storage.PlayableChannel
+import app.suprnova.core.sync.CatalogPart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -208,5 +209,20 @@ class FrameRulesTest {
         rules().reloadFromSettings(settings)
         assertEquals(listOf("leave()"), settings.calls)
         assertStack(Page.LIVE_TV, Page.LOADING)
+    }
+
+    @Test
+    fun theFirstPartThatIsReadyOpensItsPageOverLiveTv() {
+        for ((part, pages) in listOf(
+            CatalogPart.CHANNELS to listOf(Page.LIVE_TV), CatalogPart.MOVIES to listOf(Page.LIVE_TV, Page.MOVIES),
+        )) {
+            stack.only(Page.LOADING)
+            rules().partIsReady(part)
+            assertEquals(part.name, pages, stack.pages)
+        }
+        // The user has gone on in the meantime.
+        stack.open(Page.MOVIE_PAGE)
+        rules().partIsReady(CatalogPart.CHANNELS)
+        assertStack(Page.LIVE_TV, Page.MOVIES, Page.MOVIE_PAGE)
     }
 }
