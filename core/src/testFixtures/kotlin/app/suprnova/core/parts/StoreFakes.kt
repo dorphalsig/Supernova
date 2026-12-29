@@ -4,6 +4,9 @@ import app.suprnova.core.common.AccountFacts
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.MovieStore
+import app.suprnova.core.storage.DetailsStore
+import app.suprnova.core.storage.StoredDetails
+import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.storage.MovieRows
 import app.suprnova.core.storage.MovieKey
 import app.suprnova.core.storage.MovieCard
@@ -47,6 +50,12 @@ class FakeMovieStore(val calls: Calls = Calls()) : MovieStore {
         calls.answer("newest", filter, account, language, after, limit)
     override suspend fun languages(filter: Filter, account: AccountId): List<String> = calls.answer("languages", filter, account)
     override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = calls.answer("movie", filter, movie)
+}
+
+class FakeDetailsStore(val calls: Calls = Calls()) : DetailsStore {
+    override suspend fun details(movie: MovieId): StoredDetails? = calls.answer("details", movie)
+    override suspend fun saveDetails(movie: MovieId, details: MovieDetails, at: Long): Written<Unit> =
+        calls.answer("saveDetails", movie, details, at)
 }
 
 class FakeAccountStore(val calls: Calls = Calls()) : AccountStore {

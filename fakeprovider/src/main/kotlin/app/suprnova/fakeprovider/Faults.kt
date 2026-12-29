@@ -1,7 +1,7 @@
 package app.suprnova.fakeprovider
 
 /** The requests a fault can be limited to. PICTURE is only hit if it is named. */
-enum class Endpoint { LOGIN, CATEGORIES, LIVE, MOVIES, SERIES, SHORT_GUIDE, GUIDE, STREAM, PICTURE }
+enum class Endpoint { LOGIN, CATEGORIES, LIVE, MOVIES, SERIES, SHORT_GUIDE, GUIDE, STREAM, PICTURE, DETAILS }
 
 /** What the fake does instead of answering well. */
 sealed interface Fault {
@@ -39,7 +39,7 @@ sealed interface Fault {
     data class Slow(val millis: Long) : Fault
 }
 
-/** A fault that is switched on. [id] is a channel or category, [times] the requests left to hit. */
+/** A fault that is switched on. [id] is a channel, category or movie, [times] the requests left to hit. */
 internal class Active(val fault: Fault, val endpoints: Set<Endpoint>, val id: String?, var times: Int?) {
     fun hits(endpoint: Endpoint, requestId: String?): Boolean =
         (if (endpoints.isEmpty()) endpoint != Endpoint.PICTURE else endpoint in endpoints) &&

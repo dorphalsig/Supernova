@@ -4,6 +4,7 @@ import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.CategoryEntry
 import app.suprnova.core.common.GuideEntry
 import app.suprnova.core.common.ListType
+import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.ProviderEntry
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.StreamFormat
@@ -20,6 +21,9 @@ interface XcApi {
     suspend fun guideFile(permit: Permit, account: AccountId, target: File): ListResult<Unit>
     suspend fun shortGuide(permit: Permit, account: AccountId, channel: Long, limit: Int): ListResult<List<GuideEntry>>
     suspend fun liveAddress(account: AccountId, channel: Long, server: ServerAddress, format: StreamFormat): StreamAddress?   // null: login unreadable
+
+    /** The details of the movie with the provider's number [movie]. A provider without details gives empty fields. */
+    suspend fun movieDetails(permit: Permit, account: AccountId, movie: Long): ListResult<MovieDetails>
 }
 
 class StreamAddress(val url: HttpUrl, val isHls: Boolean) { override fun toString() = "stream" }

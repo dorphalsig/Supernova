@@ -72,6 +72,51 @@ internal object Catalog {
         )
     }
 
+    /**
+     * The details of the movie [id]. Most movies have every field. These differ: [NO_PLOT], [NO_DETAILS], [NO_CAST],
+     * [LENGTH_IN_MINUTES] and [WRONG_TYPE]. An unknown movie has no details.
+     */
+    fun details(base: String, id: Int): Map<String, Any?> {
+        val i = id - 1000
+        if (i !in 0 until 16 || id == NO_DETAILS) return mapOf("info" to emptyList<Any>())
+        val year = 1990 + i
+        val plot = if (id != EVERY_FIELD) "An invented story about a lantern keeper." else LONG_PLOT
+        val cast = "Ada Sample, Ben Example, Cleo Placeholder"
+        val info = linkedMapOf<String, Any?>(
+            "plot" to plot, "description" to plot, "cast" to cast, "actors" to cast, "genre" to "Drama, Adventure",
+            "releasedate" to "$year-03-14", "rating" to 7.4, "duration" to "01:52:30", "duration_secs" to 6750,
+            "movie_image" to "$base/logo/m$i.png", "cover_big" to "$base/logo/m$i.png",
+            "backdrop_path" to listOf("$base/logo/b$i.png"),
+        )
+        when (id) {
+            NO_PLOT -> { info.remove("plot"); info.remove("description") }
+            NO_CAST -> { info.remove("cast"); info.remove("actors") }
+            // As some providers: no duration, and minutes where seconds belong.
+            LENGTH_IN_MINUTES -> { info.remove("duration"); info["duration_secs"] = 86 }
+            WRONG_TYPE -> { info["plot"] = listOf("not a text"); info.remove("description"); info["rating"] = "good" }
+        }
+        // The addresses hold the login, as with real providers. The app must not keep them.
+        val data = mapOf(
+            "stream_id" to id, "container_extension" to "mkv",
+            "direct_source" to "$base/movie/${FakeProvider.USER}/${FakeProvider.PASSWORD}/$id.mkv",
+        )
+        return mapOf("info" to info, "movie_data" to data)
+    }
+
+    const val EVERY_FIELD = 1015
+    const val NO_PLOT = 1013
+    const val NO_DETAILS = 1011
+    const val NO_CAST = 1009
+    const val LENGTH_IN_MINUTES = 1007
+    const val WRONG_TYPE = 1005
+
+    private const val LONG_PLOT = "In a harbor town that the maps forgot, a young lantern keeper finds a sealed letter " +
+        "from her grandfather. It names a ship that never arrived and a night that nobody will talk about. " +
+        "With a stubborn ferryman and a retired teacher she follows the letter from the quay to the old " +
+        "lighthouse and on into the mountains. Every witness remembers that winter in another way. " +
+        "When the first storm of the year closes the pass, she has to choose between the answer she came " +
+        "for and the people who helped her find it. Back in town, the lanterns are lit one last time."
+
     fun series(base: String): List<Map<String, Any>> = (0 until 8).map { i ->
         mapOf(
             "num" to i + 1, "name" to "Sample Series ${i + 1}", "series_id" to 2000 + i, "cover" to "$base/logo/s$i.png",

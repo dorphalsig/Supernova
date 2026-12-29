@@ -46,6 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun hostDao(): HostDao
     abstract fun pictureDao(): PictureDao
     abstract fun movieDao(): MovieDao
+    abstract fun detailsDao(): DetailsDao
     abstract fun cleanupDao(): CleanupDao
 
     /**

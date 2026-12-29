@@ -64,6 +64,10 @@ data class CountryState(val code: String, val name: String)                // IS
 
 data class LogoSource(val account: AccountId, val provider: String?, val iptvOrg: String?, val letters: String)
 
+/** What the provider tells about one movie. Every field may be missing. The addresses have marks, see `Addresses`. */
+data class MovieDetails(val plot: String?, val cast: String?, val genre: String?, val year: Int?, val rating: Double?, val seconds: Int?,
+                        val picture: String?, val backdrop: String?, val extension: String?)
+
 data class PosterSource(val account: AccountId, val address: String?, val title: String)       // address with marks
 
 data class GuideEntry(val xmltvId: String, val start: Long, val stop: Long, val title: String, val description: String,

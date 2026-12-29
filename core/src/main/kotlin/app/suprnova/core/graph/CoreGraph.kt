@@ -16,6 +16,7 @@ import app.suprnova.core.connections.Connections
 import app.suprnova.core.guide.GuideRulesMaker
 import app.suprnova.core.hosts.Clients
 import app.suprnova.core.hosts.HostList
+import app.suprnova.core.images.Backdrop
 import app.suprnova.core.images.ChannelLogo
 import app.suprnova.core.images.Poster
 import app.suprnova.core.images.pictureLoader
@@ -46,6 +47,7 @@ import app.suprnova.core.storage.AccountStore
 import app.suprnova.core.storage.AppDatabase
 import app.suprnova.core.storage.CatalogStore
 import app.suprnova.core.storage.Cleanup
+import app.suprnova.core.storage.DetailsStore
 import app.suprnova.core.storage.GuideChoiceStore
 import app.suprnova.core.storage.GuideStore
 import app.suprnova.core.storage.HostStore
@@ -84,6 +86,7 @@ interface AppParts {
     val videoArea: VideoArea
     val channelLogo: ChannelLogo
     val poster: Poster
+    val backdrop: Backdrop
 }
 
 /**
@@ -141,6 +144,7 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     val movieLanguages: MovieLanguages by lazy { movieLanguagesPart(this) }
     val catalogStore: CatalogStore by lazy { catalogStorePart(this) }
     val movieStore: MovieStore by lazy { movieStorePart(this) }
+    val detailsStore: DetailsStore by lazy { detailsStorePart(this) }
     val titleStore: TitleStore by lazy { titleStorePart(this) }
     val guideStore: GuideStore by lazy { guideStorePart(this) }
     val guideChoiceStore: GuideChoiceStore by lazy { guideChoiceStorePart(this) }
@@ -164,6 +168,7 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     override val videoArea: VideoArea by lazy { videoAreaPart(this) }
     override val channelLogo: ChannelLogo by lazy { channelLogoPart(this) }
     override val poster: Poster by lazy { posterPart(this) }
+    override val backdrop: Backdrop by lazy { backdropPart(this) }
 
     /** Holds the caches of the pictures. */
     val pictureLoader: ImageLoader by lazy { pictureLoader(context) }
