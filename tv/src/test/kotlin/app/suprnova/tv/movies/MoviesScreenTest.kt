@@ -37,6 +37,14 @@ import app.suprnova.core.checks.ScreenState
 import app.suprnova.core.checks.checkLayout
 import app.suprnova.core.checks.checkNavigation
 import app.suprnova.core.common.MovieId
+import android.content.pm.PackageManager
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import app.suprnova.core.checks.LONG_NAME
+import app.suprnova.core.storage.MovieInProgress
+import app.suprnova.core.storage.Place
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LocalVideoArea
@@ -59,6 +67,15 @@ private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
 }
 
 private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null)
+
+/** [count] movies of "Continue watching", numbered from 201, half watched. */
+private fun inProgress(vararg numbers: Int = intArrayOf(1, 2, 3)): List<MovieInProgress> {
+    val first = ExampleStates.inProgress.first()
+    return numbers.map {
+        val card = first.card.copy(movie = MovieId(200L + it), name = first.card.name.copy(title = "Started $it"))
+        first.copy(card = card)
+    }
+}
 
 /** The presses before which a page arrives: some rows late, one row late, and two pages at once. */
 private val PAGE_AT = setOf(14, 21, 35, 36)
@@ -120,6 +137,145 @@ class MoviesScreenTest : ScreenChecks() {
         checkLayout(Device.TV, "S05", states = listOf(wall))
         val list = ScreenState("10c", "movie_languages", longNames = null, open = { choose("language") }) { Screen(models) }
         checkLayout(Device.TV, "S09", states = listOf(wall, list))
+    }
+
+    /** As on a TV, where the focused card is scrolled towards the upper third, so that the rows around it are there. */
+    private fun asOnTv() = shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+
+    private fun ComposeUiTest.onRail(number: Int) = onNodeWithTag("continue_$number").assertIsFocused().assertIsDisplayed()
+
+    private fun ComposeUiTest.set(models: FakeViewModels, state: MoviesState) {
+        models.moviesModel.state.value = state
+        waitForIdle()
+    }
+
+    @Test
+    fun continueWatchingIsThatOfTheFrameAlsoWithLongTitlesAndWithoutALength() {
+        val models = FakeViewModels().also { ExampleStates.frames.getValue("10").setUp(it) }
+        val long = FakeViewModels().also { ExampleStates.frames.getValue("10").setUp(it) }
+        val state = long.moviesModel.state.value
+        long.moviesModel.state.value = state.copy(
+            continueWatching = state.continueWatching.map {
+                it.copy(card = it.card.copy(name = it.card.name.copy(title = LONG_NAME)), place = Place(60_000, 0))
+            },
+        )
+        checkLayout(Device.TV, "S08", screens = setOf("movies"), states = listOf(ScreenState("10", "movies", longNames = { Screen(long) }) { Screen(models) }))
+        checkNavigation(Device.TV, "S08", screens = setOf("movies")) { AppOnMovies() }
+    }
+
+    @Test
+    fun theFocusBeginsOnContinueWatchingAndTheKeysLeadThroughThePage() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        val models = FakeViewModels().also { it.moviesModel.state.value = inLanguages(20).copy(continueWatching = inProgress()) }
+        var menus = 0
+        var left = 0
+        setContent {
+            AtTvSize { MoviesScreen(models.moviesModel, models.features, {}, {}, { menus++ }, { left++ }) }
+        }
+        waitForIdle()
+        onRail(1)
+        press(Key.DirectionRight, 5)
+        onRail(3)
+        back()
+        onRail(1)
+        press(Key.DirectionDown)
+        focusedOn(1)
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, 2)
+        press(Key.DirectionUp, 2)
+        focusedOn(2)
+        press(Key.DirectionUp)
+        onRail(1)
+        onNodeWithTag("continue_title").assertIsDisplayed()
+        press(Key.DirectionUp)
+        focused("language")
+        press(Key.DirectionDown)
+        onRail(1)
+        press(Key.DirectionLeft)
+        assertEquals(1, menus)
+        // Back goes from a movie of the wall to the first card of the page, and from there leaves.
+        press(Key.DirectionDown)
+        back()
+        onRail(1)
+        assertEquals(0, left)
+        back()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun aMovieThatMovesOrGoesTakesTheFocusAlongAndTheLastOneLeavesItOnTheWall() = runComposeUiTest {
+        asOnTv()
+        val state = wall(10).copy(continueWatching = inProgress())
+        val models = FakeViewModels().also { it.moviesModel.state.value = state }
+        setContent { Screen(models) }
+        waitForIdle()
+        press(Key.DirectionRight, 2)
+        onRail(3)
+        set(models, state.copy(continueWatching = inProgress(3, 1, 2)))
+        onRail(1)
+        set(models, state.copy(continueWatching = inProgress(1, 2)))
+        onRail(1)
+        press(Key.DirectionRight)
+        set(models, state.copy(continueWatching = inProgress(1)))
+        onRail(1)
+        set(models, state.copy(continueWatching = emptyList()))
+        focusedOn(1)
+    }
+
+    @Test
+    fun continueWatchingThatComesLaterWaitsAboveTheWall() = runComposeUiTest {
+        asOnTv()
+        val state = wall(10)
+        val models = FakeViewModels().also { it.moviesModel.state.value = state }
+        setContent { Screen(models) }
+        waitForIdle()
+        press(Key.DirectionRight)
+        val before = onNodeWithTag("movie_2").getUnclippedBoundsInRoot()
+        set(models, state.copy(continueWatching = inProgress()))
+        focusedOn(2)
+        assertEquals(before, onNodeWithTag("movie_2").getUnclippedBoundsInRoot())
+        press(Key.DirectionUp)
+        onRail(1)
+        press(Key.DirectionDown)
+        focusedOn(2)
+    }
+
+    @Test
+    fun backFromAPageTheFocusIsOnTheSameCardAlsoWhenItMovedOrIsGone() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        val state = wall(10).copy(continueWatching = inProgress())
+        val models = models(state)
+        setContent { Frame(models) }
+        waitForIdle()
+        openMovies()
+        onRail(1)
+        press(Key.DirectionRight, 2)
+        press(Key.DirectionCenter)
+        assertEquals("open(MovieId(value=203))", models.moviePageModel.calls.last())
+        // Watched: it is the first one now.
+        set(models, state.copy(continueWatching = inProgress(3, 1, 2)))
+        back()
+        onRail(1)
+
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        // Watched to the end: the next one took its place.
+        set(models, state.copy(continueWatching = inProgress(3, 2)))
+        back()
+        onRail(2)
+
+        press(Key.DirectionCenter)
+        set(models, state.copy(continueWatching = emptyList()))
+        back()
+        focusedOn(1)
+
+        // From a movie of the wall, the first place of which is saved, back to the same movie.
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        set(models, state)
+        back()
+        focusedOn(2)
+        onNodeWithTag("movie_2").assertIsDisplayed()
     }
 
     @Test

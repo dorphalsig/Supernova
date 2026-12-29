@@ -92,7 +92,11 @@ class HomeScreenTest : ScreenChecks() {
         }.exceptionOrNull() ?: return
         // A long name ends with "…", and no frame of Home shows a channel card, so `layout.csv` has no row for its `may_cut`.
         // Upright the bar stands where the rail was, and `layout.csv` compares the sideways left edges also upright.
-        val expected = Regex("""in `(recent|favorite)_\d+` is cut off|(600x932|800x1252), .*(distance to the left edge|`menu_\w+`: width)""")
+        // Home does not draw "Continue watching" yet. S08 step 2b adds the states of frames T21 and P6 and drops their names here.
+        val expected = Regex(
+            """in `(recent|favorite)_\d+` is cut off|(600x932|800x1252), .*(distance to the left edge|`menu_\w+`: width)""" +
+                """|^(T21|P6) \(home\): no example state$""",
+        )
         val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
         assertEquals("", faults.joinToString("\n"))
     }

@@ -105,7 +105,8 @@ class HomeScreenTest : ScreenChecks() {
             checkLayout(Device.TV, task = null, screens = setOf("home", "home_empty"), states = states)
         }.exceptionOrNull() ?: return
         // A long name ends with "…". No frame of Home shows a channel card, so `layout.csv` has no row for its `may_cut`.
-        val expected = Regex("""in `(recent|favorite)_\d+` is cut off""")
+        // Home does not draw "Continue watching" yet. S08 step 2b adds the state of frame 01c and drops its name here.
+        val expected = Regex("""in `(recent|favorite)_\d+` is cut off|^01c \(home\): no example state$""")
         val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
         assertEquals("", faults.joinToString("\n"))
     }

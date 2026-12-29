@@ -41,7 +41,8 @@ class TabletMoviePlayerTest : TabletAppTest() {
         turn(movie)
 
         tapControl(R.string.common_back)
-        waitFor("the page of the movie") { button(R.string.common_play)() != null && visibleBars() == 2 }
+        // The movie has a saved place now, so "Play" gave way to "Resume" and "Start from the beginning".
+        waitFor("the page of the movie") { button(R.string.movie_page_from_start)() != null && visibleBars() == 2 }
         movie.waitForTheEnd()
         tap(button(R.string.common_back))
         waitFor("the card of $title", LONG) { card(title)() != null }

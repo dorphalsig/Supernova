@@ -58,6 +58,15 @@ fun movieFacts(card: MovieCard, details: MovieDetails?): List<String> {
         .filter { it.isNotBlank() }
 }
 
+/** The time that is left of [place] in hours and minutes, such as "48 min". Null without a length or below half a minute. */
+@Composable
+fun lengthLeft(place: Place): String? =
+    if (place.durationMs <= 0) null else lengthText(((place.durationMs - place.positionMs) / 1000).toInt())
+
+/** The share of the movie before [place], from 0 to 1, for the bar. Null without a length. */
+fun placeShare(place: Place): Float? =
+    if (place.durationMs <= 0) null else (place.positionMs.toFloat() / place.durationMs).coerceIn(0f, 1f)
+
 /** The length in hours and minutes, or null below half a minute. */
 @Composable
 private fun lengthText(seconds: Int): String? {

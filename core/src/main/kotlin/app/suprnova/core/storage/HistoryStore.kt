@@ -3,6 +3,7 @@ package app.suprnova.core.storage
 import app.suprnova.core.catalog.MovieTitles
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.MovieId
+import app.suprnova.core.common.PosterSource
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.common.Written
@@ -29,7 +30,9 @@ interface HistoryStore {
 
 /** Where a movie was left. [durationMs] 0: not known. */
 data class Place(val positionMs: Long, val durationMs: Long)
-data class MovieInProgress(val card: MovieCard, val place: Place)
+
+/** A movie of "Continue watching". [backdrop] is the wide picture of its details, null: none is known and the poster shows. */
+data class MovieInProgress(val card: MovieCard, val place: Place, val backdrop: PosterSource? = null)
 
 private val FROM = Tunables.PLACE_FROM.inWholeMilliseconds
 
@@ -65,11 +68,16 @@ class RealHistoryStore(
     }
 
     override fun continueWatching(filter: Filter, account: AccountId): Flow<List<MovieInProgress>> =
-        database.invalidationTracker.createFlow("history", "saved_entry", "listing", "listing_category", "category").conflate()
+        database.invalidationTracker.createFlow("history", "saved_entry", "listing", "listing_category", "category", "movie_details").conflate()
             .map { dao.inProgress(filter.profile.value, account.value, FROM, filter.showsAdult, Tunables.CONTINUE_MAX) }
             .distinctUntilChanged()
-            .map { rows -> rows.map { MovieInProgress(it.movie.card(titles), placeOf(it.place)) } }
+            .map { rows -> rows.map { inProgress(it) } }
             .flowOn(display)
+
+    private fun inProgress(row: StoredMovieInProgress): MovieInProgress {
+        val card = row.movie.card(titles)
+        return MovieInProgress(card, placeOf(row.place), row.backdrop?.let { card.poster.copy(address = it) })
+    }
 
     private fun placeOf(row: StoredPlace) = Place(row.positionMs, row.durationMs)
 }

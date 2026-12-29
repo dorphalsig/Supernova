@@ -29,8 +29,9 @@ interface HistoryDao {
     suspend fun place(profile: Long, movie: Long, from: Long): StoredPlace?
 
     @Query(
-        """SELECT $MOVIE_COLUMNS, h.position_ms, h.duration_ms FROM history h
+        """SELECT $MOVIE_COLUMNS, h.position_ms, h.duration_ms, d.backdrop FROM history h
            JOIN saved_entry s ON s.id = h.saved_entry_id JOIN listing l ON $SAME_MOVIE
+           LEFT JOIN movie_details d ON d.listing_id = l.id
            WHERE h.profile_id = :profile AND s.account_id = :account AND s.type = 1 AND $IN_PROGRESS AND $MOVIE_VISIBLE
            ORDER BY h.watched_at DESC, s.id DESC LIMIT :limit""",
     )
@@ -42,4 +43,4 @@ data class StoredPlace(
     @ColumnInfo(name = "duration_ms") val durationMs: Long,
 )
 
-data class StoredMovieInProgress(@Embedded val movie: StoredMovie, @Embedded val place: StoredPlace)
+data class StoredMovieInProgress(@Embedded val movie: StoredMovie, @Embedded val place: StoredPlace, val backdrop: String?)

@@ -9,6 +9,7 @@ import app.cash.turbine.test
 import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.MovieId
+import app.suprnova.core.common.PosterSource
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.common.Written
@@ -183,6 +184,20 @@ class HistoryStoreTest {
             assertEquals(half, shown.place)
             save(1, Place(6_000_000, 6_000_000))
             assertEquals(emptyList<MovieInProgress>(), awaitItem())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun theWidePictureIsTheBackdropOfTheDetailsAndFollowsThem() = runBlocking {
+        save(1)
+        store.continueWatching(filter, account).test {
+            assertNull(awaitItem().single().backdrop)
+            val details = "INSERT OR REPLACE INTO movie_details (listing_id, asked_at, backdrop) VALUES"
+            // Written through Room, so that the flow hears of it.
+            data.database.withWriteTransaction { data.execute("$details (1, 100, 'https://pictures.example/wide.jpg')") }
+            val shown = awaitItem().single()
+            assertEquals(PosterSource(account, "https://pictures.example/wide.jpg", "Movie 1"), shown.backdrop)
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -9,6 +9,8 @@ import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.PosterSource
 import app.suprnova.core.catalog.MovieName
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieInProgress
+import app.suprnova.core.storage.Place
 import app.suprnova.core.common.Message
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Quality
@@ -244,6 +246,17 @@ object ExampleStates {
         language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"), problem = null,
     )
 
+    /** The movies of the row "Continue watching" of frames 10 and T9, without pictures. */
+    val inProgress: List<MovieInProgress> = listOf(
+        Triple("Paper Harbor", 99, 51), Triple("Glass Tundra", 100, 30), Triple("The Long Ferry", 110, 85), Triple("Salt Flats", 100, 38),
+    ).mapIndexed { index, (title, minutes, watched) ->
+        val card = MovieCard(MovieId(101L + index), MovieName(title, null, 2025, null), 2025, null, null, PosterSource(ACCOUNT, null, title))
+        MovieInProgress(card, Place(watched * 60_000L, minutes * 60_000L))
+    }
+
+    /** Where the invented movie of the page was left: 48 minutes before its end. */
+    val place = Place(62 * 60_000L, 110 * 60_000L)
+
     /** Home at the first start: no channel was watched yet, and the movies still load. */
     private val homeFirstStart = HomeState(
         HomeState.Content.ROWS, emptyList(), emptyList(),
@@ -335,12 +348,12 @@ object ExampleStates {
         FrameExample("T21b", "home") { setHome(it, homeFirstStart) },
         FrameExample("T21c", "home_empty") { setHome(it, homeNothingLoaded) },
         // Movies
-        FrameExample("10", "movies") { setMovies(it, movieWall) },
-        FrameExample("T9", "movies") { setMovies(it, movieWall) },
+        FrameExample("10", "movies") { setMovies(it, movieWall.copy(continueWatching = inProgress)) },
+        FrameExample("T9", "movies") { setMovies(it, movieWall.copy(continueWatching = inProgress)) },
         // Movie page
-        FrameExample("04", "movie_page") { setMoviePage(it, moviePage(LONG_PLOT)) },
-        FrameExample("T3", "movie_page") { setMoviePage(it, moviePage()) },
-        FrameExample("P2", "movie_page") { setMoviePage(it, moviePage()) },
+        FrameExample("04", "movie_page") { setMoviePage(it, moviePage(LONG_PLOT).copy(place = place)) },
+        FrameExample("T3", "movie_page") { setMoviePage(it, moviePage().copy(place = place)) },
+        FrameExample("P2", "movie_page") { setMoviePage(it, moviePage().copy(place = place)) },
         // Movie player. A drop and a problem have no frame of their own
         FrameExample("12", "movie_player") { setMoviePlayer(it, moviePlayer()) },
         FrameExample("T4", "movie_player") { setMoviePlayer(it, moviePlayer()) },

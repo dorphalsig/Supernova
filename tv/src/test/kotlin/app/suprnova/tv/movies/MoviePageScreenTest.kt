@@ -49,6 +49,7 @@ import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.core.screens.MoviePageState
 import app.suprnova.core.screens.StartScreen
+import app.suprnova.core.storage.Place
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppFrame
 import app.suprnova.tv.frame.AppTheme
@@ -77,6 +78,9 @@ private fun appModels() = FakeViewModels().also {
     ExampleStates.frames.getValue("10").setUp(it)
     ExampleStates.frames.getValue("02d").setUp(it)
     ExampleStates.frames.getValue("04").setUp(it)
+    // The wall without "Continue watching" and a page without a saved place. `theSavedPlace...` has both.
+    it.moviesModel.state.value = it.moviesModel.state.value.copy(continueWatching = emptyList())
+    it.moviePageModel.state.value = it.moviePageModel.state.value.copy(place = null)
 }
 
 @Composable
@@ -113,6 +117,43 @@ class MoviePageScreenTest : ScreenChecks() {
     @Test
     fun playLeadsToThePlayer() {
         checkNavigation(Device.TV, "S07", screens = setOf("movie_page")) { AppOnMoviePage() }
+    }
+
+    @Test
+    fun theButtonsOfASavedPlaceAreThoseOfTheFrame() {
+        val models = FakeViewModels().also { ExampleStates.frames.getValue("04").setUp(it) }
+        checkLayout(Device.TV, "S08", screens = setOf("movie_page"), states = listOf(ScreenState("04", "movie_page", longNames = null) { PageOnly(models) }))
+        checkNavigation(Device.TV, "S08", screens = setOf("movie_page")) { AppOnMoviePage(withPlace = true) }
+    }
+
+    @Test
+    fun aPlaceThatArrivesOrGoesLeavesTheFocusOnTheFirstButton() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = page(example())
+        setContent { PageOnly(models) }
+        waitForIdle()
+        fun show(place: Place?) {
+            models.moviePageModel.state.value = example().copy(place = place)
+            waitForIdle()
+        }
+        onNodeWithTag("play").assertIsFocused()
+        onNodeWithTag("from_start").assertDoesNotExist()
+
+        show(ExampleStates.place)
+        onNodeWithTag("resume").assertIsFocused()
+        assertEquals("Resume  ·  48 min left", textOf("resume"))
+        press(Key.DirectionRight)
+        onNodeWithTag("from_start").assertIsFocused()
+
+        // Watched on: the text follows, and the focus stays.
+        show(Place(100 * 60_000L, 110 * 60_000L))
+        assertEquals("Resume  ·  10 min left", textOf("resume"))
+        onNodeWithTag("from_start").assertIsFocused()
+
+        show(Place(100 * 60_000L, 0))
+        assertEquals("Resume", textOf("resume"))
+
+        show(null)
+        onNodeWithTag("play").assertIsFocused()
     }
 
     @Test
@@ -168,7 +209,7 @@ class MoviePageScreenTest : ScreenChecks() {
 
     @Test
     fun playShowsBeforeTheDetailsAndKeepsTheFocusWhenTheyCome() = runComposeUiTest {
-        val full = ExampleStates.frames.getValue("04").let { frame -> FakeViewModels().also(frame.setUp) }.moviePageModel.state.value
+        val full = appModels().moviePageModel.state.value
         val models = page(full.copy(details = null, reading = true))
         setContent { PageOnly(models) }
         waitForIdle()
@@ -244,8 +285,10 @@ class MoviePageScreenTest : ScreenChecks() {
 }
 
 /** The app on the page of the first movie. */
-private class AppOnMoviePage : AppUnderTest {
-    private val models = appModels()
+private class AppOnMoviePage(withPlace: Boolean = false) : AppUnderTest {
+    private val models = appModels().also {
+        if (withPlace) it.moviePageModel.state.value = it.moviePageModel.state.value.copy(place = ExampleStates.place)
+    }
     override val content: @Composable () -> Unit = { Frame(models) }
 
     override fun arrange(row: ActionRow, hand: Hand) {

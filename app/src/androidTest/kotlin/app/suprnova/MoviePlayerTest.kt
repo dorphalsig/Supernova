@@ -30,7 +30,7 @@ class MoviePlayerTest : TvAppTest() {
         movie.waitForPicture()
 
         press(KeyEvent.KEYCODE_BACK)
-        waitForPlay()
+        waitForFirstButton()
         movie.waitForTheEnd()
         press(KeyEvent.KEYCODE_BACK)
         waitForCard(parts.englishTitles().first())
@@ -44,4 +44,9 @@ class MoviePlayerTest : TvAppTest() {
     }
 
     private fun waitForPlay() = waitForFocus("Play", LONG) { text(R.string.common_play) in it.texts() }
+
+    /** "Play", or "Resume" if the movie played long enough for its place to be saved. */
+    private fun waitForFirstButton() = waitForFocus("Play or Resume", LONG) { node ->
+        node.texts().any { it == text(R.string.common_play) || it.startsWith(text(R.string.movie_page_resume_alone)) }
+    }
 }
