@@ -58,7 +58,7 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
     private val settings = model<SettingsViewModel>("settings", "getState" to settingsState, "getSaveDialogOpens" to MutableSharedFlow<Unit>())
 
     private val movies = model<MoviesViewModel>(
-        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false, null, emptyList(), emptyList())),
+        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false, null, emptyList(), emptyList(), null)),
     )
 
     private val moviePage = model<MoviePageViewModel>(
@@ -86,7 +86,7 @@ private fun liveTvState() = LiveTvState(
     layout = LiveTvState.Layout.GRID, chips = emptyList(), chip = null, moving = null, rows = emptyList(), firstRow = 0,
     events = emptyList(), unnamed = UnnamedSlots(0, false, emptyList()), windowStart = 0, now = 0,
     eveningLabel = Evening(0, false), days = emptyList(), onlyWithGuide = false, details = null, focused = null, playing = null,
-    guideAge = null, typedNumber = null, message = null, status = ScreenStatus.READY,
+    guideAge = null, typedNumber = null, message = null, status = ScreenStatus.READY, problem = null,
 )
 
 private fun playerState(state: PlayerState) = PlayerScreenState(

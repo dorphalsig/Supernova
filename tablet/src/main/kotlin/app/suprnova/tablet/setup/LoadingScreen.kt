@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.suprnova.core.R
+import app.suprnova.core.common.Feature
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.LoadingViewModel
@@ -62,7 +63,7 @@ private val Live by lazy {
 
 /** The first load, frames T14 and T14b: a line for each part of the catalog and the way to Live TV. */
 @Composable
-fun LoadingScreen(model: LoadingViewModel, onLiveTv: () -> Unit) {
+fun LoadingScreen(model: LoadingViewModel, features: Set<Feature>, onLiveTv: () -> Unit, onCheckLogin: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     Box(
         Modifier.testTag("screen:loading").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),

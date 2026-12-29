@@ -55,6 +55,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.suprnova.core.R
+import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.LanguageRow
 import app.suprnova.core.screens.LocalPoster
@@ -85,7 +86,10 @@ private const val NONE_YET = -1L
  * the first card and from there calls [onBack].
  */
 @Composable
-fun MoviesScreen(model: MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) {
+fun MoviesScreen(
+    model: MoviesViewModel, features: Set<Feature>, onMovie: (MovieId) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit,
+    onBack: () -> Unit,
+) {
     val state by model.state.collectAsStateWithLifecycle()
     ShowMenuRail()
     // True while the menu was opened from a page without movies: movies that arrive then must not take the focus from it.

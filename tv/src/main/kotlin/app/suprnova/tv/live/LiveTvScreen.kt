@@ -77,6 +77,7 @@ fun LiveTvScreen(
     onFullScreen: () -> Unit,
     onSchedule: (TitleId, OpenList) -> Unit,
     onLoading: () -> Unit,
+    onCheckLogin: () -> Unit,
     onMenu: () -> Unit,
     onEditRegions: () -> Unit,
     onLeaveApp: () -> Unit,
@@ -92,7 +93,7 @@ fun LiveTvScreen(
         },
     ) {
         when (state.status) {
-            ScreenStatus.READY -> Channels(state, model, onMenu, onEditRegions.takeIf { Feature.SETTINGS in features }, onLeaveApp)
+            ScreenStatus.READY -> Channels(state, model, onMenu, onEditRegions.takeIf { Feature.SAVED_REGIONS in features }, onLeaveApp)
             ScreenStatus.STILL_LOADING_CATALOG, ScreenStatus.EMPTY -> NoChannels(state, onLoading, onMenu, onLeaveApp)
             // The first page is on its way.
             ScreenStatus.LOADING -> Unit

@@ -62,11 +62,12 @@ class AppFrameTest {
     private var startAtRegions: Boolean? = null
     private var settingsLoading: () -> Unit = {}
     private var settingsBack: () -> Unit = {}
+    private var checkLogin: () -> Unit = {}
     private var railInLiveTv = false
 
     private val screens = Screens(
         setup = { _, done -> setupDone = done },
-        loading = { _, done -> loadingDone = done },
+        loading = { _, _, done, check -> loadingDone = done; checkLogin = check },
         liveTv = { _, _, events ->
             live = events
             if (railInLiveTv) ShowMenuRail()
@@ -75,7 +76,7 @@ class AppFrameTest {
             Box(Modifier.testTag("topics").focusRequester(focus).focusable().size(10.dp))
         },
         schedule = { _, player, back -> onPlayer = player; scheduleBack = back },
-        player = { _, _, schedule, back -> playerSchedule = schedule; playerBack = back },
+        player = { _, _, schedule, check, back -> playerSchedule = schedule; checkLogin = check; playerBack = back },
         pin = { _, correct, cancel -> pinCorrect = correct; pinCancel = cancel },
         settings = { _, atRegions, loading, back ->
             startAtRegions = atRegions; settingsLoading = loading; settingsBack = back
@@ -437,5 +438,36 @@ class AppFrameTest {
         compose.mainClock.autoAdvance = true
         run { screen = 3 }
         compose.onNodeWithTag("side_menu").assertDoesNotExist()
+    }
+
+    @Test
+    fun checkLoginLeadsFromTheLoadingScreenOverThePinToSettingsAndBack() {
+        val models = show(FakeModels())
+        run(live.onLoading)
+        run(checkLogin)
+        assertPage("pin")
+        run(pinCancel)
+        assertPage("loading")
+        run(checkLogin)
+        run(pinCorrect)
+        assertPage("settings")
+        assertTrue("settings.editAccount" in models.calls)
+        back()
+        assertPage("loading")
+    }
+
+    @Test
+    fun checkLoginClosesThePlayerAndLiveTvStaysBelow() {
+        val models = show(FakeModels())
+        run(live.onFullScreen)
+        run(checkLogin)
+        assertPage("pin")
+        assertTrue("liveTv.leave" in models.calls)
+        run(pinCancel)
+        assertPage("live_tv")
+        run(live.onCheckLogin)
+        run(pinCorrect)
+        run(settingsBack)
+        assertPage("live_tv")
     }
 }

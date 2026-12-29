@@ -37,7 +37,7 @@ import app.suprnova.tablet.frame.AppText
 @Composable
 fun LiveTvScreen(
     model: LiveTvViewModel, features: Set<Feature>, onFullScreen: () -> Unit, onSchedule: (TitleId, OpenList) -> Unit,
-    onLoading: () -> Unit, onMenu: () -> Unit, onEditRegions: () -> Unit, onLeaveApp: () -> Unit,
+    onLoading: () -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit, onEditRegions: () -> Unit, onLeaveApp: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     // Without an open menu, sheet or list, Back leaves the app.
@@ -45,7 +45,7 @@ fun LiveTvScreen(
     val browser: @Composable () -> Unit = {
         LiveBrowser(
             state, onChooseScope = model::chooseScope, onOpen = model::open,
-            onEditRegions = onEditRegions.takeIf { Feature.SETTINGS in features },
+            onEditRegions = onEditRegions.takeIf { Feature.SAVED_REGIONS in features },
         ) { modifier ->
             // The player opens through `playerOpens`, which the frame follows. So a tap only tells the model.
             PlainList(state, onWatch = { model.watch(it) }, onMore = model::showMore, modifier)

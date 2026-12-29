@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.suprnova.core.R
+import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.LocalPoster
 import app.suprnova.core.screens.MoviesState
@@ -61,7 +62,10 @@ private val MARGIN = 24.dp
 
 /** The movies on the tablet, frame T9: the title and the wall of posters. The tablet has no side menu, so [onMenu] is not used. */
 @Composable
-fun MoviesScreen(model: MoviesViewModel, onMovie: (MovieId) -> Unit, onMenu: () -> Unit, onBack: () -> Unit) {
+fun MoviesScreen(
+    model: MoviesViewModel, features: Set<Feature>, onMovie: (MovieId) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit,
+    onBack: () -> Unit,
+) {
     val state by model.state.collectAsStateWithLifecycle()
     BackHandler { onBack() }
     Column(Modifier.testTag("screen:movies").fillMaxSize().padding(start = MARGIN, top = 11.dp)) {

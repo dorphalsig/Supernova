@@ -88,7 +88,10 @@ import kotlin.math.abs
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
+fun PlayerScreen(
+    model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onCheckLogin: () -> Unit,
+    onBack: () -> Unit,
+) {
     val player = model.state.collectAsStateWithLifecycle().value.player
     val panels = Feature.PLAYER_PANELS in features
     // The state does not hold the name of the account, so the text of an expired account says "Your account".
@@ -131,7 +134,7 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
             PlayerState.Idle, is PlayerState.Playing -> Unit
         }
         if (problem != null) Problem(problem, player, model, onBack)
-        if (panels) PlayerPanels(model, onSchedule, onBack)
+        if (panels) PlayerPanels(model, onSchedule, onCheckLogin, onBack)
     }
 }
 
@@ -229,6 +232,7 @@ private fun Buttons(problem: PlayerProblem, player: PlayerState, model: PlayerVi
                 ProblemButton.BROWSE_CATALOG -> AppButton(
                     stringResource(R.string.common_browse_catalog), onBack, Modifier.testTag("browse"), AppIcons.Browse,
                 )
+                ProblemButton.CHECK_LOGIN -> Unit
                 ProblemButton.BACK -> AppButton(stringResource(R.string.common_back), onBack, Modifier.testTag("back"), AppIcons.Back)
             }
         }

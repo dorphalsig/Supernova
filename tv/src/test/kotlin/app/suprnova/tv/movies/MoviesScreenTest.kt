@@ -53,10 +53,10 @@ import org.junit.Test
 private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
     val first = ExampleStates.movies.first()
     val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
-    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList())
+    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList(), problem = null)
 }
 
-private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList())
+private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null)
 
 /** The size of the TV frames, also for the tests that no check gives a size. */
 @OptIn(ExperimentalTestApi::class)
@@ -68,7 +68,7 @@ private fun AtTvSize(content: @Composable () -> Unit) =
 @Composable
 private fun Screen(models: FakeViewModels, onMovie: (MovieId) -> Unit = {}, onMenu: () -> Unit = {}) = AtTvSize {
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        MoviesScreen(models.moviesModel, onMovie, onMenu, {})
+        MoviesScreen(models.moviesModel, models.features, onMovie, {}, onMenu, {})
         SideMenu(open = false, withSettings = true, onMoviesPage = true, {}, {}, {}, {})
     }
 }

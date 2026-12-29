@@ -106,8 +106,10 @@ class RealMoviesViewModelTest {
             MovieCard(MovieId(id), MovieName("Movie $id", null, null, null), null, null, null, PosterSource(AccountId(5), null, "Movie $id"))
     }
 
-    private fun status(movies: PartState) =
-        CatalogStatus(mapOf(CatalogPart.MOVIES to movies), running = true, catalogSuccess = null, guideSuccess = null, guideMissed = false)
+    private fun status(movies: PartState, channels: PartState = PartState.Done) = CatalogStatus(
+        mapOf(CatalogPart.CHANNELS to channels, CatalogPart.MOVIES to movies), running = true, catalogSuccess = null,
+        guideSuccess = null, guideMissed = false,
+    )
 
     private fun listIsRead(read: Boolean) = calls.set("listState", ListState(null, 0, false, if (read) 100L else null, null))
 
@@ -171,6 +173,26 @@ class RealMoviesViewModelTest {
     @Test fun aFailedLastTryIsFailed() = model {
         jobs.value = listOf(job(SyncProblem.REFUSED))
         assertEquals(Content.FAILED, opened(it).content)
+    }
+
+    @Test fun aRefusedLoginFailsTheMoviesAlthoughTheirLineOnlyWaits() = model {
+        opened(it)
+        status.value = status(PartState.Waiting, channels = PartState.Failed(SyncProblem.WRONG_LOGIN))
+        testScheduler.advanceUntilIdle()
+        assertEquals(Content.FAILED, it.state.value.content)
+        assertEquals(SyncProblem.WRONG_LOGIN, it.state.value.problem)
+        assertEquals("also at the next open", SyncProblem.WRONG_LOGIN, opened(it).problem)
+        status.value = status(PartState.Waiting, channels = PartState.Loading(0))
+        testScheduler.advanceUntilIdle()
+        assertEquals(Content.LOADING, it.state.value.content)
+        assertEquals(null, it.state.value.problem)
+    }
+
+    @Test fun anotherProblemOfTheChannelsDoesNotFailTheMovies() = model {
+        status.value = status(PartState.Waiting, channels = PartState.Failed(SyncProblem.TOO_MANY_REQUESTS))
+        val state = opened(it)
+        assertEquals(Content.LOADING, state.content)
+        assertEquals(null, state.problem)
     }
 
     @Test fun loadingFailsAndRecoversByItself() = model {

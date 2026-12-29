@@ -38,6 +38,12 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
 
     private var movieChosen: MovieId? = null
 
+    /** Whether Settings or its PIN prompt stands on the loading screen, which Cancel and Back then lead to. */
+    private var onLoadingScreen = false
+
+    /** True if Settings was asked for with "Check login and address". It then opens with the form. */
+    private var formWanted = false
+
     /** Waits until the start screen is known and opens it, once. */
     suspend fun openStart(start: Flow<StartScreen>) {
         if (startOpened) return
@@ -124,8 +130,12 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
     /** Back from the schedule. */
     fun leaveSchedule() = pages.back()
 
-    /** Closes the player. Without the panels there is no small picture, so the channel stops. */
+    /**
+     * Closes the player. Without the panels there is no small picture, so the channel stops. Once another page stands, nothing
+     * happens: the player can report its end after [checkLogin] has closed it.
+     */
     fun closePlayer(liveTv: LiveTvViewModel?) {
+        if (pages.current != Page.PLAYER) return
         if (Feature.PLAYER_PANELS !in features) liveTv?.leave()
         pages.backToLiveTv()
     }
@@ -145,8 +155,22 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
     /** The way to Settings: the channel stops and the PIN prompt follows. [liveTv] is null if it was left before, as on Movies. */
     fun openSettings(liveTv: LiveTvViewModel?, atRegions: Boolean) {
         startAtRegions = atRegions
+        onLoadingScreen = false
+        formWanted = false
         liveTv?.leave()
         pages.open(Page.PIN)
+    }
+
+    /**
+     * "Check login and address": the way to the form over the PIN prompt. The page closes as with Back, but the loading screen
+     * stays below. [liveTv] stops the channel, and is null where none plays: on the loading screen and on Movies.
+     */
+    fun checkLogin(liveTv: LiveTvViewModel?) {
+        val fromLoading = pages.current == Page.LOADING
+        if (!fromLoading) pages.backToLiveTv()
+        openSettings(liveTv, atRegions = false)
+        onLoadingScreen = fromLoading
+        formWanted = true
     }
 
     /** Begins an empty PIN prompt for Settings. */
@@ -155,11 +179,18 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
     /** The right PIN before Settings. */
     fun pinAccepted(settings: SettingsViewModel) {
         settings.open()
-        pages.overLiveTv(Page.SETTINGS)
+        if (formWanted) settings.editAccount(true)
+        if (onLoadingScreen) {
+            // Settings takes the place of the prompt. There may be no Live TV below.
+            pages.back()
+            pages.open(Page.SETTINGS)
+        } else {
+            pages.overLiveTv(Page.SETTINGS)
+        }
     }
 
     /** Cancel on the PIN prompt before Settings. */
-    fun pinCanceled() = pages.backToLiveTv()
+    fun pinCanceled() = closeToPageBelow(Page.PIN)
 
     /** The right PIN on the prompt over Settings, which asks again after a while. Settings stays. */
     fun pinAcceptedAgain(settings: SettingsViewModel) = settings.open()
@@ -167,12 +198,17 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
     /** Back from Settings, also from the prompt over it. */
     fun leaveSettings(settings: SettingsViewModel) {
         settings.leave()
-        pages.backToLiveTv()
+        closeToPageBelow(Page.SETTINGS)
     }
 
     /** Settings needs the loading screen, from where Back leads to Live TV. */
     fun reloadFromSettings(settings: SettingsViewModel) {
         settings.leave()
-        pages.overLiveTv(Page.LOADING)
+        if (onLoadingScreen) closeToPageBelow(Page.SETTINGS) else pages.overLiveTv(Page.LOADING)
+    }
+
+    /** From [page] to the loading screen or to Live TV. A second call does not remove the loading screen too. */
+    private fun closeToPageBelow(page: String) {
+        if (!onLoadingScreen) pages.backToLiveTv() else if (pages.current == page) pages.back()
     }
 }

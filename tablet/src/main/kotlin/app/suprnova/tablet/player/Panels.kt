@@ -8,6 +8,6 @@ import app.suprnova.tablet.frame.NotBuilt
 
 /** Info bar, channel list, options and problems of the player, a later story. */
 @Composable
-fun PlayerPanels(model: PlayerViewModel, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
+fun PlayerPanels(model: PlayerViewModel, onSchedule: (TitleId, OpenList) -> Unit, onCheckLogin: () -> Unit, onBack: () -> Unit) {
     NotBuilt()
 }

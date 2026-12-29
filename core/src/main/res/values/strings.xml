@@ -45,6 +45,7 @@
     <string name="common_provider_not_answering">Your provider isn’t answering</string>
     <string name="common_login_refused">The provider refused this login</string>
     <string name="common_account_expired">This account has expired</string>
+    <string name="common_check_login">Check login and address</string>
     <!-- Its own text: a full sentence below a form, not a title. -->
     <string name="common_login_expired">This account has expired.</string>
     <string name="common_login_expired_on">This account expired on %1$s.</string>

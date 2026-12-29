@@ -70,7 +70,10 @@ import app.suprnova.tv.frame.AppText
  * ring, and without the feature PLAYER_PANELS also a problem with its buttons. It takes the keys that change the channel.
  */
 @Composable
-fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onBack: () -> Unit) {
+fun PlayerScreen(
+    model: PlayerViewModel, features: Set<Feature>, onSchedule: (TitleId, OpenList) -> Unit, onCheckLogin: () -> Unit,
+    onBack: () -> Unit,
+) {
     val state = model.state.collectAsStateWithLifecycle().value
     val player = state.player
     val panels = Feature.PLAYER_PANELS in features
@@ -111,7 +114,7 @@ fun PlayerScreen(model: PlayerViewModel, features: Set<Feature>, onSchedule: (Ti
             PlayerState.Idle, is PlayerState.Playing -> Unit
         }
         if (problem != null) Problem(problem, player, model, onBack)
-        if (panels) PlayerPanels(model, onSchedule, onBack)
+        if (panels) PlayerPanels(model, onSchedule, onCheckLogin, onBack)
     }
 }
 
@@ -170,6 +173,7 @@ private fun Buttons(problem: PlayerProblem, model: PlayerViewModel, onBack: () -
                 ProblemButton.BROWSE_CATALOG -> AppButton(
                     stringResource(R.string.common_browse_catalog), onBack, modifier.testTag("browse"),
                 )
+                ProblemButton.CHECK_LOGIN -> Unit
                 ProblemButton.BACK -> AppButton(stringResource(R.string.common_back), onBack, modifier.testTag("back"), AppIcons.Back)
                 ProblemButton.OTHER_LISTING -> Unit
             }
