@@ -12,13 +12,11 @@ import app.suprnova.core.log.LogOutput
 import app.suprnova.core.log.RealLogFile
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeAccountStore
-import app.suprnova.core.parts.FakeSyncQueue
 import app.suprnova.core.profiles.GateMemoryInMemory
 import app.suprnova.core.profiles.LoginAnswer
 import app.suprnova.core.profiles.Purpose
 import app.suprnova.core.profiles.RealGate
 import app.suprnova.core.storage.Account
-import app.suprnova.core.sync.SyncQueue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -79,7 +77,7 @@ class ForgotPinViewModelTest {
 
     /** The model is stopped at the end, because a running wait would never let the test end. */
     private fun test(body: suspend TestScope.(RealPinViewModel) -> Unit) = runTest(main) {
-        val pin = RealPinViewModel(gate, passes, preferences, FakeAccountStore(calls), FakeSyncQueue(calls))
+        val pin = RealPinViewModel(gate, passes, preferences, FakeAccountStore(calls))
         pin.open(Purpose.SETTINGS)
         runCurrent()
         try {
@@ -145,7 +143,6 @@ class ForgotPinViewModelTest {
         assertEquals(PinState.Correct, pin.state.value)
     }
 
-    private fun started() = calls.made.filter { it.first == "start" }.map { it.second }
 
     @Test fun theFormNamesTheAccountAndItsFieldsAreEmpty() = test { pin ->
         forgot(pin)
@@ -166,7 +163,6 @@ class ForgotPinViewModelTest {
         assertTrue(gate.isValid(passes.pass!!, Purpose.SETTINGS))
         assertEquals(VaultResult.Ok(NEW_PIN), memory.pin)
         assertNull(memory.savedWithPin)
-        assertTrue(started().isEmpty())
         pin.open(Purpose.SETTINGS)
         runCurrent()
         enter(pin, "1234")
@@ -281,7 +277,7 @@ class ForgotPinViewModelTest {
         assertEquals(PinState.Correct, pin.state.value)
     }
 
-    @Test fun anUnreadableFileLetsTheServersDecideSavesTheLoginAndLoadsAgain() = test { pin ->
+    @Test fun anUnreadableFileLetsTheServersDecideAndSavesTheLoginWithTheNewPin() = test { pin ->
         memory.pin = VaultResult.Unreadable
         askTheServers().complete(Unit)
         enter(pin, "1234")
@@ -289,12 +285,10 @@ class ForgotPinViewModelTest {
         forgot(pin)
         submit(pin)
         enter(pin, NEW_PIN)
-        assertTrue(started().isEmpty())
         enter(pin, NEW_PIN)
 
         assertEquals(PinState.Correct, pin.state.value)
         assertEquals(id to login, memory.savedWithPin)
-        assertEquals(listOf(listOf(id, SyncQueue.Reason.MANUAL)), started())
     }
 
     @Test fun backLeadsFromEveryStepTowardsThePrompt() = test { pin ->

@@ -14,7 +14,6 @@ import app.suprnova.core.profiles.PinResult
 import app.suprnova.core.profiles.Purpose
 import app.suprnova.core.storage.AccountStore
 import app.suprnova.core.storage.Settings
-import app.suprnova.core.sync.SyncQueue
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -43,7 +42,6 @@ class RealPinViewModel(
     private val passes: PassHolder,
     private val settings: Settings,
     private val accounts: AccountStore,
-    private val sync: SyncQueue,
 ) : ViewModel(), PinViewModel {
     private val shown = MutableStateFlow<PinState>(PinState.Enter(wrong = false))
     override val state: StateFlow<PinState> get() = shown
@@ -64,9 +62,6 @@ class RealPinViewModel(
 
     /** The first entry of the new PIN, while the second one is typed. */
     private var firstPin: String? = null
-
-    /** Whether the stored PIN turned out to be unreadable. It stays so until a PIN can be read again. */
-    private var pinUnreadable = false
 
     init {
         viewModelScope.launch {
@@ -124,7 +119,6 @@ class RealPinViewModel(
             if (result is PinResult.Correct) gate.close(result.pass)
             return
         }
-        pinUnreadable = result == PinResult.Unreadable
         when (result) {
             // The pass is not valid if the app was hidden during the try.
             is PinResult.Correct -> if (gate.isValid(result.pass, purpose)) {
@@ -269,12 +263,8 @@ class RealPinViewModel(
     }
 
     private suspend fun saveNewPin(pass: Pass, pin: String) {
-        val saved = withContext(NonCancellable) {
-            gate.setNewPin(pass, pin).also { saved ->
-                // An unreadable PIN means an unreadable login too. It is saved now, so the failed parts can load again.
-                if (saved && pinUnreadable) account?.let { sync.start(it, SyncQueue.Reason.MANUAL) }
-            }
-        }
+        // A login that was unreadable is saved with the PIN, and `GateMemory` then loads the failed lists again.
+        val saved = withContext(NonCancellable) { gate.setNewPin(pass, pin) }
         if (!currentCoroutineContext().isActive) return
         if (!saved) {
             shown.value = PinState.ChooseNewPin(repeat = false, didNotMatch = false, Message(R.string.pin_new_not_saved))

@@ -68,10 +68,16 @@ fun PinPrompt(model: PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) 
         model.cancel()
         onCancel()
     }
-    val now = state
-    BackHandler { if (now is PinState.ProveOwner || now is PinState.ChooseNewPin) model.back() else cancel() }
+    BackHandler {
+        // The state of the view model, not the drawn one: a second Back can come before the next frame.
+        when (model.state.value) {
+            is PinState.ProveOwner, is PinState.ChooseNewPin -> model.back()
+            else -> cancel()
+        }
+    }
     val correct by rememberUpdatedState(onCorrect)
     LaunchedEffect(state == PinState.Correct) { if (state == PinState.Correct) correct() }
+    val now = state
     if (now is PinState.ProveOwner) return ProveOwnerForm(model, now)
 
     val wait = now as? PinState.Wait

@@ -45,7 +45,7 @@ internal class RealGateMemory(
 
     /**
      * A login comes with the PIN only if the stored one couldn't be read. It can be read again now, so the lists that failed
-     * without it load again. The PIN prompt can't tell: a reset may begin without a try of the PIN.
+     * without it load again. Only here this is known: a reset may begin without a try of the PIN.
      */
     override suspend fun savePin(pin: String, login: Pair<AccountId, Login>?): Boolean {
         val saved = pins.savePin(pin, login)

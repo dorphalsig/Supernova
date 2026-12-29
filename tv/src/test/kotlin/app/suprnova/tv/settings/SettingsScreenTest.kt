@@ -45,10 +45,11 @@ import app.suprnova.core.common.Feature
 import app.suprnova.core.common.Message
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.VaultResult
+import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.StopCause
 import app.suprnova.core.parts.FakeAccountStore
 import app.suprnova.core.parts.FakeGateMemory
 import app.suprnova.core.parts.FakeSettings
-import app.suprnova.core.parts.FakeSyncQueue
 import app.suprnova.core.profiles.RealGate
 import app.suprnova.core.screens.AccountForm
 import app.suprnova.core.screens.ExampleStates
@@ -130,9 +131,10 @@ class SettingsScreenTest : ScreenChecks() {
 
     @Test
     fun layoutOfTheFrames() {
-        val pins = listOf("09b", "09h", "22").map { frame ->
-            ScreenState(frame, "pin", longNames = null) { Prompt(models(frame)) }
-        }
+        val pins = listOf(
+            "09b" to "pin", "09h" to "pin", "22" to "pin", "09c" to "pin_login", "09d" to "pin_login", "09e" to "pin_login",
+            "09f" to "pin_new", "09g" to "pin_repeat",
+        ).map { (frame, screen) -> ScreenState(frame, screen, longNames = null) { Prompt(models(frame)) } }
         val settings = listOf("17m" to "settings_account", "17n" to "settings_form").map { (frame, screen) ->
             ScreenState(frame, screen, longNames = null) { Settings(models(frame)) }
         }
@@ -140,6 +142,18 @@ class SettingsScreenTest : ScreenChecks() {
         val others = listOf(
             ScreenState("unreadable", "pin", longNames = null) {
                 Prompt(FakeViewModels(BUILT).also { it.pinModel.state.value = PinState.Unreadable })
+            },
+            ScreenState("login during a wait", "pin_login", longNames = null) {
+                val form = PinState.ProveOwner("My provider", field(""), field(""), checking = false, waitSeconds = 90, message = null)
+                Prompt(FakeViewModels(BUILT).also { it.pinModel.state.value = form })
+            },
+            ScreenState("login asked at the servers", "pin_login", longNames = null) {
+                val form = PinState.ProveOwner("My provider", field("anna"), field("example"), checking = true, waitSeconds = null, message = null)
+                Prompt(FakeViewModels(BUILT).also { it.pinModel.state.value = form })
+            },
+            ScreenState("PINs differ", "pin_new", longNames = null) {
+                val state = PinState.ChooseNewPin(repeat = false, didNotMatch = true, message = null)
+                Prompt(FakeViewModels(BUILT).also { it.pinModel.state.value = state })
             },
             ScreenState("two long addresses", "settings_form", longNames = null) {
                 Settings(FakeViewModels(BUILT).also { models -> models.settings { it.copy(form = form(2, LONG)) } })
@@ -157,9 +171,9 @@ class SettingsScreenTest : ScreenChecks() {
                 Themed { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}) }
             },
         )
-        val expected = Regex("`(section_[234]|forgot_pin)` is missing")
+        val expected = Regex("`section_[234]` is missing")
         val failure = runCatching {
-            checkLayout(Device.TV, task = null, screens = setOf("pin", "settings_account", "settings_form"), states = pins + settings + others)
+            checkLayout(Device.TV, task = null, screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_account", "settings_form"), states = pins + settings + others)
         }.exceptionOrNull() ?: return
         val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
         assertEquals("", faults.joinToString("\n"))
@@ -219,7 +233,10 @@ class SettingsScreenTest : ScreenChecks() {
             val fromLoading = "loading screen" in row.condition || row.screen == "loading" ||
                 "Check login and address" in row.condition
             if (fromLoading) {
-                models.loadingModel.state.value = ExampleStates.loadingRefused
+                models.loadingModel.state.value = ExampleStates.loadingRefused.let { refused ->
+                    if (row.condition != "LOGIN_UNREADABLE") return@let refused
+                    refused.copy(parts = refused.parts + (CatalogPart.CHANNELS to PartState.Failed(SyncProblem.LOGIN_UNREADABLE)))
+                }
                 toLoading = true
                 models.appModel.start.value = StartScreen.HOME
                 hand.compose.waitForIdle()
@@ -234,7 +251,11 @@ class SettingsScreenTest : ScreenChecks() {
                 when (row.screen) {
                     "live_empty" -> return
                     "player_problem" -> {
-                        models.playerModel.state.value = ExampleStates.playerRefused
+                        models.playerModel.state.value = ExampleStates.playerRefused.let { refused ->
+                            val stopped = refused.player as PlayerState.Stopped
+                            if (row.condition != "LoginUnreadable") refused
+                            else refused.copy(player = stopped.copy(cause = StopCause.LoginUnreadable))
+                        }
                         models.liveTvModel.playerOpens.tryEmit(Unit)
                         return
                     }
@@ -245,6 +266,18 @@ class SettingsScreenTest : ScreenChecks() {
                 hand.choose("menu_settings")
             }
             if (row.screen == "pin") {
+                if (row.condition.startsWith("Fourth digit")) repeat(3) { hand.choose("key_1") }
+                return
+            }
+            val pinState = when (row.screen) {
+                "pin_login" -> ExampleStates.frames.getValue("09c")
+                "pin_new" -> ExampleStates.frames.getValue("09f")
+                "pin_repeat" -> ExampleStates.frames.getValue("09g")
+                else -> null
+            }
+            if (pinState != null) {
+                pinState.setUp(models)
+                hand.compose.waitForIdle()
                 if (row.condition.startsWith("Fourth digit")) repeat(3) { hand.choose("key_1") }
                 return
             }
@@ -290,6 +323,12 @@ class SettingsScreenTest : ScreenChecks() {
                     if ("editAccount" in row.call) models.settings { it.copy(form = form()) }
                 }
                 "Enter(wrong) or Wait" -> pin.value = PinState.Enter(wrong = true)
+                "Enter" -> pin.value = PinState.Enter(wrong = false)
+                "ProveOwner" -> ExampleStates.frames.getValue("09c").setUp(models)
+                "ProveOwner with a message" -> ExampleStates.frames.getValue("09d").setUp(models)
+                "ChooseNewPin" -> ExampleStates.frames.getValue("09f").setUp(models)
+                "ChooseNewPin(repeat)" -> ExampleStates.frames.getValue("09g").setUp(models)
+                "ChooseNewPin(didNotMatch)" -> pin.value = PinState.ChooseNewPin(repeat = false, didNotMatch = true, message = null)
                 "form is set" -> models.settings { it.copy(form = form()) }
                 "form is null" -> models.settings { it.copy(form = null) }
                 "form with errors" -> models.settings { it.copy(form = form().copy(message = Message(R.string.common_login_no_network))) }
@@ -301,10 +340,10 @@ class SettingsScreenTest : ScreenChecks() {
     @Test
     fun navigation() {
         // Rows of this story and the menu entry with the feature SETTINGS, beside the screens of the PIN prompt and Settings.
-        val own = setOf("N050", "N460", "N462", "N464", "N466")
-        val screens = setOf("pin", "settings_sections", "settings_account", "settings_form")
-        // Forgot PIN (S41), and regions, privacy and about (S43 to S45).
-        val later = setOf("N260", "N294", "N298", "N300", "N302")
+        val own = setOf("N050", "N460", "N462", "N464", "N466", "N480", "N482")
+        val screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_sections", "settings_account", "settings_form")
+        // Regions, privacy and about (S43 to S45).
+        val later = setOf("N294", "N298", "N300", "N302")
         // The ways back to Home and Movies are in `HomeNavigationTest`.
         val elsewhere = setOf("N531", "N533")
         checkNavigation(Device.TV, task = null, screens = screens + setOf("loading", "live_menu", "live_empty", "movies", "player_problem"),
@@ -391,7 +430,7 @@ class SettingsScreenTest : ScreenChecks() {
     }
 
     @Test
-    fun theNumberKeysWorkAndTheWaitAllowsOnlyCancel() = runComposeUiTest {
+    fun theNumberKeysWorkAndTheWaitLeavesTheDigitsOut() = runComposeUiTest {
         val models = FakeViewModels(BUILT)
         var cancelled = 0
         var correct = 0
@@ -407,10 +446,10 @@ class SettingsScreenTest : ScreenChecks() {
         waitForIdle()
         onNodeWithText("Try again in 1:30.").assertExists()
         focusIsOn("key_cancel")
-        for (key in listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.DirectionUp, Key.DirectionRight)) press(key)
+        for (key in listOf(Key.One, Key.Two, Key.Three, Key.Four, Key.DirectionUp)) press(key)
         focusIsOn("key_cancel")
         assertEquals(1, models.pinModel.calls.size)
-        onNodeWithTag("forgot_pin").assertDoesNotExist()
+        onNodeWithTag("forgot_pin").assertExists()
         models.pinModel.state.value = PinState.Unreadable
         waitForIdle()
         onNodeWithText("The stored PIN can’t be read. Restart the device. If that does not help, choose Forgot PIN.").assertExists()
@@ -430,7 +469,7 @@ class SettingsScreenTest : ScreenChecks() {
             calls.set("failures", 0)
             calls.set("waitStarted", null)
         }
-        val model = RealPinViewModel(RealGate { memory }, PassHolder(), FakeSettings(), FakeAccountStore(), FakeSyncQueue())
+        val model = RealPinViewModel(RealGate { memory }, PassHolder(), FakeSettings(), FakeAccountStore())
         var correct = 0
         setContent { Themed { PinPrompt(model, { correct++ }, {}) } }
         waitForIdle()
