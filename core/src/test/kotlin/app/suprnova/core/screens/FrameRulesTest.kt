@@ -13,6 +13,7 @@ import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.OpenList
 import app.suprnova.core.storage.PlayableChannel
+import app.suprnova.core.sync.CatalogPart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -368,4 +369,5 @@ class FrameRulesTest {
         rules.leaveSettings(settings)
         assertStack(Page.HOME)
     }
+
 }

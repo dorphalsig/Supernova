@@ -60,6 +60,9 @@ private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
 
 private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null)
 
+/** The presses before which a page arrives: some rows late, one row late, and two pages at once. */
+private val PAGE_AT = setOf(14, 21, 35, 36)
+
 /** The size of the TV frames, also for the tests that no check gives a size. */
 @OptIn(ExperimentalTestApi::class)
 @Composable
@@ -284,6 +287,24 @@ class MoviesScreenTest : ScreenChecks() {
         models.moviesModel.state.value = wall(120, hasMore = true)
         waitForIdle()
         focusedOn(67)
+    }
+
+    /** The next page may arrive at any moment while Down is pressed again and again. */
+    @Test
+    fun noPressOfDownIsLostWhilePagesArrive() = runComposeUiTest {
+        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
+        val state = models.moviesModel.state
+        setContent { Screen(models) }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        for (n in 1..40) {
+            if (n in PAGE_AT) state.value = wall(state.value.movies.size + 60, hasMore = true)
+            mainClock.advanceTimeByFrame()
+            onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
+        }
+        mainClock.autoAdvance = true
+        waitForIdle()
+        focusedOn(241)
     }
 
     @Test

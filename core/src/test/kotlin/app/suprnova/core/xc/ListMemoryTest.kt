@@ -16,13 +16,17 @@ import kotlinx.coroutines.runBlocking
 import okio.BufferedSink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 private const val CHANNELS = 60_000
 private const val LIMIT = 30L * 1024 * 1024
 
 /** Does reading a long list keep it out of the memory? The server writes it while it is read. */
 class ListMemoryTest : ServersTestBase() {
+    @get:Rule val folder = TemporaryFolder()
+
     // Long names, so that a list that is held as a whole needs far more than the limit.
     private val padding = "x".repeat(1_000)
 
@@ -58,7 +62,10 @@ class ListMemoryTest : ServersTestBase() {
             permit.calls.set("requests", client)
             val fakeServers = FakeServers()
             fakeServers.calls.set("inUse", ServerAddress(ServerNumber(1), server.url("/").toString()))
-            val api = RealXcApi(secrets::login, { client }, fakeServers, { _, _ -> Marks { it } }, { AutoCloseable {} }, Dispatchers.IO)
+            val api = RealXcApi(
+                secrets::login, { client }, fakeServers, { _, _ -> Marks { it } }, { AutoCloseable {} }, Dispatchers.IO,
+                ListFiles(folder.root), { false },
+            )
             val before = used()
             var most = 0L
             var read = 0

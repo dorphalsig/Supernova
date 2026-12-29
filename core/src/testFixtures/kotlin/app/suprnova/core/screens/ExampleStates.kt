@@ -169,8 +169,8 @@ object ExampleStates {
     private fun pinEnter(wrong: Boolean = false) = PinState.Enter(wrong)
 
     private val loadingParts = mapOf(
-        CatalogPart.CHANNELS to PartState.Done, CatalogPart.MOVIES to PartState.Loading(120),
-        CatalogPart.SERIES to PartState.Loading(40), CatalogPart.GUIDE to PartState.Waiting,
+        CatalogPart.CHANNELS to PartState.Done, CatalogPart.MOVIES to PartState.Loading(47_000, found = 188_000, total = 188_000),
+        CatalogPart.SERIES to PartState.Loading(3_000, found = 12_000), CatalogPart.GUIDE to PartState.Waiting,
     )
     private val pictureHosts = listOf("img.example.net", "cdn.example.org")
 
@@ -245,7 +245,7 @@ object ExampleStates {
     private val homeFirstStart = HomeState(
         HomeState.Content.ROWS, emptyList(), emptyList(),
         listOf(TopicRow(ChannelList.InTopic(DE, Topic.ENTERTAINMENT), 84), TopicRow(ChannelList.InTopic(DE, Topic.MOVIES), 36)),
-        movies, PROFILE, HomeProgress(CatalogPart.MOVIES, PartState.Loading(12_000)),
+        movies, PROFILE, HomeProgress(CatalogPart.MOVIES, PartState.Loading(12_000, total = 188_000)),
     )
 
     /** Home before the first channels are stored. */

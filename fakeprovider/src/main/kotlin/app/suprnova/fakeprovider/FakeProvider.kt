@@ -56,9 +56,12 @@ class FakeProvider(
     /** Streams that other devices of the account play. They count towards the limit. */
     @Volatile var otherDevices = 0
 
-    /** `max_connections` of the account. A stream above it is refused with [refusalCode]. */
+    /** `max_connections` of the account. A stream above it is refused with [refusalCode]. With 0 the connection ends without an answer. */
     @Volatile var maxConnections = 1
     @Volatile var refusalCode = 403
+
+    /** What was refused because of the limit, in order. */
+    val refused: MutableList<String> = CopyOnWriteArrayList()
 
     /**
      * Whether category, list and guide requests use connections too, as with some providers: they count in
@@ -273,7 +276,9 @@ class FakeProvider(
 
     private fun refuse(what: String): MockResponse {
         log.info("refuses $what: ${inUse()} of $maxConnections connections in use")
-        return status(refusalCode)
+        refused += what
+        val code = refusalCode
+        return if (code == 0) MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() else status(code)
     }
 
     private fun status(code: Int) = MockResponse.Builder().code(code).build()

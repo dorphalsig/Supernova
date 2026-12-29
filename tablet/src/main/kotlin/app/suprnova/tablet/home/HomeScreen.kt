@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -15,13 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -44,14 +45,16 @@ import app.suprnova.core.screens.HomeProgress
 import app.suprnova.core.screens.HomeState
 import app.suprnova.core.screens.HomeState.Content
 import app.suprnova.core.screens.HomeViewModel
+import app.suprnova.core.screens.loadedShare
+import app.suprnova.core.screens.loadingText
 import app.suprnova.core.screens.partName
-import app.suprnova.core.screens.partText
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppText
 import app.suprnova.tablet.movies.Poster
 import app.suprnova.tablet.movies.PosterWidth
+import app.suprnova.tablet.setup.ProgressTrack
 
 private val MARGIN = 24.dp
 private val CARD_GAP = 20.dp
@@ -95,10 +98,16 @@ private fun ProgressPlace(progress: HomeProgress, onClick: () -> Unit, modifier:
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
-        Text(
-            stringResource(R.string.common_two_parts, partName(progress.part), partText(progress.part, progress.state)),
-            color = AppColors.Text, style = AppText.Row, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        Column(Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(R.string.common_two_parts, partName(progress.part), loadingText(progress.part, progress.state)),
+                color = AppColors.Text, style = AppText.Row, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            loadedShare(progress.state)?.let { share ->
+                Spacer(Modifier.height(6.dp))
+                ProgressTrack(share, Modifier.progressSemantics(share))
+            }
+        }
     }
 }
 

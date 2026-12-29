@@ -48,7 +48,9 @@ private class StorageFullException : RuntimeException()
 /**
  * Runs the login check, reads the category lists and reads the three lists into storage.
  *
- * Each step opens one permit and closes it, also when it is cancelled. A list is read whole. It is read category by
+ * Every request waits for its turn in [ProviderTurns], also a repeated one. Each step opens a permit and closes it, also when it
+ * is cancelled. It gives the permit back while it waits for a turn, and when a whole list is downloaded, although its entries
+ * are still being stored. A list is read whole. It is read category by
  * category if the whole list failed [Tunables.LIST_FAILURES] times or proved to be incomplete (DEC-46).
  *
  * The parts that don't exist when the graph creates this class come as functions.
@@ -60,7 +62,9 @@ internal class ListSteps(
     private val catalog: () -> CatalogStore,
     private val accounts: () -> AccountStore,
     private val now: () -> Long,
+    private val turns: StoreTurns = StoreTurns(),
 ) : StepRunner {
+    private val providerTurns = ProviderTurns()
 
     override val steps: Set<SyncStep> = CATEGORY_TYPES.keys + LIST_TYPES.keys + SyncStep.LOGIN_CHECK
 
@@ -69,22 +73,64 @@ internal class ListSteps(
         return (CATEGORY_TYPES.keys + LIST_TYPES.keys).map { WantedStep(DueStep(account, it), hours) }
     }
 
-    override suspend fun run(step: DueStep, progress: (Int) -> Unit): StepResult {
+    override suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult {
         val account = checkNotNull(step.account)
         val permit = connections.openForSync(account, onScreen = false) ?: return StepResult.Failed(SyncProblem.NOT_NOW)
-        return permit.use {
+        return Line(account, permit).use {
             val categoryType = CATEGORY_TYPES[step.step]
             when {
                 step.step == SyncStep.LOGIN_CHECK -> checkLogin(it, account)
                 categoryType != null -> readCategories(it, account, categoryType)
+                step.step == SyncStep.CHANNELS -> providerTurns.channels(account) { readList(it, account, ListType.LIVE, progress) }
                 else -> readList(it, account, LIST_TYPES.getValue(step.step), progress)
             }
         }
     }
 
+    /** The permit of a step. A step can give it back and get a new one for a later request. */
+    private inner class Line(private val account: AccountId, private var permit: Permit) : AutoCloseable {
+        @Volatile
+        private var givenBack = false
+
+        /** Waits for a new permit if the last one was given back. */
+        suspend fun permit(): Permit {
+            while (givenBack) {
+                val next = connections.openForSync(account, onScreen = false)
+                if (next == null) {
+                    connections.catalogFree(account).first { it }
+                } else {
+                    permit = next
+                    givenBack = false
+                }
+            }
+            return permit
+        }
+
+        /** Any thread may call it. */
+        fun giveBack() {
+            givenBack = true
+            permit.close()
+        }
+
+        override fun close() {
+            if (!givenBack) permit.close()
+        }
+    }
+
+    /** Runs [work] when the list of [type] may write. */
+    private suspend fun <T> store(type: ListType, work: suspend () -> T): T =
+        if (type == ListType.LIVE) turns.forChannels(work) else turns.forOthers(work)
+
     /** Saves the status of the account and, after a right login, its facts and connection limit. */
-    private suspend fun checkLogin(permit: Permit, account: AccountId): StepResult {
-        val check = servers.check(permit, account, Servers.From.FIRST)
+    private suspend fun checkLogin(line: Line, account: AccountId): StepResult {
+        val check = providerTurns.Turn(account, ListType.LIVE).use { turn ->
+            var answer: LoginCheck
+            do {
+                turn.take(onWait = line::giveBack)
+                answer = servers.check(line.permit(), account, Servers.From.FIRST)
+            } while (answer !is LoginCheck.Right && turn.failedBesideAnother(problemOf(answer)))
+            answer
+        }
         if (check !is LoginCheck.Right) {
             val status = when (check) {
                 is LoginCheck.Expired -> AccountStatus.EXPIRED
@@ -102,13 +148,13 @@ internal class ListSteps(
         return StepResult.LoginRight(check.facts)
     }
 
-    private suspend fun readCategories(permit: Permit, account: AccountId, type: ListType): StepResult =
-        when (val read = atWorkingAddress(permit, account) { api().categories(permit, account, type) }) {
+    private suspend fun readCategories(line: Line, account: AccountId, type: ListType): StepResult =
+        when (val read = atWorkingAddress(line, account, type) { permit, _ -> api().categories(permit, account, type) }) {
             is ListResult.Failed -> StepResult.Failed(read.problem)
             is ListResult.Complete -> resultOf(catalog().saveCategories(account, type, read.value))
         }
 
-    private suspend fun readList(permit: Permit, account: AccountId, type: ListType, progress: (Int) -> Unit): StepResult {
+    private suspend fun readList(line: Line, account: AccountId, type: ListType, progress: (StepProgress) -> Unit): StepResult {
         val state = catalog().listState(account, type)
         val byCategorySince = state.byCategorySince
         val wholeDue = byCategorySince == null || now() - byCategorySince >= Tunables.WHOLE_LIST_AGAIN.inWholeSeconds
@@ -116,9 +162,9 @@ internal class ListSteps(
             // Without categories there is nothing to read one by one.
             val categories = if (wholeDue) emptyList() else catalog().categories(account, type).map { it.providerId }
             if (categories.isEmpty()) {
-                readWhole(permit, account, type, progress)
+                readWhole(line, account, type, progress)
             } else {
-                readByCategory(permit, account, type, categories, progress)
+                readByCategory(line, account, type, categories, progress)
             }
         } catch (full: StorageFullException) {
             StepResult.Failed(SyncProblem.STORAGE_FULL)
@@ -126,9 +172,9 @@ internal class ListSteps(
     }
 
     /** Reads the whole list and checks it against one category before entries may leave. */
-    private suspend fun readWhole(permit: Permit, account: AccountId, type: ListType, progress: (Int) -> Unit): StepResult {
+    private suspend fun readWhole(line: Line, account: AccountId, type: ListType, progress: (StepProgress) -> Unit): StepResult {
         try {
-            val whole = when (val read = readEntries(permit, account, type, category = null, progress)) {
+            val whole = when (val read = downloadList(line, account, type, progress)) {
                 is ListResult.Failed -> return failedWhole(account, type, read.problem)
                 is ListResult.Complete -> read.value
             }
@@ -136,7 +182,7 @@ internal class ListSteps(
 
             val check = catalog().categoryToCheck(account, type, whole.ids)
             if (check != null) {
-                val part = when (val read = readEntries(permit, account, type, check)) {
+                val part = when (val read = readEntries(line, account, type, check)) {
                     is ListResult.Failed -> return failedWhole(account, type, read.problem)
                     is ListResult.Complete -> read.value
                 }
@@ -146,14 +192,17 @@ internal class ListSteps(
                     val failed = state.copy(byCategorySince = now(), failuresInARow = state.failuresInARow + 1)
                     if (catalog().saveListState(account, type, failed) is Written.StorageFull) return StepResult.Failed(SyncProblem.STORAGE_FULL)
                     val categories = catalog().categories(account, type).map { it.providerId }
-                    return readByCategory(permit, account, type, categories, progress)
+                    return readByCategory(line, account, type, categories, progress)
                 }
             }
-            if (!whole.hadUnreadableId && catalog().finishRead(account, type, null, whole.ids) is Written.StorageFull) {
-                return StepResult.Failed(SyncProblem.STORAGE_FULL)
-            }
-            return completed(account, type) {
-                it.copy(byCategorySince = null, failuresInARow = 0, firstReadChecked = it.firstReadChecked || check != null)
+            return store(type) {
+                if (!whole.hadUnreadableId && catalog().finishRead(account, type, null, whole.ids) is Written.StorageFull) {
+                    StepResult.Failed(SyncProblem.STORAGE_FULL)
+                } else {
+                    completed(account, type) {
+                        it.copy(byCategorySince = null, failuresInARow = 0, firstReadChecked = it.firstReadChecked || check != null)
+                    }
+                }
             }
         } catch (stopped: CancellationException) {
             // A pause is no fault of the list. Any other cancel is the time limit of WorkManager, and by category gets further.
@@ -167,7 +216,7 @@ internal class ListSteps(
      * [Tunables.REFUSALS_END_ROUND] in a row are refused. Every other fault ends the step.
      */
     private suspend fun readByCategory(
-        permit: Permit, account: AccountId, type: ListType, categories: List<String>, progress: (Int) -> Unit,
+        line: Line, account: AccountId, type: ListType, categories: List<String>, progress: (StepProgress) -> Unit,
     ): StepResult {
         log.debug("List {} of account {} is read in {} categories", type, account.value, categories.size)
         var stored = 0
@@ -175,9 +224,9 @@ internal class ListSteps(
         var refused = false
         for (category in categories) {
             var inCategory = 0
-            val read = readEntries(permit, account, type, category) {
+            val read = readEntries(line, account, type, category) {
                 inCategory = it
-                progress(stored + it)
+                progress(StepProgress(stored + it))
             }
             stored += inCategory
             when (read) {
@@ -199,39 +248,93 @@ internal class ListSteps(
         return if (refused) StepResult.Failed(SyncProblem.REFUSED) else completed(account, type) { it }
     }
 
-    /** One request for entries. They are saved batch by batch, and [progress] gets the number read so far. */
+    /** Downloads the whole list and saves its entries meanwhile. The next request may start as soon as it is downloaded. */
+    private suspend fun downloadList(line: Line, account: AccountId, type: ListType, progress: (StepProgress) -> Unit): ListResult<ListSummary> =
+        atWorkingAddress(line, account, type) { permit, downloaded ->
+            var counts = StepProgress(0)
+            val lock = Any()
+            // Both sides report, and the last report has to be the newest.
+            fun change(change: (StepProgress) -> StepProgress) = synchronized(lock) {
+                counts = change(counts)
+                progress(counts)
+            }
+            // From the end of the download on, the channels have everything to be stored at once.
+            var turn: AutoCloseable? = null
+            try {
+                api().readList(
+                    permit, account, type, category = null,
+                    onFound = { found, complete ->
+                        change { it.copy(found = found, total = found.takeIf { complete }) }
+                        if (complete) {
+                            if (type == ListType.LIVE) turn = turns.reserveForChannels()
+                            line.giveBack()
+                            downloaded()
+                        }
+                    },
+                    onBatch = { batch ->
+                        save(account, type, batch)
+                        change { it.copy(stored = it.stored + batch.size) }
+                    },
+                )
+            } finally {
+                turn?.close()
+            }
+        }
+
+    /** Reads one category. Its entries are saved batch by batch, and [progress] gets the number read so far. */
     private suspend fun readEntries(
-        permit: Permit, account: AccountId, type: ListType, category: String?, progress: (Int) -> Unit = {},
-    ): ListResult<ListSummary> = atWorkingAddress(permit, account) {
+        line: Line, account: AccountId, type: ListType, category: String, progress: (Int) -> Unit = {},
+    ): ListResult<ListSummary> = atWorkingAddress(line, account, type) { permit, _ ->
         var stored = 0
-        val onBatch: suspend (List<ProviderEntry>) -> Unit = { batch ->
-            if (catalog().saveEntries(account, type, batch) is Written.StorageFull) throw StorageFullException()
+        api().readList(permit, account, type, category) { batch ->
+            save(account, type, batch)
             stored += batch.size
             progress(stored)
         }
-        api().readList(permit, account, type, category, onBatch)
+    }
+
+    private suspend fun save(account: AccountId, type: ListType, batch: List<ProviderEntry>) = store(type) {
+        if (catalog().saveEntries(account, type, batch) is Written.StorageFull) throw StorageFullException()
     }
 
     /**
      * Sends [request] to the server address in use. After a failure it asks [Servers.ready] again, which runs the login
-     * check if the address is in doubt, and repeats the request at another address that works. Each address is tried once.
+     * check if the address is in doubt, and repeats the request at another address that works. Each address is tried once,
+     * and once more if the request failed beside another one.
+     *
+     * @param request may call the function that it gets when the answer has arrived completely
      */
-    private suspend fun <T> atWorkingAddress(permit: Permit, account: AccountId, request: suspend () -> ListResult<T>): ListResult<T> {
+    private suspend fun <T> atWorkingAddress(
+        line: Line, account: AccountId, type: ListType, request: suspend (Permit, arrived: () -> Unit) -> ListResult<T>,
+    ): ListResult<T> = providerTurns.Turn(account, type).use { atWorkingAddress(it, line, account, request) }
+
+    private suspend fun <T> atWorkingAddress(
+        turn: ProviderTurns.Turn, line: Line, account: AccountId, request: suspend (Permit, arrived: () -> Unit) -> ListResult<T>,
+    ): ListResult<T> {
         var address = servers.inUse(account)
         val asked = mutableSetOf<ServerNumber>()
         var failed: ListResult<T>? = null
         while (true) {
+            turn.take(onWait = line::giveBack)
+            val permit = line.permit()
             when (val ready = servers.ready(permit, account, address)) {
-                is Ready.Stop -> return ListResult.Failed(problemOf(ready.cause))
+                is Ready.Stop -> {
+                    val problem = problemOf(ready.cause)
+                    if (turn.failedBesideAnother(problem)) continue
+                    return ListResult.Failed(problem)
+                }
                 is Ready.Go -> if (failed != null) return failed
                 is Ready.Other -> address = ready.address
             }
             if (!asked.add(address.number)) return checkNotNull(failed)
-            val result = request()
+            val result = request(permit, turn::close)
             // A request that was cancelled may answer with a failure of its own.
             currentCoroutineContext().ensureActive()
-            if (result is ListResult.Complete) return result
-            failed = result
+            when {
+                result !is ListResult.Failed -> return result
+                turn.failedBesideAnother(result.problem) -> asked -= address.number
+                else -> failed = result
+            }
         }
     }
 

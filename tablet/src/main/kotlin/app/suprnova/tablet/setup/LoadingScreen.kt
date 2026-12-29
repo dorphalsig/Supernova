@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -45,8 +47,9 @@ import app.suprnova.core.R
 import app.suprnova.core.common.Feature
 import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.LoadingViewModel
+import app.suprnova.core.screens.loadedShare
+import app.suprnova.core.screens.loadingText
 import app.suprnova.core.screens.partName
-import app.suprnova.core.screens.partText
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
 import app.suprnova.tablet.frame.AppButton
@@ -110,7 +113,7 @@ private fun Line(part: CatalogPart, state: PartState, width: Dp, onRetry: () -> 
         Text(partName(part), Modifier.testTag(tag), style = AppText.Row, color = AppColors.Text)
         Spacer(Modifier.width(16.dp))
         Text(
-            partText(part, state), Modifier.weight(1f), style = AppText.Body.copy(lineHeight = AppText.Row.lineHeight),
+            loadingText(part, state), Modifier.weight(1f), style = AppText.Body.copy(lineHeight = AppText.Row.lineHeight),
             color = AppColors.SecondText, textAlign = TextAlign.End,
         )
         if (state is PartState.Failed) {
@@ -122,12 +125,26 @@ private fun Line(part: CatalogPart, state: PartState, width: Dp, onRetry: () -> 
     Bar(state, width)
 }
 
-/** Full when the part is done. While it loads, a piece moves along, because nobody knows how much is still to come. */
+/** Filled as far as the part is stored. A piece moves along while nobody knows how much is still to come. */
 @Composable
 private fun Bar(state: PartState, width: Dp) {
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(AppColors.Focus.copy(alpha = 0.3f))) {
-        if (state == PartState.Done) Box(Modifier.fillMaxSize().background(AppColors.Accent))
-        if (state is PartState.Loading) MovingPiece(width)
+    val share = loadedShare(state)
+    val progress = when {
+        share != null -> Modifier.progressSemantics(share)
+        state is PartState.Loading -> Modifier.progressSemantics()
+        else -> Modifier
+    }
+    ProgressTrack(share, progress) {
+        if (share == null && state is PartState.Loading) MovingPiece(width)
+    }
+}
+
+/** A thin bar, filled up to [share]. [content] draws over it. */
+@Composable
+internal fun ProgressTrack(share: Float?, modifier: Modifier, content: @Composable () -> Unit = {}) {
+    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(AppColors.Focus.copy(alpha = 0.3f))) {
+        if (share != null) Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(AppColors.Accent))
+        content()
     }
 }
 

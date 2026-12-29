@@ -13,5 +13,6 @@ internal fun sortStepsPart(graph: CoreGraph): List<StepRunner> = listOf(
         store = graph.store,
         now = graph.now,
         zone = graph.zone,
+        turns = graph.storeTurns,
     ),
 )

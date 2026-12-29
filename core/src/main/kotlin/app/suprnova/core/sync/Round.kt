@@ -62,7 +62,7 @@ internal class Round(
     private sealed interface Event {
         /** [result] is null if the step was stopped. */
         class Ended(val step: DueStep, val result: StepResult?) : Event
-        class Progress(val part: CatalogPart, val stored: Int) : Event
+        class Progress(val part: CatalogPart, val progress: StepProgress) : Event
         class HoldChanged(val step: DueStep, val hold: Hold) : Event
         data object Asked : Event
     }
@@ -89,7 +89,7 @@ internal class Round(
     private val begun = mutableSetOf<DueStep>()
     private val outcomes = mutableMapOf<DueStep, Outcome>()
 
-    private val stored = mutableMapOf<CatalogPart, Int>()
+    private val progress = mutableMapOf<CatalogPart, StepProgress>()
 
     private var refusals = 0
     private var providerAllowed = true
@@ -158,7 +158,7 @@ internal class Round(
             log.info(
                 "Sync round for account {} ended: {} steps done, {} failed, {} not finished. Entries read: {} channels, {} movies, {} series",
                 account.value, outcomes.values.count { it == Outcome.DONE }, outcomes.values.count { it == Outcome.FAILED },
-                begun.count { it !in outcomes }, stored[CatalogPart.CHANNELS] ?: 0, stored[CatalogPart.MOVIES] ?: 0, stored[CatalogPart.SERIES] ?: 0,
+                begun.count { it !in outcomes }, progress[CatalogPart.CHANNELS]?.stored ?: 0, progress[CatalogPart.MOVIES]?.stored ?: 0, progress[CatalogPart.SERIES]?.stored ?: 0,
             )
         }
     }
@@ -233,7 +233,7 @@ internal class Round(
 
     /** The next step that may start now. It is the login check if that one must come first. */
     private fun nextReady(): DueStep? {
-        val order = StepOrder(daily.listsTogether(facts.value))
+        val order = StepOrder(daily.listsTogether(facts.value), sorted = outcomes.any { (step, end) -> step.step == SyncStep.SORT_CHANNELS && end == Outcome.DONE })
         val next = order.next(open, running.keys, held.keys)
         val needsLogin = next != null && next.step in PROVIDER_STEPS && login !in outcomes && runnerOf(login) != null
         return if (needsLogin) login else next
@@ -306,7 +306,7 @@ internal class Round(
     private suspend fun CoroutineScope.handle(event: Event): Boolean {
         when (event) {
             is Event.Asked -> return true
-            is Event.Progress -> stored[event.part] = event.stored
+            is Event.Progress -> progress[event.part] = event.progress
             is Event.HoldChanged -> when {
                 event.step !in held -> Unit
                 event.hold == Hold.GO -> {
@@ -366,14 +366,14 @@ internal class Round(
     }
 
     private fun publish() {
-        // A repeated sorting that still waits for its turn does not take back the finished line Channels.
-        val shown = open.filterNot { it.step == SyncStep.SORT_CHANNELS && outcomes[it] == Outcome.DONE && it !in running && it !in held }
+        // The channels can be watched, so a repeated sorting does not take back their finished line.
+        val shown = open.filterNot { it.step == SyncStep.SORT_CHANNELS && outcomes[it] == Outcome.DONE }
         val view = RoundView(
             open = if (login in running || login in held) shown + login else shown,
             running = running.keys,
             begun = begun,
             waitsForPlayback = Hold.WAIT_FOR_PLAYBACK in held.values,
-            stored = stored,
+            progress = progress,
         )
         show(StatusRules(jobs, wanted, guideFiles, parts.now()).status(view.takeIf { begun.isNotEmpty() || held.isNotEmpty() }))
     }

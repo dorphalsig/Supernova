@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -55,14 +56,16 @@ import app.suprnova.core.screens.HomeProgress
 import app.suprnova.core.screens.HomeState
 import app.suprnova.core.screens.HomeState.Content
 import app.suprnova.core.screens.HomeViewModel
+import app.suprnova.core.screens.loadedShare
+import app.suprnova.core.screens.loadingText
 import app.suprnova.core.screens.partName
-import app.suprnova.core.screens.partText
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppText
 import app.suprnova.tv.frame.ShowMenuRail
 import app.suprnova.tv.frame.onKey
+import app.suprnova.tv.setup.ProgressTrack
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -180,10 +183,16 @@ private fun ProgressPlace(progress: HomeProgress, onClick: () -> Unit, modifier:
         border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, AppColors.Focus), shape = shape)),
     ) {
         Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
-            Text(
-                stringResource(R.string.common_two_parts, partName(progress.part), partText(progress.part, progress.state)),
-                style = AppText.Row, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    stringResource(R.string.common_two_parts, partName(progress.part), loadingText(progress.part, progress.state)),
+                    style = AppText.Row, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                loadedShare(progress.state)?.let { share ->
+                    Spacer(Modifier.height(6.dp))
+                    ProgressTrack(share, Modifier.progressSemantics(share))
+                }
+            }
         }
     }
 }

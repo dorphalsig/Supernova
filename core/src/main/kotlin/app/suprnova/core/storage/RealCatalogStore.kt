@@ -92,7 +92,6 @@ class RealCatalogStore(
 
     private suspend fun saveGroup(account: Long, type: ListType, group: List<ProviderEntry>): SaveCount {
         val stored = dao.listings(account, type.number, group.map { it.id }).associateBy { it.providerId }
-        val hadEntries = dao.hasListings(account, type.number)
         val categories = dao.categories(account, type.number)
         val categoryNames = categories.associate { it.providerId to it.name }
         val changed = mutableListOf<ListingRow>()
@@ -123,9 +122,8 @@ class RealCatalogStore(
         relinked.forEach { id -> if (id in stored) differs += id }
         val channelsChanged = when (type) {
             ListType.LIVE -> new.isNotEmpty() || differs.isNotEmpty()
-            // The 24/7 rule needs series titles as soon as there are any.
-            ListType.SERIES -> new.isNotEmpty() && !hadEntries && dao.listState(account, type.number)?.lastComplete == null
-            ListType.MOVIE -> false
+            // saveListState marks the channels when the first series list is complete.
+            ListType.SERIES, ListType.MOVIE -> false
         }
         if (channelsChanged) dao.markChannelsChanged(account)
         return SaveCount(new.size, differs.size, group.size - new.size - differs.size)
@@ -257,7 +255,12 @@ class RealCatalogStore(
                 account.value, type.number, state.byCategorySince, state.failuresInARow, state.firstReadChecked,
                 state.lastComplete, state.emptySince,
             )
-            when (dao.listState(account.value, type.number)) {
+            val old = dao.listState(account.value, type.number)
+            // The 24/7 rule needs the series titles. The first sorting may run while they still arrive.
+            if (type == ListType.SERIES && state.lastComplete != null && old?.lastComplete == null && dao.hasListings(account.value, type.number)) {
+                dao.markChannelsChanged(account.value)
+            }
+            when (old) {
                 null -> dao.insertListState(row)
                 row -> Unit
                 else -> dao.updateListState(
