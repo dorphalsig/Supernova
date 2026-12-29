@@ -259,20 +259,20 @@ object ExampleStates {
 
     /** Home at the first start: no channel was watched yet, and the movies still load. */
     private val homeFirstStart = HomeState(
-        HomeState.Content.ROWS, emptyList(), emptyList(),
+        HomeState.Content.ROWS, emptyList(), emptyList(), emptyList(),
         listOf(TopicRow(ChannelList.InTopic(DE, Topic.ENTERTAINMENT), 84), TopicRow(ChannelList.InTopic(DE, Topic.MOVIES), 36)),
         movies, PROFILE, HomeProgress(CatalogPart.MOVIES, PartState.Loading(12_000, total = 188_000)),
     )
 
     /** Home before the first channels are stored. */
     private val homeNothingLoaded = HomeState(
-        HomeState.Content.NONE, emptyList(), emptyList(), emptyList(), emptyList(), PROFILE,
+        HomeState.Content.NONE, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), PROFILE,
         HomeProgress(CatalogPart.CHANNELS, PartState.Loading(3_000)),
     )
 
     /** Home after some use: channels watched last, favorites and movies. */
     val homeWithChannels: HomeState get() = HomeState(
-        HomeState.Content.ROWS, recent = favoriteRows.map { it.channel }.reversed(), favorites = favoriteRows.map { it.channel },
+        HomeState.Content.ROWS, continueWatching = emptyList(), recent = favoriteRows.map { it.channel }.reversed(), favorites = favoriteRows.map { it.channel },
         topics = emptyList(), movies = movies, profile = PROFILE, progress = null,
     )
 
@@ -320,6 +320,9 @@ object ExampleStates {
         timesChecked = true,
     )
 
+    /** Home of the frames 01c, T21 and P6: there is also a movie to go on with. */
+    private val homeAfterUse: HomeState get() = homeWithChannels.copy(continueWatching = inProgress)
+
     private fun allFrames(): List<FrameExample> = listOf(
         // Setup, tv
         FrameExample("15", "setup_form") { setSetup(it, form()) },
@@ -343,6 +346,9 @@ object ExampleStates {
             note = Message(R.string.common_address_not_encrypted))))) },
         FrameExample("T13g", "setup_pin") { setSetup(it, SetupState.ChoosePin(repeat = false, didNotMatch = true, message = null)) },
         // Home
+        FrameExample("01c", "home") { setHome(it, homeAfterUse) },
+        FrameExample("T21", "home") { setHome(it, homeAfterUse) },
+        FrameExample("P6", "home") { setHome(it, homeAfterUse) },
         FrameExample("01d", "home") { setHome(it, homeFirstStart) },
         FrameExample("01e", "home_empty") { setHome(it, homeNothingLoaded) },
         FrameExample("T21b", "home") { setHome(it, homeFirstStart) },

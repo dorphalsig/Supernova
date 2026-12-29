@@ -81,6 +81,8 @@ class HomeScreenTest : ScreenChecks() {
         val withChannels = ExampleStates.homeWithChannels
         val long = withChannels.copy(recent = channels(3, LONG_NAME), favorites = channels(3, LONG_NAME))
         val states = listOf(
+            state("T21", "home", home("T21")),
+            state("P6", "home", home("P6")),
             state("T21b", "home", TOPICS),
             state("T21c", "home_empty", home("T21c")),
             // States without a row in layout.csv: only the checks of every screen run for them.
@@ -92,10 +94,11 @@ class HomeScreenTest : ScreenChecks() {
         }.exceptionOrNull() ?: return
         // A long name ends with "…", and no frame of Home shows a channel card, so `layout.csv` has no row for its `may_cut`.
         // Upright the bar stands where the rail was, and `layout.csv` compares the sideways left edges also upright.
-        // Home does not draw "Continue watching" yet. S08 step 2b adds the states of frames T21 and P6 and drops their names here.
+        // It also compares the upright frame P6 with the sideways screen, which has the rail and not the bar.
+        // The time left of a card of "Continue watching" may be cut, as on Movies. Frames T21 and P6 have no `may_cut` for it.
         val expected = Regex(
-            """in `(recent|favorite)_\d+` is cut off|(600x932|800x1252), .*(distance to the left edge|`menu_\w+`: width)""" +
-                """|^(T21|P6) \(home\): no example state$""",
+            """in `(recent|favorite|continue)_\d+` is cut off|(600x932|800x1252), .*(distance to the left edge|`menu_\w+`: width)""" +
+                """|^P6 \(home\), 960x572, .*(distance to the (left|right) edge|distance from the middle|`menu_\w+`: width)""",
         )
         val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
         assertEquals("", faults.joinToString("\n"))
@@ -114,6 +117,7 @@ class HomeScreenTest : ScreenChecks() {
                 row.screen == "home_empty" -> home("T21c")
                 // Topics show only while there is no channel.
                 row.part == "topic_1" || row.part == "loading_progress" -> TOPICS
+                row.part == "continue_1" -> home("T21")
                 else -> ExampleStates.homeWithChannels
             }
         }
@@ -218,17 +222,37 @@ class HomeScreenTest : ScreenChecks() {
         onNodeWithTag("list:movies").performScrollToIndex(3)
         waitForIdle()
         // The favorites are at the top of the page.
-        val page = top("favorite_title")
+        val page = top("favorites_title")
         val row = left("movie_4")
         // Upright, and still too low for all rows, so that the page can keep its place.
         window.size = DpSize(500.dp, 550.dp)
         waitForIdle()
-        assertEquals(page, top("favorite_title"))
+        assertEquals(page, top("favorites_title"))
         // The margin of the screen is the same, and the rail has gone.
         assertEquals(row - 96.dp, left("movie_4"))
         onNodeWithTag("list:home").performScrollToIndex(0)
         waitForIdle()
-        assertEquals(left("favorite_title"), left("recent_5"))
+        assertEquals(left("favorites_title"), left("recent_5"))
+    }
+
+    @Test
+    fun continueWatchingThatArrivesLaterShowsAtTheStartAndDoesNotMoveAScrolledPage() = runComposeUiTest {
+        val some = ExampleStates.homeWithChannels
+        val models = models(some)
+        setContent { Window(960, 400).Show(models) }
+        waitForIdle()
+        val start = top("recent_title")
+        models.homeModel.state.value = some.copy(continueWatching = ExampleStates.inProgress)
+        waitForIdle()
+        assertEquals(start, top("continue_title"))
+        models.homeModel.state.value = some
+        waitForIdle()
+        onNodeWithTag("list:home").performScrollToIndex(1)
+        waitForIdle()
+        val before = top("favorites_title")
+        models.homeModel.state.value = some.copy(continueWatching = ExampleStates.inProgress)
+        waitForIdle()
+        assertEquals(before, top("favorites_title"))
     }
 
     @Test

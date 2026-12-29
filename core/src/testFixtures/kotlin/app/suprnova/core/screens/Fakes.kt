@@ -80,7 +80,7 @@ class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder(
 }
 
 class FakeHomeViewModel(initial: HomeState = HomeState(
-    HomeState.Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), profile = null, progress = null,
+    HomeState.Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), profile = null, progress = null,
 )) :
     HomeViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)
