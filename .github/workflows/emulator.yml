@@ -1,6 +1,14 @@
 name: emulator
-# Only by hand: the emulator tests run once for each milestone, not on a pull request.
+# The workflow `build` calls it for the few tests that a pull request needs. All tests run once for each milestone, by hand.
 on:
+  workflow_call:
+    inputs:
+      test-class:
+        type: string
+      android:
+        type: string
+      update-from:
+        type: string
   workflow_dispatch:
     inputs:
       test-class:
