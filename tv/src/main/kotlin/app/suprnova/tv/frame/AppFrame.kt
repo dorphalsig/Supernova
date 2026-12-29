@@ -305,17 +305,24 @@ private fun PlayerPage(
 private fun SettingsPage(models: ViewModels, screens: Screens, rules: FrameRules) {
     val settings = models.settings()
     val needsPin = settings.state.collectAsStateWithLifecycle().value.needsPin
+    // Leaving closes the pass, so the state asks for the PIN again. No prompt may show while the page goes away.
+    var closing by remember { mutableStateOf(false) }
+    val asks = needsPin && !closing
     var prompt by remember { mutableStateOf(false) }
-    val pin = if (needsPin) models.pin() else null
-    LaunchedEffect(needsPin) {
+    val pin = if (asks) models.pin() else null
+    LaunchedEffect(asks) {
         pin?.let(rules::askForPin)
-        prompt = needsPin
+        prompt = asks
     }
-    val leave = { rules.leaveSettings(settings) }
+    fun close(way: () -> Unit) {
+        closing = true
+        way()
+    }
+    val leave = { close { rules.leaveSettings(settings) } }
     // Before the screen, so that its own handlers for Back come first.
     BackHandler { leave() }
     Box(Modifier.testTag("page:${Page.SETTINGS}").fillMaxSize()) {
-        screens.settings(settings, rules.startAtRegions, { rules.reloadFromSettings(settings) }, leave)
+        screens.settings(settings, rules.startAtRegions, { close { rules.reloadFromSettings(settings) } }, leave)
     }
     if (prompt && pin != null) {
         // The focus cannot leave the prompt for the settings below it.
