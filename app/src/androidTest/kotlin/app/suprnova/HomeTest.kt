@@ -44,10 +44,9 @@ class HomeTest : TvAppTest() {
         val first = watch()
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         val second = watch()
-        press(KeyEvent.KEYCODE_BACK)
+        backFromTheListToHome()
 
         // A channel. The topics are gone, so the focus is on the first card of the row that came.
-        waitForHome()
         waitForCard(second.name)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         waitForCard(first.name)
@@ -109,8 +108,7 @@ class HomeTest : TvAppTest() {
     /** Each entry of the side menu from Home with Back to Home, and the entry Home on another page. */
     private fun everyEntryOfTheMenu() {
         openLiveTv()
-        press(KeyEvent.KEYCODE_BACK)
-        waitForHome()
+        backFromTheListToHome()
 
         openFromHome(R.string.common_movies)
         waitForFocus("a movie of the wall") { node -> !onHome() && node.texts().any { it.startsWith("The ") } }
@@ -132,6 +130,14 @@ class HomeTest : TvAppTest() {
         press(KeyEvent.KEYCODE_DPAD_UP)
         waitForFocus("Home in the menu") { text(R.string.common_home) in it.texts() }
         press(KeyEvent.KEYCODE_DPAD_CENTER)
+        waitForHome()
+    }
+
+    /** Back in the list of the channels leads to the topics, and only the next one to Home. */
+    private fun backFromTheListToHome() {
+        press(KeyEvent.KEYCODE_BACK)
+        waitForFocus("the topics") { node -> node.texts().none { "Sample" in it } }
+        press(KeyEvent.KEYCODE_BACK)
         waitForHome()
     }
 
