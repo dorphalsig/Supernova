@@ -1,5 +1,7 @@
 package app.suprnova.tablet.pin
 
+import android.view.KeyEvent
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +37,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
@@ -162,6 +165,34 @@ class ForgotPinScreenTest {
         waitForIdle()
         tapOn("forgot_pin")
         assertEquals(listOf("forgotPin()", "forgotPin()"), fake.calls)
+    }
+
+    /** Back with the real keys of Android, twice without a frame in between, does what two presses do. */
+    @Test
+    fun twoQuickPressesOfBackGoTwoStepsBack() = runAndroidComposeUiTest<ComponentActivity> {
+        val fake = FakePinViewModel(EMPTY)
+        // Back from the form leads to the prompt, where the next one cancels.
+        val model = object : PinViewModel by fake {
+            override fun back() {
+                fake.back()
+                fake.state.value = PinState.Enter(wrong = false)
+            }
+        }
+        var cancelled = 0
+        setContent { AppTheme { PinPrompt(model, {}, { cancelled++ }) } }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        runOnUiThread {
+            repeat(2) {
+                for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                    activity!!.dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_BACK))
+                }
+            }
+        }
+        mainClock.autoAdvance = true
+        waitForIdle()
+        assertEquals(listOf("back()", "cancel()"), fake.calls)
+        assertEquals(1, cancelled)
     }
 
     @Test
