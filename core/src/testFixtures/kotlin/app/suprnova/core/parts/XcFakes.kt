@@ -54,7 +54,7 @@ class FakeXcApi(val calls: Calls = Calls()) : XcApi {
     override suspend fun categoriesAt(permit: Permit, address: String, with: LoginSource, type: ListType): ListResult<List<CategoryEntry>> =
         calls.answer("categoriesAt", permit, address, with, type)
     override suspend fun readList(
-        permit: Permit, account: AccountId, type: ListType, category: String?,
+        permit: Permit, account: AccountId, type: ListType, category: String?, onFound: (Int, Boolean) -> Unit,
         onBatch: suspend (List<ProviderEntry>) -> Unit,
     ): ListResult<ListSummary> = calls.answer("readList", permit, account, type, category, onBatch)
     override suspend fun guideFile(permit: Permit, account: AccountId, target: File): ListResult<Unit> = calls.answer("guideFile", permit, account, target)

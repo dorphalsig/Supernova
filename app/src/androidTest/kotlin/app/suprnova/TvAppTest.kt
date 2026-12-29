@@ -105,8 +105,9 @@ abstract class TvAppTest {
         waitForText(R.string.setup_repeat_pin_title)
         enterPin()
 
-        waitForFocus("the start button", LONG) { text(R.string.loading_start) in it.texts() }
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        // The first part that is ready opens by itself. Back from Movies leads to Live TV.
+        waitForFocus("a channel or a movie", LONG) { isChannel(it) || isMovie(it) }
+        if (focused()?.let(::isMovie) == true) press(KeyEvent.KEYCODE_BACK)
         waitForChannelList()
     }
 
@@ -116,7 +117,12 @@ abstract class TvAppTest {
     }
 
     /** A row has the focus, so OK plays a channel. */
-    protected fun waitForChannelList() = waitForFocus("a channel", LONG) { node -> node.texts().any { "Sample" in it } }
+    protected fun waitForChannelList() = waitForFocus("a channel", LONG, ::isChannel)
+
+    /** Every channel of the fake provider has "Sample" in its name, and every title of its movies begins with "The". */
+    private fun isChannel(node: AccessibilityNodeInfo) = node.texts().any { "Sample" in it }
+
+    private fun isMovie(node: AccessibilityNodeInfo) = node.texts().any { it.startsWith("The ") }
 
     /** Plays the channel with the focus and returns it. */
     protected fun playFocusedChannel(not: TitleId? = null): TitleId {

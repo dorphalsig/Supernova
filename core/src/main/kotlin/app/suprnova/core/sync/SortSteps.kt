@@ -46,6 +46,7 @@ internal class SortSteps(
     private val store: CoroutineDispatcher,
     private val now: () -> Long,
     private val zone: () -> ZoneId,
+    private val turns: StoreTurns = StoreTurns(),
 ) : StepRunner {
 
     override val steps: Set<SyncStep> = setOf(SyncStep.CHANNEL_REFERENCE, SyncStep.SORT_CHANNELS)
@@ -64,8 +65,8 @@ internal class SortSteps(
         return listOf(reference, WantedStep(DueStep(account, SyncStep.SORT_CHANNELS), 0))
     }
 
-    override suspend fun run(step: DueStep, progress: (Int) -> Unit): StepResult =
-        if (step.step == SyncStep.CHANNEL_REFERENCE) download() else sort(checkNotNull(step.account))
+    override suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult =
+        if (step.step == SyncStep.CHANNEL_REFERENCE) download() else turns.forChannels { sort(checkNotNull(step.account)) }
 
     private suspend fun download(): StepResult =
         when (val result = publicFiles().download(REFERENCE_ADDRESS, folder)) {

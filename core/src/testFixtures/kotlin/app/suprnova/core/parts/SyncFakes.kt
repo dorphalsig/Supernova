@@ -10,6 +10,7 @@ import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.CatalogStatus
 import app.suprnova.core.sync.DailyWork
 import app.suprnova.core.sync.ShortGuide
+import app.suprnova.core.sync.StepProgress
 import app.suprnova.core.sync.StepResult
 import app.suprnova.core.sync.StepRunner
 import app.suprnova.core.sync.SyncQueue
@@ -35,5 +36,5 @@ class FakeSyncQueue(val calls: Calls = Calls()) : SyncQueue {
 class FakeStepRunner(val calls: Calls = Calls()) : StepRunner {
     override val steps: Set<SyncStep> get() = calls.answer("steps")
     override suspend fun wanted(account: AccountId): List<WantedStep> = calls.answer("wanted", account)
-    override suspend fun run(step: DueStep, progress: (Int) -> Unit): StepResult = calls.answer("run", step, progress)
+    override suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult = calls.answer("run", step, progress)
 }

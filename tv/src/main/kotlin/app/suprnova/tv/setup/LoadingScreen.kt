@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.progressSemantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,10 +44,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import app.suprnova.core.R
-import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.screens.LoadingState
 import app.suprnova.core.screens.LoadingViewModel
-import app.suprnova.core.screens.numberText
+import app.suprnova.core.screens.loadedShare
+import app.suprnova.core.screens.loadingText
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
 import app.suprnova.tv.frame.AppButton
@@ -105,7 +107,7 @@ private fun Line(part: CatalogPart, state: PartState, onRetry: () -> Unit, focus
     Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(name), Modifier.testTag(tag), style = AppText.Row.copy(lineHeight = AppText.Label.lineHeight), color = AppColors.Text)
         Spacer(Modifier.width(16.dp))
-        Text(status(part, state), Modifier.weight(1f), style = AppText.Body, color = AppColors.SecondText, textAlign = TextAlign.End)
+        Text(loadingText(part, state), Modifier.weight(1f), style = AppText.Body, color = AppColors.SecondText, textAlign = TextAlign.End)
         if (state is PartState.Failed) {
             Spacer(Modifier.width(12.dp))
             AppButton(stringResource(R.string.common_retry), onRetry, Modifier.testTag("retry").then(focus))
@@ -115,41 +117,18 @@ private fun Line(part: CatalogPart, state: PartState, onRetry: () -> Unit, focus
     Bar(state)
 }
 
-/** The status of a line. A part that loads says how much is stored, as soon as anything is. */
-@Composable
-private fun status(part: CatalogPart, state: PartState): String {
-    if (state !is PartState.Loading || state.stored == 0) return stringResource(statusText(state))
-    val soFar = when (part) {
-        CatalogPart.CHANNELS -> R.plurals.loading_channels_so_far
-        CatalogPart.MOVIES -> R.plurals.loading_movies_so_far
-        CatalogPart.SERIES -> R.plurals.loading_series_so_far
-        CatalogPart.GUIDE -> R.plurals.loading_guide_so_far
-    }
-    return pluralStringResource(soFar, state.stored, numberText(state.stored))
-}
-
-private fun statusText(state: PartState): Int = when (state) {
-    PartState.Waiting -> R.string.loading_waiting
-    PartState.WaitingForPlayback -> R.string.loading_waiting_playback
-    is PartState.Loading -> R.string.common_loading
-    PartState.Done -> R.string.loading_done
-    is PartState.Failed -> when (state.problem) {
-        SyncProblem.NO_ANSWER -> R.string.common_provider_not_answering
-        SyncProblem.WRONG_LOGIN -> R.string.common_login_refused
-        SyncProblem.EXPIRED -> R.string.common_account_expired
-        SyncProblem.TOO_MANY_REQUESTS -> R.string.loading_too_many_requests
-        SyncProblem.STORAGE_FULL -> R.string.loading_storage_full
-        SyncProblem.LOGIN_UNREADABLE -> R.string.loading_login_unreadable
-        else -> R.string.loading_part_failed
-    }
-}
-
-/** Full when the part is done. While it loads, a piece moves along, because nobody knows how much is still to come. */
+/** Filled as far as the part is stored. A piece moves along while nobody knows how much is still to come. */
 @Composable
 private fun Bar(state: PartState) {
-    Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(AppColors.Focus.copy(alpha = 0.3f))) {
-        if (state == PartState.Done) Box(Modifier.fillMaxSize().background(AppColors.Accent))
-        if (state is PartState.Loading) MovingPiece()
+    val share = loadedShare(state)
+    val progress = when {
+        share != null -> Modifier.progressSemantics(share)
+        state is PartState.Loading -> Modifier.progressSemantics()
+        else -> Modifier
+    }
+    Box(progress.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(AppColors.Focus.copy(alpha = 0.3f))) {
+        if (share != null) Box(Modifier.fillMaxWidth(share).fillMaxHeight().background(AppColors.Accent))
+        if (share == null && state is PartState.Loading) MovingPiece()
     }
 }
 

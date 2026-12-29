@@ -13,6 +13,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
+import java.nio.file.Files
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -26,6 +27,7 @@ import org.junit.Test
 
 /** The request for the details of a movie, against the fake provider. */
 class MovieDetailsRequestTest : ServersTestBase() {
+    private val lists = Files.createTempDirectory("lists").toFile()
     private val fakeServers = FakeServers().apply { calls.set("inUse", ServerAddress(ServerNumber(1), provider.address)) }
 
     private val api = RealXcApi(
@@ -35,6 +37,8 @@ class MovieDetailsRequestTest : ServersTestBase() {
         marks = { Marks { address -> "marked:" + address.substringAfterLast('/') } },
         allowTyped = { AutoCloseable {} },
         network = Dispatchers.IO,
+        files = ListFiles(lists),
+        playing = { false },
     )
 
     private suspend fun details(movie: Long, with: Permit = permit) =

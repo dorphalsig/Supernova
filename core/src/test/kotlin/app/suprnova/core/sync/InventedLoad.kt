@@ -59,7 +59,7 @@ internal class InventedLoad {
 
     /** "+STEP part" for each start, "-STEP part" for each end, also of a stopped step. */
     val events = mutableListOf<String>()
-    val answers = mutableMapOf<DueStep, suspend ((Int) -> Unit) -> StepResult>()
+    val answers = mutableMapOf<DueStep, suspend ((StepProgress) -> Unit) -> StepResult>()
     val wanted = mutableListOf(
         WantedStep(step(SyncStep.LIVE_CATEGORIES), CATALOG_HOURS),
         WantedStep(step(SyncStep.MOVIE_CATEGORIES), CATALOG_HOURS),
@@ -127,7 +127,7 @@ internal class InventedLoad {
     private fun runner(all: Set<SyncStep>, wants: () -> List<WantedStep>) = object : StepRunner {
         override val steps get() = all - withoutRunner
         override suspend fun wanted(account: AccountId) = wants()
-        override suspend fun run(step: DueStep, progress: (Int) -> Unit): StepResult {
+        override suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult {
             events += "+${step.step} ${step.part}"
             try {
                 val result = answers[step]?.invoke(progress) ?: StepResult.Done

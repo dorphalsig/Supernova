@@ -27,7 +27,7 @@ internal data class RoundView(
     /** The steps that the round has started, also those that ended. */
     val begun: Set<DueStep>,
     val waitsForPlayback: Boolean,
-    val stored: Map<CatalogPart, Int>,
+    val progress: Map<CatalogPart, StepProgress>,
 )
 
 /**
@@ -62,7 +62,11 @@ internal class StatusRules(
             open.isEmpty() -> null
             round.waitsForPlayback && open.none { it in round.running } && open.any { it.step in PROVIDER_STEPS || it.step == SyncStep.SORT_CHANNELS } ->
                 PartState.WaitingForPlayback
-            round.begun.any { partOf(it.step) == part } -> PartState.Loading(round.stored[part] ?: 0)
+            round.begun.any { partOf(it.step) == part } -> {
+                val progress = round.progress[part] ?: StepProgress(0)
+                val sorting = part == CatalogPart.CHANNELS && round.running.any { it.step == SyncStep.SORT_CHANNELS }
+                PartState.Loading(progress.stored, progress.found, progress.total, sorting)
+            }
             else -> result(part).takeIf { it is PartState.Done } ?: PartState.Waiting
         }
     }
