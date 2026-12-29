@@ -10,6 +10,7 @@ import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.playback.StopCause
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.screens.ProblemButton.BACK
 import app.suprnova.core.screens.ProblemButton.BROWSE_CATALOG
 import app.suprnova.core.screens.ProblemButton.CHECK_LOGIN
@@ -107,4 +108,50 @@ class PlayerProblemTest {
 
     @Test fun loginUnreadable() =
         check(stopped(StopCause.LoginUnreadable), R.string.player_unreadable_title, R.string.player_unreadable_text, RETRY, BACK)
+
+    // Movies
+
+    private val movie = ExampleStates.playedMovie
+
+    private fun of(state: TitleState) = problemOf(state, "My provider", ZoneOffset.UTC)
+
+    private fun movieStopped(cause: StopCause) = of(TitleState.Stopped(movie, cause))!!
+
+    @Test fun aMovieThatPlaysPausesOrEndsHasNone() {
+        listOf(
+            TitleState.Idle, TitleState.Loading(movie), TitleState.Playing(movie, waiting = true), TitleState.Paused(movie), TitleState.Ended(movie),
+        ).forEach { assertNull(of(it)) }
+    }
+
+    @Test fun aDropNamesTheMovieAndOffersToStop() {
+        val problem = of(TitleState.Reconnecting(movie, 1))!!
+        check(problem, R.string.player_interrupted_title, R.string.player_interrupted_text, STOP_TRYING)
+        assertEquals(listOf("Paper Harbor"), problem.text!!.values)
+    }
+
+    @Test fun theTextsOfAMovieNameNoChannel() {
+        for (cause in listOf(StopCause.ChannelNotResponding, StopCause.UserStopped)) {
+            val problem = movieStopped(cause)
+            check(problem, R.string.player_not_responding_title, R.string.movie_player_not_responding_text, RETRY, BACK)
+            assertEquals(listOf("Paper Harbor"), problem.title.values)
+        }
+        check(movieStopped(StopCause.FormatNotSupported), R.string.movie_player_format_title, R.string.player_format_text, BACK)
+        check(of(TitleState.Stopped(null, StopCause.ChannelGone))!!, R.string.movie_player_gone_title, R.string.player_gone_text, BACK)
+    }
+
+    @Test fun aMovieOffersBackInPlaceOfTheStoredCatalog() {
+        check(
+            movieStopped(StopCause.ProviderUnreachable), R.string.common_provider_not_answering, R.string.player_provider_down_text,
+            RETRY, BACK, CHECK_LOGIN,
+        )
+        check(
+            movieStopped(StopCause.AccountExpired(null)), R.string.common_account_expired, R.string.player_expired_text,
+            RETRY, BACK, CHECK_LOGIN,
+        )
+        check(
+            movieStopped(StopCause.LoginRefused), R.string.common_login_refused, R.string.player_login_refused_text,
+            RETRY, BACK, CHECK_LOGIN,
+        )
+        check(movieStopped(StopCause.AllConnectionsInUse(1)), R.string.player_connections_title, R.plurals.player_connections_text, RETRY, BACK)
+    }
 }

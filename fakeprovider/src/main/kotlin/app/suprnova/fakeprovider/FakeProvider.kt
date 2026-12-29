@@ -46,7 +46,7 @@ class FakeProvider(
     @Volatile
     private var closed = false
 
-    /** Path and action of every request, without the login. */
+    /** Path and action of every request, without the login. A request for a part of a movie adds its Range, such as `bytes=5000-`. */
     val requests: MutableList<String> = CopyOnWriteArrayList()
 
     /** The login that is accepted. A test changes it, as a provider or the user would. */
@@ -74,6 +74,9 @@ class FakeProvider(
 
     /** Sends the guide file packed with gzip. */
     @Volatile var gzipGuide = false
+
+    /** The length in bytes of a movie with the fault Truncated. Half of the file, which ends within a picture. */
+    @Volatile var movieCut = HALF_MOVIE
 
     init {
         val dispatcher = object : Dispatcher() {
@@ -111,7 +114,7 @@ class FakeProvider(
 
     /**
      * Switches a fault on, for all requests or only for [endpoints]. [id] limits it to one channel
-     * (STREAM, SHORT_GUIDE), movie (DETAILS) or category (LIVE, MOVIES, SERIES), [times] to the next so many requests.
+     * (STREAM, SHORT_GUIDE), movie (STREAM, DETAILS) or category (LIVE, MOVIES, SERIES), [times] to the next so many requests.
      * The fault that was switched on last wins.
      */
     fun fail(fault: Fault, vararg endpoints: Endpoint, id: String? = null, times: Int? = null) {
@@ -138,6 +141,7 @@ class FakeProvider(
         catalogCounts = false
         brokenEntries = false
         gzipGuide = false
+        movieCut = HALF_MOVIE
         log.info("reset")
     }
 
@@ -171,17 +175,17 @@ class FakeProvider(
                 else -> null
             }
             path.first() == "xmltv.php" -> Endpoint.GUIDE
-            path.first() == "live" || path.first() == "hls" -> Endpoint.STREAM
+            path.first() in STREAM_PATHS || path.first() == "hls" -> Endpoint.STREAM
             path.first() == "logo" -> Endpoint.PICTURE
             else -> null
         }
-        val what = if (path.first() == "live") "live/${path.getOrElse(3) { "" }}" else path.joinToString("/")
-        requests.add(what + (action?.let { " $it" } ?: ""))
+        val what = if (path.first() in STREAM_PATHS) "${path.first()}/${path.getOrElse(3) { "" }}" else path.joinToString("/")
+        requests.add(listOfNotNull(what, action, request.headers["Range"]).joinToString(" "))
         log.fine { "request $what ${action ?: ""} on port ${if (isOther(request)) other.port else port}" }
         if (endpoint == null) return status(404)
 
         val id = when {
-            path.first() == "live" -> path.getOrNull(3)?.substringBefore('.')
+            path.first() in STREAM_PATHS -> path.getOrNull(3)?.substringBefore('.')
             path.first() == "hls" -> path.getOrNull(1)
             else -> url.queryParameter("stream_id") ?: url.queryParameter("vod_id") ?: url.queryParameter("category_id")
         }
@@ -219,12 +223,13 @@ class FakeProvider(
         val path = url.pathSegments
         if (endpoint == Endpoint.PICTURE) return bytes(Media.file("logo.png"), "image/png", fault)
         if (path.first() == "hls") return segment(path, fault)
-        val (user, password) = if (path.first() == "live") path.getOrNull(1) to path.getOrNull(2)
+        val (user, password) = if (path.first() in STREAM_PATHS) path.getOrNull(1) to path.getOrNull(2)
         else url.queryParameter("username") to url.queryParameter("password")
         if (user != username || password != this.password) {
             // As real providers: the API says auth 0, files and streams are refused.
             return if (path.first() == "player_api.php") text("""{"user_info":{"auth":0}}""") else status(401)
         }
+        if (path.first() == "movie") return movie(path, request.headers["Range"], fault)
         if (endpoint == Endpoint.STREAM) return stream(path, fault)
         if (endpoint == Endpoint.LOGIN) return bytes(userInfo().toByteArray(), JSON, fault)
 
@@ -372,6 +377,64 @@ class FakeProvider(
         }
     }
 
+    /** The same file for every movie and extension, from the first byte of [range] on. A Truncated one is [movieCut] bytes long. */
+    private fun movie(path: List<String>, range: String?, fault: Fault?): MockResponse {
+        val id = path.getOrNull(3)?.substringBefore('.')?.toIntOrNull()?.takeIf(Catalog::isMovie) ?: return status(404)
+        val file = Media.file("movie.mp4").let { if (fault == Fault.Truncated) it.copyOf(movieCut) else it }
+        val from = if (range == null) 0 else FROM_BYTE.matchEntire(range)?.groupValues?.get(1)?.toIntOrNull() ?: return status(400)
+        if (from >= file.size) return status(416)
+        val connection = takeConnection() ?: return refuse("movie $id")
+        val answer = MockResponse.Builder()
+            .body(movieBody(file, from, fault, connection))
+            .addHeader("Content-Type", "video/mp4")
+            .addHeader("Accept-Ranges", "bytes")
+            .addHeader("Connection", "close")
+            .onResponseEnd(SocketEffect.ShutdownConnection)
+        if (range != null) answer.code(206).addHeader("Content-Range", "bytes $from-${file.size - 1}/${file.size}")
+        return answer.build()
+    }
+
+    /**
+     * About the first minute at once, then 10 times as fast as playback. So the request still uses its connection while
+     * the movie plays, as with a real movie, which is too large for the buffers. A Stall or BreakOff comes after about
+     * 20 seconds of the movie.
+     */
+    private fun movieBody(file: ByteArray, from: Int, fault: Fault?, connection: Long) = object : MockResponseBody {
+        override val contentLength = (file.size - from).toLong()
+
+        override fun writeTo(sink: BufferedSink) {
+            synchronized(reserved) {
+                reserved.remove(connection)
+                streaming.incrementAndGet()
+            }
+            var counted = true
+            try {
+                val part = Media.file("movie.mp4").size / Media.MOVIE_SECONDS
+                val faultAt = maxOf(from, MOVIE_INDEX) + 20 * part
+                for (at in from until file.size step part) {
+                    if (closed) return
+                    if (at >= faultAt && fault == Fault.BreakOff) return
+                    if (at >= faultAt && fault == Fault.Stall) {
+                        streaming.decrementAndGet()
+                        counted = false
+                        return stall()
+                    }
+                    sink.write(file, at, minOf(part, file.size - at)).flush()
+                    if (at - from >= MOVIE_HEAD_START) Thread.sleep(100)
+                }
+            } catch (e: IOException) {
+                log.fine { "player closed the movie: ${e.message}" }
+            } finally {
+                if (counted) streaming.decrementAndGet()
+            }
+        }
+    }
+
+    /** Sends nothing more. The caller stops counting the stream first, because a closed one is not noticed here. */
+    private fun stall() {
+        while (!closed) Thread.sleep(100)
+    }
+
     /** A live playlist of the last 3 segments. It never ends. */
     private fun playlist(id: Int): String {
         val newest = System.currentTimeMillis() / 1000 / Media.SEGMENT_SECONDS
@@ -406,11 +469,9 @@ class FakeProvider(
                     while (!closed) {
                         if (index == HEAD_START && fault == Fault.BreakOff) return
                         if (index == HEAD_START && fault == Fault.Stall) {
-                            // A closed stream is not noticed here, so a stalled one stops counting.
                             streaming.decrementAndGet()
                             counted = false
-                            while (!closed) Thread.sleep(100)
-                            return
+                            return stall()
                         }
                         if (index == Media.SEGMENTS.toLong() && fault == Fault.Truncated) return
                         send(sink, Media.segment(radio, index), paced = index >= HEAD_START)
@@ -509,6 +570,15 @@ class FakeProvider(
         const val PASSWORD = "testpass"
         private const val JSON = "application/json"
         private const val HEAD_START = 2L
+        private val HALF_MOVIE = Media.file("movie.mp4").size / 2
+        private const val MOVIE_HEAD_START = 300_000
+
+        /** The index at the front of the movie ends here. */
+        private const val MOVIE_INDEX = 170_000
+
+        /** Their paths hold the login: `/live/{user}/{password}/{id}.{extension}`. */
+        private val STREAM_PATHS = setOf("live", "movie")
+        private val FROM_BYTE = Regex("bytes=(\\d+)-")
         private const val RESERVATION = 2_000_000_000L
         private val log = Logger.getLogger("fakeprovider")
 

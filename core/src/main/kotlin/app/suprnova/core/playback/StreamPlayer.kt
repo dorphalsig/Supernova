@@ -29,6 +29,7 @@ import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.connections.Permit
 import app.suprnova.core.xc.StreamAddress
+import java.io.EOFException
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -55,17 +56,23 @@ internal class StreamPlayer(
     /** The player, which is created now if there is none. */
     val player: Player get() = exo
 
-    /** Ends the running stream and opens the next one. Every request goes through a new sender of [permit]. */
-    fun open(address: StreamAddress, client: OkHttpClient, permit: Permit): OpenStream {
+    /**
+     * Ends the running stream and opens the next one. Every request goes through a new sender of [permit].
+     *
+     * @param startAtMs the place where a movie starts. null: a channel
+     */
+    fun open(address: StreamAddress, client: OkHttpClient, permit: Permit, startAtMs: Long? = null): OpenStream {
         stop()
-        val stream = OpenStream(exo)
+        val stream = OpenStream(exo, isMovie = startAtMs != null)
         val observed = client.newBuilder().addNetworkInterceptor { chain ->
             stream.connected = true
             chain.proceed(chain.request())
         }.build()
         running = stream
         exo.addAnalyticsListener(stream)
-        exo.setMediaSource(source(address, OkHttpDataSource.Factory(permit.requests(observed)).setTransferListener(stream)))
+        val source = source(address, OkHttpDataSource.Factory(permit.requests(observed)).setTransferListener(stream))
+        // The place comes with the stream, so that nothing from the beginning is loaded first.
+        exo.setMediaSource(source, startAtMs ?: C.TIME_UNSET)
         exo.prepare()
         exo.play()
         return stream
@@ -114,13 +121,20 @@ internal fun bufferBytes(memoryClass: Int): Int =
     (memoryClass.toLong() * MB - Tunables.OTHER_MEMORY)
         .coerceIn(DefaultLoadControl.DEFAULT_MIN_BUFFER_SIZE.toLong(), Tunables.BUFFER_MAX).toInt()
 
-/** One try to play one address. It hears the player until the next stream opens. */
-internal class OpenStream(private val player: Player) : AnalyticsListener, TransferListener {
+/**
+ * One try to play one address. It hears the player until the next stream opens.
+ *
+ * @param isMovie a movie has an end and can be paused. For a channel both are failures
+ */
+internal class OpenStream(private val player: Player, private val isMovie: Boolean = false) : AnalyticsListener, TransferListener {
     /** Whether any server was reached for this stream. Written by the network thread. */
     @Volatile var connected = false
 
     /** Called on each change of the tracks. */
     var onTracks: () -> Unit = {}
+
+    /** Called when a movie pauses, goes on, or waits for data. */
+    var onPlaying: () -> Unit = {}
 
     /** Whether the stream has a picture that this device decodes. */
     val hasVideo: Boolean get() = player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
@@ -163,17 +177,24 @@ internal class OpenStream(private val player: Player) : AnalyticsListener, Trans
         if (tracksKnown && !hasVideo) started.complete(null)
     }
 
-    /** A live stream has no end, so a clean end is a failure too. */
+    /** A channel has no end, so a clean end is a failure too. */
     override fun onPlaybackStateChanged(eventTime: AnalyticsListener.EventTime, state: Int) {
-        if (state == Player.STATE_ENDED) fail(Failure.BROKEN_OFF)
+        if (state == Player.STATE_ENDED) fail(if (isMovie) Failure.ENDED else Failure.BROKEN_OFF)
     }
 
     /** A pause that ends by itself, such as a short message of another app, keeps playWhenReady. */
     override fun onPlayWhenReadyChanged(eventTime: AnalyticsListener.EventTime, playWhenReady: Boolean, reason: Int) {
-        if (!playWhenReady) fail(Failure.PAUSED)
+        if (isMovie) onPlaying() else if (!playWhenReady) fail(Failure.PAUSED)
     }
 
-    override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) = fail(failureOf(error, connected))
+    override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) = onPlaying()
+
+    override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
+        val failure = failureOf(error, connected)
+        // The data of a movie ended before the length that its index names, without a fault of the connection. A connection
+        // that broke off has another cause.
+        fail(if (isMovie && failure == Failure.BROKEN_OFF && error.cause is EOFException) Failure.ENDED else failure)
+    }
 
     // These four come from the thread that loads.
     override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit

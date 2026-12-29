@@ -62,7 +62,10 @@ internal object Catalog {
         )
     }
 
-    fun movies(base: String): List<Map<String, Any>> = (0 until 16).map { i ->
+    /** Whether [movies] has the movie [id]. */
+    fun isMovie(id: Int) = id - 1000 in 0 until MOVIES
+
+    fun movies(base: String): List<Map<String, Any>> = (0 until MOVIES).map { i ->
         val year = 1990 + i
         val title = "The ${words[i % 8]} ${words[(i / 8 + i + 1) % 8]}"
         mapOf(
@@ -78,7 +81,7 @@ internal object Catalog {
      */
     fun details(base: String, id: Int): Map<String, Any?> {
         val i = id - 1000
-        if (i !in 0 until 16 || id == NO_DETAILS) return mapOf("info" to emptyList<Any>())
+        if (!isMovie(id) || id == NO_DETAILS) return mapOf("info" to emptyList<Any>())
         val year = 1990 + i
         val plot = if (id != EVERY_FIELD) "An invented story about a lantern keeper." else LONG_PLOT
         val cast = "Ada Sample, Ben Example, Cleo Placeholder"
@@ -103,6 +106,7 @@ internal object Catalog {
         return mapOf("info" to info, "movie_data" to data)
     }
 
+    private const val MOVIES = 16
     const val EVERY_FIELD = 1015
     const val NO_PLOT = 1013
     const val NO_DETAILS = 1011

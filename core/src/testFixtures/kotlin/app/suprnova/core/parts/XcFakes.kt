@@ -62,6 +62,8 @@ class FakeXcApi(val calls: Calls = Calls()) : XcApi {
         calls.answer("shortGuide", permit, account, channel, limit)
     override suspend fun liveAddress(account: AccountId, channel: Long, server: ServerAddress, format: StreamFormat): StreamAddress? =
         calls.answer("liveAddress", account, channel, server, format)
+    override suspend fun movieAddress(account: AccountId, movie: Long, server: ServerAddress, extension: String?): StreamAddress? =
+        calls.answer("movieAddress", account, movie, server, extension)
     override suspend fun movieDetails(permit: Permit, account: AccountId, movie: Long): ListResult<MovieDetails> =
         calls.answer("movieDetails", permit, account, movie)
 }

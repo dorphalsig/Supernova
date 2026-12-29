@@ -8,6 +8,8 @@ import app.suprnova.core.common.Feature
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.playback.PlayerState
+import app.suprnova.core.playback.Progress
+import app.suprnova.core.playback.TitleState
 import app.suprnova.core.playback.VideoArea
 import app.suprnova.core.screens.*
 import app.suprnova.core.storage.ChannelList
@@ -66,7 +68,11 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
         "moviePage", "getState" to MutableStateFlow(MoviePageState(null, null, reading = true, problem = null)),
     )
 
+    val moviePlayerState = MutableStateFlow(MoviePlayerScreenState(TitleState.Idle, Progress(0, 0, canSeek = false, soundNotSupported = false), false))
+    private val moviePlayer = model<MoviePlayerViewModel>("moviePlayer", "getState" to moviePlayerState)
+
     @Composable override fun app() = app
+    @Composable override fun moviePlayer() = moviePlayer
     @Composable override fun moviePage() = moviePage
     @Composable override fun movies() = movies
     @Composable override fun setup() = setup

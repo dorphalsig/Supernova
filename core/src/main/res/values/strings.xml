@@ -8,6 +8,8 @@
     <string name="common_today">Today</string>
     <string name="common_tomorrow">Tomorrow</string>
     <string name="common_back">Back</string>
+    <string name="common_play">Play</string>
+    <string name="common_pause">Pause</string>
     <string name="common_cancel">Cancel</string>
     <string name="common_continue">Continue</string>
     <string name="common_retry">Retry</string>
@@ -249,6 +251,18 @@
     <string name="movie_page_cast">With %1$s</string>
     <string name="movie_page_failed">The description could not be loaded.</string>
     <string name="movie_page_gone">This movie is no longer available.</string>
+
+    <!-- movie player -->
+    <string name="movie_player_jump_back">Jump back</string>
+    <string name="movie_player_jump_forward">Jump forward</string>
+    <!-- For the screen reader: the bar that shows how far the movie is. -->
+    <string name="movie_player_time_bar">Place in the movie</string>
+    <!-- The place in the movie and its length: 24:52 / 43:00 -->
+    <string name="movie_player_place">"%1$s  /  %2$s"</string>
+    <string name="movie_player_no_sound">This device can’t play the sound of this movie.</string>
+    <string name="movie_player_not_responding_text">The app kept trying, but the stream didn’t come back. The provider may have a problem with this movie.</string>
+    <string name="movie_player_format_title">This device can’t play this movie</string>
+    <string name="movie_player_gone_title">This movie is no longer available</string>
 
     <!-- live -->
     <string name="live_now">Now</string>

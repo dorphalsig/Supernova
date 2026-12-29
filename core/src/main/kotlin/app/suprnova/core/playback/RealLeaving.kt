@@ -34,6 +34,7 @@ private val log = LoggerFactory.getLogger("playback")
 internal class RealLeaving(
     private val context: Context,
     private val tuner: Tuner,
+    private val movies: TitlePlayer,
     private val holder: PlayerHolder,
     private val gate: Gate,
     private val users: UserStore,
@@ -63,6 +64,9 @@ internal class RealLeaving(
     }
 
     override fun leave(pipAllowed: Boolean): LeaveAction {
+        // A movie stops on every device, also a paused one or one on its way from the database. This comes before the
+        // tuner, whose stop() would only take the stream away from the movie. The floating window comes with S39.
+        movies.stop()
         val action = item()?.let { onLeave(device.type, profile ?: ProfileType.ADULT, it, pipAllowed) } ?: LeaveAction.STOP
         log.info("The user leaves the app: {}", action)
         // Also while nothing plays, because a channel can still be on its way from the database.

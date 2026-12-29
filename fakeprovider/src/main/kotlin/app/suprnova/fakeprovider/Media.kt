@@ -7,6 +7,9 @@ package app.suprnova.fakeprovider
 internal object Media {
     const val SEGMENTS = 5
     const val SEGMENT_SECONDS = 2
+
+    /** Length of `movie.mp4`, the one file of all movies. */
+    const val MOVIE_SECONDS = 600
     private const val PACKET = 188
 
     /** One clip in the 90 kHz units of MPEG-TS. */

@@ -135,6 +135,7 @@ class RealXcApiTest : ServersTestBase() {
         secrets.calls.set("login", VaultResult.Unreadable)
         assertEquals(SyncProblem.LOGIN_UNREADABLE, problem())
         assertNull(api.liveAddress(account, 1, address(1, provider.address), StreamFormat.TS))
+        assertNull(api.movieAddress(account, 1, address(1, provider.address), "mkv"))
     }
 
     @Test
@@ -291,5 +292,16 @@ class RealXcApiTest : ServersTestBase() {
         assertFalse(ts.isHls)
         val hls = api.liveAddress(account, 7, server, StreamFormat.HLS)!!
         assertTrue(hls.isHls && hls.url.toString().endsWith("/7.m3u8"))
+    }
+
+    @Test
+    fun theAddressOfAMovie() = runBlocking {
+        secrets.calls.set("login", VaultResult.Ok(Login("a b", "c/d?")))
+        val server = address(1, "http://provider.example:8080")
+        val movie = api.movieAddress(account, 7, server, "mkv")!!
+        assertEquals("http://provider.example:8080/movie/a%20b/c%2Fd%3F/7.mkv", movie.url.toString())
+        assertFalse(movie.isHls)
+        assertEquals("stream", "$movie")
+        assertTrue(api.movieAddress(account, 7, server, null)!!.url.toString().endsWith("/7.mp4"))
     }
 }

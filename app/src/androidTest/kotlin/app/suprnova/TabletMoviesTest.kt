@@ -72,8 +72,6 @@ class TabletMoviesTest : TabletAppTest() {
 
     private fun titles(): List<String> = cards().map { card -> card.texts().first { it.startsWith("Movie ") } }
 
-    private fun card(title: String): () -> AccessibilityNodeInfo? = { cards().firstOrNull { title in it.texts() } }
-
     /** A finger that moves from the lower part of the screen upwards, slowly enough that the list does not fly on. */
     private fun swipeUp() {
         val (width, height) = window { it.width to it.height }

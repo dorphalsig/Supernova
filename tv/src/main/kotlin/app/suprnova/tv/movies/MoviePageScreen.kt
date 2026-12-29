@@ -68,7 +68,9 @@ import app.suprnova.core.screens.movieFacts
 import app.suprnova.core.screens.moviePoster
 import app.suprnova.core.screens.textOf
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.tv.frame.AppButton
 import app.suprnova.tv.frame.AppColors
+import app.suprnova.tv.frame.AppIcons
 import app.suprnova.tv.frame.AppText
 import kotlinx.coroutines.launch
 
@@ -77,8 +79,8 @@ private val TEXT_WIDTH = 600.dp
 private const val PLOT_LINES = 3
 
 /**
- * The page of a movie on the TV, frame 04, without its buttons until the stories of the player. A plot of more than three
- * lines takes the focus, and OK shows all of it. [onPlayer] is for those buttons.
+ * The page of a movie on the TV, frame 04. The button Play has the first focus. A plot of more than three lines can take
+ * the focus too, and OK shows all of it. [onPlayer] opens the movie player after `play`.
  */
 @Composable
 fun MoviePageScreen(model: MoviePageViewModel, onPlayer: () -> Unit, onBack: () -> Unit) {
@@ -87,7 +89,7 @@ fun MoviePageScreen(model: MoviePageViewModel, onPlayer: () -> Unit, onBack: () 
     Box(Modifier.testTag("screen:movie_page").fillMaxSize()) {
         val card = state.card
         if (card != null) {
-            Page(card, state)
+            Page(card, state, onPlay = { model.play(); onPlayer() })
         } else if (!state.reading) {
             Text(
                 stringResource(R.string.movie_page_gone), Modifier.align(Alignment.Center).testTag("message"),
@@ -98,7 +100,7 @@ fun MoviePageScreen(model: MoviePageViewModel, onPlayer: () -> Unit, onBack: () 
 }
 
 @Composable
-private fun Page(card: MovieCard, state: MoviePageState) {
+private fun Page(card: MovieCard, state: MoviePageState, onPlay: () -> Unit) {
     val details = state.details
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
@@ -138,8 +140,18 @@ private fun Page(card: MovieCard, state: MoviePageState) {
                     color = AppColors.SecondText, style = AppText.Body, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
+            PlayButton(onPlay)
         }
     }
+}
+
+@Composable
+private fun PlayButton(onPlay: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    AppButton(
+        stringResource(R.string.common_play), onPlay, Modifier.padding(top = 18.dp).testTag("play").focusRequester(focus), AppIcons.Play,
+    )
+    LaunchedEffect(Unit) { focus.requestFocus() }
 }
 
 /** Darkens the backdrop towards the texts, as in the frame. */
@@ -154,7 +166,7 @@ private fun Shade() {
 }
 
 /**
- * The plot. Up to three lines it is plain text. A longer one gets the focus and shows in full after OK. Then up and down
+ * The plot. Up to three lines it is plain text. A longer one can take the focus and shows in full after OK. Then up and down
  * scroll the page, if it is higher than the screen.
  */
 @Composable
@@ -162,7 +174,6 @@ private fun Plot(plot: String, scroll: ScrollState, modifier: Modifier) {
     var long by remember(plot) { mutableStateOf(false) }
     var expanded by remember(plot) { mutableStateOf(false) }
     var focused by remember { mutableStateOf(false) }
-    val focus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
 
     fun onKey(event: KeyEvent): Boolean {
@@ -182,8 +193,7 @@ private fun Plot(plot: String, scroll: ScrollState, modifier: Modifier) {
     val focusable = if (!long) {
         Modifier
     } else {
-        Modifier.focusRequester(focus)
-            .onFocusChanged { focused = it.isFocused }
+        Modifier.onFocusChanged { focused = it.isFocused }
             // The white of the focus reaches a little beyond the text, which keeps its place.
             .drawBehind {
                 if (focused) {
@@ -204,7 +214,6 @@ private fun Plot(plot: String, scroll: ScrollState, modifier: Modifier) {
         maxLines = if (expanded) Int.MAX_VALUE else PLOT_LINES, overflow = TextOverflow.Ellipsis,
         onTextLayout = { if (it.hasVisualOverflow) long = true },
     )
-    LaunchedEffect(long) { if (long) focus.requestFocus() }
 }
 
 /** The thin bar in the place of the plot while the details are asked for. */

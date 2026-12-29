@@ -94,6 +94,19 @@ class FakeMoviePageViewModel(initial: MoviePageState = MoviePageState(null, null
     MoviePageViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)
     override fun open(movie: MovieId) = call("open($movie)")
+    override fun play() = call("play()")
+}
+
+class FakeMoviePlayerViewModel(initial: MoviePlayerScreenState = ExampleStates.moviePlayer()) : MoviePlayerViewModel, CallRecorder() {
+    override val state = MutableStateFlow(initial)
+    override fun togglePause() = call("togglePause()")
+    override fun jump(forward: Boolean, held: Boolean) = call(if (held) "jumpHeld($forward)" else "jump($forward)")
+    override fun seekTo(positionMs: Long) = call("seekTo($positionMs)")
+    override fun touch() = call("touch()")
+    override fun hideControls() = call("hideControls()")
+    override fun retry() = call("retry()")
+    override fun stopTrying() = call("stopTrying()")
+    override fun leave() = call("leave()")
 }
 
 class FakeScheduleViewModel(initial: ScheduleState? = null) : ScheduleViewModel, CallRecorder() {
@@ -179,6 +192,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     val liveTvModel = FakeLiveTvViewModel(ExampleStates.placeholderLiveTv)
     val moviesModel = FakeMoviesViewModel()
     val moviePageModel = FakeMoviePageViewModel()
+    val moviePlayerModel = FakeMoviePlayerViewModel()
     val scheduleModel = FakeScheduleViewModel()
     val playerModel = FakePlayerViewModel(ExampleStates.placeholderPlayer)
     val pinModel = FakePinViewModel()
@@ -190,6 +204,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     @Composable override fun liveTv(): LiveTvViewModel = liveTvModel
     @Composable override fun movies(): MoviesViewModel = moviesModel
     @Composable override fun moviePage(): MoviePageViewModel = moviePageModel
+    @Composable override fun moviePlayer(): MoviePlayerViewModel = moviePlayerModel
     @Composable override fun schedule(): ScheduleViewModel = scheduleModel
     @Composable override fun player(): PlayerViewModel = playerModel
     @Composable override fun pin(): PinViewModel = pinModel

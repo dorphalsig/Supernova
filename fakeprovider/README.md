@@ -27,12 +27,12 @@ Open these addresses on the computer, or call them with `curl`. Quote them in a 
 | `/fake?login.status=Expired` | A field of `user_info`. The value `missing` leaves it out |
 
 - **Faults:** an HTTP code, `silence`, `stall` (silent in the middle), `breakoff` (closed in the middle),
-  `truncated` (complete transfer of half the document; a stream ends after 10 s), `html`, `otherjson`,
+  `truncated` (complete transfer of half the document; a live stream ends after 10 s, a movie after half of it), `html`, `otherjson`,
   `emptyobject`, `userinfo`, `redirect` (or `redirect:<address>`), `slow:<milliseconds>` (the answer is sent slowly; streams are not slowed).
 - **`on`:** `login`, `categories`, `live`, `movies`, `series`, `short_guide`, `guide`, `stream`, `picture`,
   `details`.
   Without `on`, everything but pictures.
-- **Limit:** a running MPEG-TS stream uses one connection, an HLS stream none. A stream above the limit is
+- **Limit:** a running MPEG-TS stream or movie uses one connection, an HLS stream none. A stream above the limit is
   refused with code 403. With `catalogCounts`, category, list and
   guide requests use connections too: they count in `active_cons` and are refused above the limit. The login
   check is always answered.
@@ -70,5 +70,8 @@ All six are in the category "Films EN".
 ## Streams
 
 Channels 1 to 40 play as MPEG-TS and HLS without end: a generated picture with two audio tracks
-(German, English). Channel 40 is radio. `make-media.sh` makes the files again. Movies and episodes
-have no streams yet.
+(German, English). Channel 40 is radio. `make-media.sh` makes the files again.
+
+Every movie plays the same MP4 file of 10 minutes, whatever its extension: `/movie/testuser/testpass/1000.mp4`.
+It takes `Range: bytes=<first>-`, and a running request uses one connection, as for a channel. The faults
+`stall`, `breakoff` and `truncated` do not change it yet. Episodes have no streams yet.

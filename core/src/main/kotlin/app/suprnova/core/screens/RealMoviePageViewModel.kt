@@ -12,6 +12,7 @@ import app.suprnova.core.common.SyncStep
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.common.Written
 import app.suprnova.core.connections.Connections
+import app.suprnova.core.playback.TitlePlayer
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.profiles.Gate
 import app.suprnova.core.storage.DetailsStore
@@ -55,6 +56,7 @@ class RealMoviePageViewModel(
     private val connections: Connections,
     private val jobs: JobStore,
     private val sync: SyncQueue,
+    private val player: TitlePlayer,
     private val now: () -> Long,
 ) : ViewModel(), MoviePageViewModel {
     private val shown = MutableStateFlow(NOT_OPENED)
@@ -62,8 +64,12 @@ class RealMoviePageViewModel(
 
     private var page: Job? = null
 
+    /** Plays the movie that the page shows. Null while it shows none. */
+    private var start: (() -> Unit)? = null
+
     override fun open(movie: MovieId) {
         page?.cancel()
+        start = null
         shown.value = NOT_OPENED
         page = viewModelScope.launch {
             val filter = filter()
@@ -74,12 +80,21 @@ class RealMoviePageViewModel(
             }
             val stored = details.details(movie)
             val due = stored == null || now() - stored.askedAt >= Tunables.DETAILS_KEPT.inWholeSeconds
+            start = { player.play(filter, movie, fromMs = 0) }
             shown.value = MoviePageState(found.card, stored?.details, reading = due, problem = null)
             val request = if (due) launch { ask(found, hasStored = stored != null) } else null
             awaitGone(filter, found)
             request?.cancel()
+            start = null
             shown.value = GONE
         }
+    }
+
+    /** The page is left with this, so its request ends and leaves the connection to the movie. */
+    override fun play() {
+        val play = start ?: return
+        page?.cancel()
+        play()
     }
 
     private suspend fun filter(): Filter? {

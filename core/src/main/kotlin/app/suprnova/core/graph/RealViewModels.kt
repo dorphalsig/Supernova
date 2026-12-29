@@ -11,6 +11,7 @@ import app.suprnova.core.screens.AppViewModel
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LoadingViewModel
 import app.suprnova.core.screens.MoviePageViewModel
+import app.suprnova.core.screens.MoviePlayerViewModel
 import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.core.screens.PinViewModel
 import app.suprnova.core.screens.PlayerViewModel
@@ -29,6 +30,7 @@ class RealViewModels(private val graph: CoreGraph) : ViewModels {
     @Composable override fun liveTv(): LiveTvViewModel = ofActivity("liveTv", graph::liveTvViewModel)
     @Composable override fun movies(): MoviesViewModel = ofScreen("movies", graph::moviesViewModel)
     @Composable override fun moviePage(): MoviePageViewModel = ofScreen("moviePage", graph::moviePageViewModel)
+    @Composable override fun moviePlayer(): MoviePlayerViewModel = ofActivity("moviePlayer", graph::moviePlayerViewModel)
     @Composable override fun schedule(): ScheduleViewModel = ofScreen("schedule", graph::scheduleViewModel)
     @Composable override fun player(): PlayerViewModel = ofActivity("player", graph::playerViewModel)
     @Composable override fun pin(): PinViewModel = ofActivity("pin", graph::pinViewModel)
