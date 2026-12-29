@@ -50,7 +50,8 @@ internal class RealGateMemory(
         return when (permit.use { servers().checkTyped(it, account, login) }) {
             is LoginCheck.Right, is LoginCheck.Expired -> LoginAnswer.RIGHT
             LoginCheck.WrongLogin -> LoginAnswer.WRONG
-            LoginCheck.TooManyRequests, LoginCheck.NoAnswer, LoginCheck.NotNow, LoginCheck.LoginUnreadable -> LoginAnswer.NO_ANSWER
+            LoginCheck.TooManyRequests, LoginCheck.NoAnswer, is LoginCheck.OtherCode, LoginCheck.NotNow,
+            LoginCheck.LoginUnreadable -> LoginAnswer.NO_ANSWER
         }
     }
 

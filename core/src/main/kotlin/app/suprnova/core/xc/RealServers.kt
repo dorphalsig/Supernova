@@ -1,12 +1,18 @@
 package app.suprnova.core.xc
 
 import app.suprnova.core.common.AccountId
+import app.suprnova.core.common.HostRefusedException
 import app.suprnova.core.common.Login
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.ServerNumber
 import app.suprnova.core.common.VaultResult
 import app.suprnova.core.connections.Permit
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.net.ssl.SSLException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -166,24 +172,29 @@ class RealServers(
     }
 
     /**
-     * Asks the addresses one after another, beginning at [first], until one does not end in [LoginCheck.NoAnswer].
-     * Returns the place of the last one asked with its result.
+     * Asks the addresses one after another, beginning at [first], until one gives a usable answer. Returns its place
+     * with its result. Without one, a server that answered with another code says more than one that was not reached.
      *
      * A request blocks, so a cancel is looked for between them. Otherwise a check of the channel that the user has
      * left would ask the next address through the permit, which ends the stream of the new channel.
      */
     private suspend fun askInTurn(permit: Permit, addresses: List<ServerAddress>, first: Int, login: Login): Pair<Int, LoginCheck> {
         currentCoroutineContext().ensureActive()
+        var otherCode: LoginCheck.OtherCode? = null
         for (step in addresses.indices) {
             val index = (first + step) % addresses.size
             val address = addresses[index]
             log.debug("Login check at server {}", address.number.value)
             val result = ask(permit, address.url, login, address.number)
             currentCoroutineContext().ensureActive()
-            if (result != LoginCheck.NoAnswer) return index to result
+            when (result) {
+                LoginCheck.NoAnswer -> Unit
+                is LoginCheck.OtherCode -> otherCode = otherCode ?: result
+                else -> return index to result
+            }
         }
-        log.info("No server answered the login check")
-        return first to LoginCheck.NoAnswer
+        log.info("No server gave a usable answer to the login check")
+        return first to (otherCode ?: LoginCheck.NoAnswer)
     }
 
     /** One login check at one address. */
@@ -192,6 +203,7 @@ class RealServers(
             ?.addQueryParameter("username", login.username)
             ?.addQueryParameter("password", login.password)
             ?.build() ?: return LoginCheck.NoAnswer
+        val number = server?.value ?: 0 // 0 is a typed address.
         val result = try {
             permit.requests(client()).newCall(Request.Builder().url(url).build()).execute().use { response ->
                 readLoginAnswer(response.code, if (response.code == 200) response.body.string() else "", server, now())
@@ -199,17 +211,30 @@ class RealServers(
         } catch (e: IOException) {
             // A closed permit fails the request in several ways, so ask the permit and not the error.
             if (!permit.isOpen) return LoginCheck.NotNow
+            log.info("Login check at server {} failed: {}", number, kindOf(e))
             log.debug("Login check failed", e)
-            LoginCheck.NoAnswer
+            return LoginCheck.NoAnswer
         }
-        val number = server?.value ?: 0 // 0 is a typed address.
         when (result) {
             is LoginCheck.Right -> log.debug("The login is right at server {}", number)
             is LoginCheck.Expired -> log.info("The account has ended, says server {}", number)
             LoginCheck.WrongLogin -> log.info("Server {} refused the login", number)
             LoginCheck.TooManyRequests -> log.info("Server {} reports too many requests", number)
-            else -> log.debug("No usable answer from server {}", number)
+            is LoginCheck.OtherCode -> log.info("Server {} answered the login check with code {}", number, result.code)
+            else -> log.info("Server {} answered the login check with something else than a login answer", number)
         }
         return result
     }
+
+    /** The kind of a failure for the log. The message of the error is left out, because it can name the host. */
+    private fun kindOf(e: IOException) = when (e) {
+        is UnknownHostException -> Failure.HOST_NAME_NOT_FOUND
+        is ConnectException, is NoRouteToHostException -> Failure.NO_CONNECTION
+        is SocketTimeoutException -> Failure.TIMEOUT
+        is SSLException -> Failure.TLS
+        is HostRefusedException -> Failure.HOST_REFUSED_BY_APP
+        else -> Failure.BROKEN_OFF
+    }
+
+    private enum class Failure { HOST_NAME_NOT_FOUND, NO_CONNECTION, TIMEOUT, TLS, HOST_REFUSED_BY_APP, BROKEN_OFF }
 }
