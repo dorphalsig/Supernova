@@ -1,5 +1,6 @@
 package app.suprnova.tablet.live
 
+import app.suprnova.tablet.frame.toLiveTv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ComposeUiTest
@@ -64,6 +65,7 @@ class LiveTvScreenTest : ScreenChecks() {
     private fun scrollsThroughAndOpens(size: DpSize) = runComposeUiTest {
         val models = models(channels(500))
         setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) { Frame(models) } }
+        toLiveTv()
         waitForIdle()
         for (index in 0 until 500 step 50) onNodeWithTag("list:channels").performScrollToIndex(index)
         onNodeWithTag("list:channels").performScrollToIndex(499)
@@ -84,6 +86,7 @@ class LiveTvScreenTest : ScreenChecks() {
         // With the panels and a channel that plays, the frame draws the small picture.
         val models = models(channels(60).copy(playing = TitleId(1)), setOf(Feature.PLAYER_PANELS))
         setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) { Frame(models) } }
+        toLiveTv()
         waitForIdle()
         onNodeWithTag("list:channels").performScrollToIndex(59)
         waitForIdle()
@@ -102,6 +105,7 @@ class LiveTvScreenTest : ScreenChecks() {
     fun theListFollowsTheChannelThatThePlayerMovedTo() = runComposeUiTest {
         val models = models(channels(100))
         setContent { Frame(models) }
+        toLiveTv()
         waitForIdle()
         onNodeWithText("Channel 80").assertDoesNotExist()
         models.liveTvModel.state.value = channels(100).copy(focused = TitleId(80))
@@ -113,6 +117,7 @@ class LiveTvScreenTest : ScreenChecks() {
     fun rowsBeforeTheWindowAreAskedForAtItsStart() = runComposeUiTest {
         val models = models(channels(30).copy(firstRow = 40))
         setContent { Frame(models) }
+        toLiveTv()
         waitForIdle()
         assertTrue("showMore(false)" in models.liveTvModel.calls)
     }
@@ -121,6 +126,7 @@ class LiveTvScreenTest : ScreenChecks() {
     fun aProviderWithoutChannelsOffersNoProgress() = runComposeUiTest {
         val models = models(channels(0).copy(status = ScreenStatus.EMPTY))
         setContent { Frame(models) }
+        toLiveTv()
         onNodeWithText("Your provider sent no channels").assertExists()
         onNodeWithTag("show_progress").assertDoesNotExist()
     }
@@ -129,6 +135,7 @@ class LiveTvScreenTest : ScreenChecks() {
     fun settingsShowsOnlyOnceItIsBuiltAndAsksForThePin() = runComposeUiTest {
         val built = models(channels(3), setOf(Feature.SETTINGS))
         setContent { Frame(built) }
+        toLiveTv()
         onNodeWithTag("menu_settings").performClick()
         waitForIdle()
         onNodeWithTag("page:pin").assertExists()
@@ -138,6 +145,7 @@ class LiveTvScreenTest : ScreenChecks() {
     @Test
     fun withoutSettingsTheRailHasNoEntryForIt() = runComposeUiTest {
         setContent { Frame(models(channels(3))) }
+        toLiveTv()
         onNodeWithTag("menu_live_tv").assertExists()
         onNodeWithTag("menu_settings").assertDoesNotExist()
     }
@@ -147,8 +155,8 @@ class LiveTvScreenTest : ScreenChecks() {
         val features = setOf(Feature.SETTINGS)
         // The frames cut a long channel name with "…", so no state of long names.
         val states = listOf(
-            ScreenState("T1f", "live_empty", longNames = null) { Frame(models("T1f", features)) },
-            ScreenState("plain_list", "live_list", longNames = null) { Frame(models(channels(30), features)) },
+            ScreenState("T1f", "live_empty", longNames = null, open = { compose.toLiveTv() }) { Frame(models("T1f", features)) },
+            ScreenState("plain_list", "live_list", longNames = null, open = { compose.toLiveTv() }) { Frame(models(channels(30), features)) },
         )
         checkLayout(Device.TABLET, "T49", states = states)
     }
@@ -170,9 +178,14 @@ private class AppOnLiveTv : AppUnderTest {
         } else {
             models.liveTvModel.state.value = channels(3)
         }
+        leavesForHome = row.action == "back" && row.next == "home"
+        hand.compose.toLiveTv()
     }
 
-    override fun calls() = models.liveTvModel.calls.toList()
+    // Back to Home leaves Live TV (table "What changes in the navigation"), which the row does not name.
+    private var leavesForHome = false
+
+    override fun calls() = models.liveTvModel.calls.filterNot { leavesForHome && it == "leave()" }
 
     override fun answer(row: ActionRow) {
         models.liveTvModel.playerOpens.tryEmit(Unit)

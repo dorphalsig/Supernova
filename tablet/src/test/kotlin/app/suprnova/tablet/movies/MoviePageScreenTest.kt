@@ -60,7 +60,6 @@ private fun page(state: MoviePageState) = FakeViewModels().also { it.moviePageMo
 private fun appModels() = FakeViewModels().also {
     ExampleStates.frames.getValue("T9").setUp(it)
     ExampleStates.frames.getValue("T3").setUp(it)
-    it.appModel.start.value = StartScreen.LIVE_TV
 }
 
 @Composable

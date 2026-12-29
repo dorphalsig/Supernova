@@ -1,5 +1,6 @@
 package app.suprnova.tablet.live
 
+import app.suprnova.tablet.frame.toLiveTv
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -78,6 +79,7 @@ class TopicsTest : ScreenChecks() {
         runComposeUiTest {
             val models = models(example.copy(scopes = regions(COUNTRIES)))
             setContent { Frame(models) }
+            toLiveTv()
             waitForIdle()
             assertEquals(isNarrow, has("topics"))
             val calls = models.liveTvModel.calls
@@ -121,6 +123,7 @@ class TopicsTest : ScreenChecks() {
     fun theOpenTopicAndTheRegionInUseAreMarked() = runComposeUiTest {
         val models = models(example.copy(scopes = regions(listOf("FR", "DE"))))
         setContent { Frame(models) }
+        toLiveTv()
         onNodeWithTag("topic_favorites").assertIsSelected()
         onNodeWithTag("region").performClick()
         waitForIdle()
@@ -133,6 +136,7 @@ class TopicsTest : ScreenChecks() {
     fun aNewListStartsWithTheFirstRowOrShowsThePlayingChannel() = runComposeUiTest {
         val models = models(channels(100))
         setContent { Frame(models) }
+        toLiveTv()
         waitForIdle()
         onNodeWithTag("list:channels").performScrollToIndex(60)
         models.liveTvModel.state.value = channels(100, ChannelList.All(listOf(Scope.Everything)))
@@ -150,6 +154,7 @@ class TopicsTest : ScreenChecks() {
         var size by mutableStateOf(DpSize(1280.dp, 800.dp))
         val models = models(channels(100))
         setContent { DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(size)) { Frame(models) } }
+        toLiveTv()
         waitForIdle()
         onNodeWithTag("list:channels").performScrollToIndex(60)
         for (turned in listOf(DpSize(800.dp, 1280.dp), DpSize(600.dp, 960.dp), DpSize(1280.dp, 800.dp))) {
@@ -164,6 +169,7 @@ class TopicsTest : ScreenChecks() {
     fun anEmptyListKeepsTheRegionAndTheTopics() = runComposeUiTest {
         val models = models(channels(0))
         setContent { Frame(models) }
+        toLiveTv()
         onNodeWithTag("region").assertIsDisplayed()
         onNodeWithTag("topic_all").assertIsDisplayed()
     }
@@ -172,6 +178,7 @@ class TopicsTest : ScreenChecks() {
     fun aRegionWhoseTopicsAreNotThereYetKeepsTheOtherRegionsWithinReach() = runComposeUiTest {
         val models = models(channels(0).copy(topics = emptyList(), status = ScreenStatus.LOADING, scopes = regions(listOf("DE"))))
         setContent { Frame(models) }
+        toLiveTv()
         onNodeWithTag("region").assertIsDisplayed()
     }
 
@@ -179,6 +186,7 @@ class TopicsTest : ScreenChecks() {
     fun theLastRowOfTheRegionsLeadsToTheSettingsOnceTheyAreBuilt() = runComposeUiTest {
         val models = models(example, setOf(Feature.SETTINGS, Feature.SAVED_REGIONS))
         setContent { Frame(models) }
+        toLiveTv()
         onNodeWithTag("region").performClick()
         waitForIdle()
         onNodeWithTag("edit_regions").performClick()
@@ -190,7 +198,13 @@ class TopicsTest : ScreenChecks() {
     fun theLayoutIsThatOfTheFrames() {
         val features = setOf(Feature.SETTINGS, Feature.SAVED_REGIONS)
         fun state(frame: String, screen: String, models: () -> FakeViewModels = { framed(frame, features) }, open: Hand.() -> Unit = {}) =
-            ScreenState(frame, screen, longNames = null, open = open) { Frame(models()) }
+            ScreenState(
+                frame, screen, longNames = null,
+                open = {
+                    compose.toLiveTv()
+                    open()
+                },
+            ) { Frame(models()) }
         // The frame of the regions has ten rows: eight regions, Everything and the row for the settings in the place of
         // "All my regions", which comes later.
         val manyRegions = {
@@ -215,7 +229,7 @@ class TopicsTest : ScreenChecks() {
     @Test
     fun theRailAndTheBarAreThoseOfTheFrames() {
         val features = setOf(Feature.SETTINGS, Feature.SAVED_REGIONS)
-        fun state(frame: String, screen: String) = ScreenState(frame, screen, longNames = null) { Frame(framed(frame, features)) }
+        fun state(frame: String, screen: String) = ScreenState(frame, screen, longNames = null, open = { compose.toLiveTv() }) { Frame(framed(frame, features)) }
         val states = listOf(
             state("T1", "live_grid"), state("P1", "live_grid"), state("T1i", "live_grid"), state("P5", "live_grid"), state("T1f", "live_empty"),
         )
@@ -256,14 +270,18 @@ private class AppOnTopics : AppUnderTest {
 
     override fun arrange(row: ActionRow, hand: Hand) {
         ExampleStates.frames.getValue("T1").setUp(models)
-        hand.compose.waitForIdle()
+        leavesForHome = row.action == "back" && row.next == "home"
+        hand.compose.toLiveTv()
         when (row.screen) {
             "live_topics_open" -> hand.choose("topics")
             "live_regions" -> hand.choose("region")
         }
     }
 
-    override fun calls() = models.liveTvModel.calls.toList()
+    // Back to Home leaves Live TV (table "What changes in the navigation"), which the row does not name.
+    private var leavesForHome = false
+
+    override fun calls() = models.liveTvModel.calls.filterNot { leavesForHome && it == "leave()" }
 
     override fun answer(row: ActionRow) = Unit
 }
