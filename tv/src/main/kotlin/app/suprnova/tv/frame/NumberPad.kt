@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -48,18 +49,21 @@ private val DIGIT_KEYS = listOf(
 
 /**
  * The number pad of the PIN screens. The keys have the tags `key_0` to `key_9` and `key_delete`. The focus starts on 1.
- * The number keys of the remote also work.
+ * The number keys of the remote also work. While not [enabled], only [extra] can be chosen and has the focus.
  */
 @Composable
-fun NumberPad(onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, extra: PadKey? = null) {
+fun NumberPad(
+    onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, extra: PadKey? = null, enabled: Boolean = true,
+) {
     val first = remember { FocusRequester() }
-    LaunchedEffect(Unit) { first.requestFocus() }
+    val other = remember { FocusRequester() }
+    LaunchedEffect(enabled) { if (enabled) first.requestFocus() else if (extra != null) other.requestFocus() }
     Column(
         modifier.onPreviewKeyEvent {
             val digit = DIGIT_KEYS[it.key]
             val delete = it.key == Key.Backspace || it.key == Key.Delete
             if (digit == null && !delete) return@onPreviewKeyEvent false
-            if (it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
+            if (enabled && it.type == KeyEventType.KeyDown && it.nativeKeyEvent.repeatCount == 0) {
                 if (digit != null) onDigit(digit) else onDelete()
             }
             true
@@ -69,20 +73,20 @@ fun NumberPad(onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier =
         for (row in 0..2) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (column in 1..3) {
                 val digit = row * 3 + column
-                DigitKey(digit, onDigit, if (digit == 1) Modifier.focusRequester(first) else Modifier)
+                DigitKey(digit, enabled, onDigit, if (digit == 1) Modifier.focusRequester(first) else Modifier)
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (extra == null) {
                 Spacer(Modifier.size(88.dp, 68.dp))
             } else {
-                PadButton(extra.onClick, Modifier.testTag(extra.tag)) {
+                PadButton(extra.onClick, Modifier.testTag(extra.tag).focusRequester(other)) {
                     Text(extra.label, style = AppText.Key.copy(fontSize = 16.sp), textAlign = TextAlign.Center, maxLines = 2)
                 }
             }
-            DigitKey(0, onDigit)
+            DigitKey(0, enabled, onDigit)
             val delete = stringResource(R.string.common_delete_digit)
-            PadButton(onDelete, Modifier.testTag("key_delete").semantics { contentDescription = delete }) {
+            PadButton(onDelete, Modifier.testTag("key_delete").semantics { contentDescription = delete }, enabled) {
                 Icon(AppIcons.Backspace, contentDescription = null, Modifier.size(24.dp))
             }
         }
@@ -90,15 +94,17 @@ fun NumberPad(onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier =
 }
 
 @Composable
-private fun DigitKey(digit: Int, onDigit: (Int) -> Unit, modifier: Modifier = Modifier) {
-    PadButton({ onDigit(digit) }, modifier.testTag("key_$digit")) { Text(numberText(digit), style = AppText.Key) }
+private fun DigitKey(digit: Int, enabled: Boolean, onDigit: (Int) -> Unit, modifier: Modifier = Modifier) {
+    PadButton({ onDigit(digit) }, modifier.testTag("key_$digit"), enabled) { Text(numberText(digit), style = AppText.Key) }
 }
 
 @Composable
-private fun PadButton(onClick: () -> Unit, modifier: Modifier, content: @Composable () -> Unit) {
+private fun PadButton(onClick: () -> Unit, modifier: Modifier, enabled: Boolean = true, content: @Composable () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = modifier.size(88.dp, 68.dp),
+        enabled = enabled,
+        // A key that does nothing takes no focus.
+        modifier = modifier.size(88.dp, 68.dp).focusProperties { canFocus = enabled },
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(8.dp)),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         colors = ClickableSurfaceDefaults.colors(

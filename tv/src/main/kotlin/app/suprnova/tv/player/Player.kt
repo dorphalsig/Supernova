@@ -61,6 +61,7 @@ import app.suprnova.core.screens.textOf
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.OpenList
 import app.suprnova.tv.frame.AppButton
+import app.suprnova.tv.frame.CheckLoginButton
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppIcons
 import app.suprnova.tv.frame.AppText
@@ -113,14 +114,18 @@ fun PlayerScreen(
             is PlayerState.Stopped, is PlayerState.Locked -> Box(Modifier.fillMaxSize().background(AppColors.Background))
             PlayerState.Idle, is PlayerState.Playing -> Unit
         }
-        if (problem != null) Problem(problem, player, model, onBack)
+        if (problem != null) {
+            Problem(problem, player, model, onCheckLogin.takeIf { Feature.SETTINGS in features }, onBack)
+        }
         if (panels) PlayerPanels(model, onSchedule, onCheckLogin, onBack)
     }
 }
 
 /** The channel, the texts and the buttons of a problem, at the places of the frames 08 to 08d. */
 @Composable
-private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onBack: () -> Unit) {
+private fun Problem(
+    problem: PlayerProblem, player: PlayerState, model: PlayerViewModel, onCheckLogin: (() -> Unit)?, onBack: () -> Unit,
+) {
     val screen = when (player) {
         is PlayerState.Reconnecting -> "player_reconnecting"
         is PlayerState.Locked -> "player_locked"
@@ -149,14 +154,14 @@ private fun Problem(problem: PlayerProblem, player: PlayerState, model: PlayerVi
                 Text(textOf(it), Modifier.testTag("text").width(560.dp).heightIn(min = 24.dp), style = AppText.Body, color = AppColors.SecondText)
             }
             Spacer(Modifier.height(24.dp))
-            Buttons(problem, model, onBack)
+            Buttons(problem, model, onCheckLogin, onBack)
         }
     }
 }
 
 /** The buttons of the problem. The first one has the focus. Another listing comes with the panels. */
 @Composable
-private fun Buttons(problem: PlayerProblem, model: PlayerViewModel, onBack: () -> Unit) {
+private fun Buttons(problem: PlayerProblem, model: PlayerViewModel, onCheckLogin: (() -> Unit)?, onBack: () -> Unit) {
     val buttons = problem.buttons - ProblemButton.OTHER_LISTING
     val first = remember { FocusRequester() }
     LaunchedEffect(buttons) { first.requestFocus() }
@@ -173,7 +178,7 @@ private fun Buttons(problem: PlayerProblem, model: PlayerViewModel, onBack: () -
                 ProblemButton.BROWSE_CATALOG -> AppButton(
                     stringResource(R.string.common_browse_catalog), onBack, modifier.testTag("browse"),
                 )
-                ProblemButton.CHECK_LOGIN -> Unit
+                ProblemButton.CHECK_LOGIN -> onCheckLogin?.let { CheckLoginButton(it, modifier) }
                 ProblemButton.BACK -> AppButton(stringResource(R.string.common_back), onBack, modifier.testTag("back"), AppIcons.Back)
                 ProblemButton.OTHER_LISTING -> Unit
             }

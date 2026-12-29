@@ -1,12 +1,10 @@
 package app.suprnova.tv.setup
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,29 +29,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.tv.material3.Button
-import androidx.tv.material3.ButtonDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.suprnova.core.R
@@ -74,9 +63,6 @@ import app.suprnova.tv.frame.PadKey
 import app.suprnova.tv.frame.PinBoxes
 import app.suprnova.tv.frame.onKey
 import kotlinx.coroutines.launch
-
-/** The text that the frames show in an empty address field. It is only drawn, the view model keeps the field empty. */
-private const val ADDRESS_START = "http://"
 
 /** The setup: the notice about little memory, the login form and the two PIN entries. */
 @Composable
@@ -229,33 +215,22 @@ private fun FormColumn(
         modifier
             .verticalScroll(rememberScrollState()).padding(top = 28.dp, bottom = 10.dp),
     ) {
-        form.addresses.forEachIndexed { index, field ->
-            if (index > 0) Spacer(Modifier.height(8.dp))
-            // A new field after a removed one, so that no typed text moves to another address.
-            key(form.addresses.size, index) {
-                val first = if (index == 0) Modifier.focusRequester(firstAddress) else Modifier
-                Address(model, form, index, field, first.formPart(last, privacy))
+        LoginFields(
+            form.addresses, form.username, form.password, enabled = !form.checking,
+            model::setAddress, model::addAddress, model::removeAddress, model::setUsername, model::setPassword,
+            passwordLabel = R.string.common_password, usernameGap = 12.dp,
+        ) { part ->
+            when (part) {
+                is LoginPart.Remove -> Modifier
+                is LoginPart.Address ->
+                    (if (part.index == 0) Modifier.focusRequester(firstAddress) else Modifier).formPart(last, privacy)
+                else -> Modifier.formPart(last, privacy)
             }
         }
-        Spacer(Modifier.height(8.dp))
-        AppButton(stringResource(R.string.common_add_address), model::addAddress, Modifier.testTag("add_address").formPart(last, privacy), AppIcons.Add)
         Spacer(Modifier.height(12.dp))
-        FormField(R.string.common_username, form.username, model::setUsername, "username", form.checking, Modifier.formPart(last, privacy))
-        Spacer(Modifier.height(12.dp))
-        FormField(R.string.common_password, form.password, model::setPassword, "password", form.checking, Modifier.formPart(last, privacy), password = true)
-        Spacer(Modifier.height(12.dp))
-        FormField(R.string.setup_account_name, form.accountName, model::setAccountName, "account_name", form.checking, Modifier.formPart(last, privacy))
-        form.message?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(textOf(it), Modifier.testTag("message").fillMaxWidth(), style = AppText.Small, color = AppColors.Error)
-        }
-        Spacer(Modifier.height(if (form.message == null) 20.dp else 8.dp))
-        Row {
+        FormField(R.string.setup_account_name, form.accountName, model::setAccountName, "account_name", !form.checking, Modifier.formPart(last, privacy))
+        FormEnd(form.message, form.checking, gap = 20.dp) {
             AppButton(stringResource(R.string.common_continue), model::submit, Modifier.testTag("continue").focusRequester(continueButton).formPart(last, privacy), AppIcons.Check)
-            if (form.checking) {
-                Spacer(Modifier.width(16.dp))
-                Progress(Modifier.padding(top = 10.dp))
-            }
         }
     }
 }
@@ -273,88 +248,6 @@ private fun Modifier.formPart(last: MutableState<FocusRequester?>, privacy: Focu
         if (it.key != Key.DirectionLeft) return@onPreviewKeyEvent false
         if (it.type == KeyEventType.KeyDown) privacy.requestFocus()
         true
-    }
-}
-
-@Composable
-private fun Address(model: SetupViewModel, form: SetupState.Form, index: Int, field: Field, modifier: Modifier) {
-    val several = form.addresses.size > 1
-    val suffix = if (several) "_${index + 1}" else ""
-    val label = if (index == 0) stringResource(R.string.common_server_address)
-    else stringResource(R.string.common_server_address_number, numberText(index + 1))
-    val focus = LocalFocusManager.current
-    // Right leads to the button that removes the address, and does not only move the cursor.
-    val toRemove = Modifier.onPreviewKeyEvent {
-        if (!several || it.key != Key.DirectionRight) return@onPreviewKeyEvent false
-        if (it.type == KeyEventType.KeyDown) focus.moveFocus(FocusDirection.Right)
-        true
-    }
-    Row {
-        Column(Modifier.width(if (several) 388.dp else 440.dp)) {
-            Box {
-                AppTextField(
-                    label, field.text, { model.setAddress(index, it) },
-                    Modifier.testTag("server_address$suffix").then(modifier).then(toRemove),
-                    error = field.error?.let { textOf(it) }, marked = field.marked, enabled = !form.checking,
-                )
-                if (field.text.isEmpty()) {
-                    Text(ADDRESS_START, Modifier.offset(14.dp, 36.dp), style = AppText.Body, color = AppColors.Text)
-                }
-            }
-            field.note?.let {
-                Spacer(Modifier.height(4.dp))
-                Text(textOf(it), Modifier.testTag("address_note$suffix"), style = AppText.Small, color = AppColors.SecondText)
-            }
-        }
-        if (several) {
-            Spacer(Modifier.width(12.dp))
-            RemoveButton(index, { model.removeAddress(index) }, Modifier.padding(top = 28.dp).testTag("remove_address$suffix"))
-        }
-    }
-}
-
-@Composable
-private fun FormField(
-    label: Int, field: Field, onChange: (String) -> Unit, tag: String, checking: Boolean, modifier: Modifier,
-    password: Boolean = false,
-) {
-    AppTextField(
-        stringResource(label), field.text, onChange, modifier.testTag(tag), password = password,
-        error = field.error?.let { textOf(it) }, marked = field.marked, enabled = !checking,
-    )
-}
-
-/** A button with only an icon, in the look of [AppButton]. */
-@Composable
-private fun RemoveButton(index: Int, onClick: () -> Unit, modifier: Modifier) {
-    val description = stringResource(R.string.common_remove_address, numberText(index + 1))
-    Button(
-        onClick = onClick,
-        modifier = modifier.size(40.dp).semantics { contentDescription = description },
-        scale = ButtonDefaults.scale(focusedScale = 1.1f),
-        colors = ButtonDefaults.colors(
-            containerColor = AppColors.High.copy(alpha = 0.8f),
-            contentColor = AppColors.Text.copy(alpha = 0.8f),
-            focusedContainerColor = AppColors.Focus,
-            focusedContentColor = AppColors.OnFocus,
-        ),
-        contentPadding = PaddingValues(10.dp),
-    ) {
-        Icon(SetupIcons.Delete, contentDescription = null, Modifier.size(20.dp))
-    }
-}
-
-/** A still ring with an open part, which says that the login is being checked. */
-@Composable
-private fun Progress(modifier: Modifier) {
-    val description = stringResource(R.string.common_loading)
-    Canvas(
-        modifier.testTag("progress").size(20.dp).semantics {
-            contentDescription = description
-            progressBarRangeInfo = ProgressBarRangeInfo.Indeterminate
-        },
-    ) {
-        drawArc(AppColors.Accent, startAngle = -90f, sweepAngle = 270f, useCenter = false, style = Stroke(3.dp.toPx()))
     }
 }
 

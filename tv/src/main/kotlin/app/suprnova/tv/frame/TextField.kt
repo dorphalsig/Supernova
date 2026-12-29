@@ -65,7 +65,8 @@ fun AppTextField(
     enabled: Boolean = true,
     keyboardType: KeyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
 ) {
-    val state = rememberTextFieldState(text)
+    // A password must not be written into the saved state of the activity. Its owner hands it in again.
+    val state = if (password) remember { TextFieldState(text) } else rememberTextFieldState(text)
     OwnerSync(state, text, onTextChange)
 
     val focus = LocalFocusManager.current
