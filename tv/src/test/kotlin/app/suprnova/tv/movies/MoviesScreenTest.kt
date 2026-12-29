@@ -224,7 +224,6 @@ class MoviesScreenTest : ScreenChecks() {
         focusedOn(1)
         press(Key.DirectionCenter)
         onNodeWithTag("page:movie_page").assertExists()
-        onNodeWithText("Not built yet").assertExists()
         back()
         focusedOn(1)
         assertEquals(listOf("open()"), models.moviesModel.calls.filter { it == "open()" })

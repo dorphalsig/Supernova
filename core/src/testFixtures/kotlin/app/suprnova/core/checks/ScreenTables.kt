@@ -87,9 +87,14 @@ internal fun kindOf(part: String): String = when {
 }
 
 /** `live_grid` and `live_days` belong together. The small picture belongs to Live TV. */
-internal fun pageOf(screen: String): String = if (screen == "movie_languages") "movies" else when (val first = screen.substringBefore('_')) {
-    "live", "small" -> "live_tv"
-    else -> first
+internal fun pageOf(screen: String): String = when (screen) {
+    "movie_languages" -> "movies"
+    // Pages of their own, whose names have two words.
+    "movie_page", "movie_player" -> screen
+    else -> when (val first = screen.substringBefore('_')) {
+        "live", "small" -> "live_tv"
+        else -> first
+    }
 }
 
 /** What the build spec says about a part that lies on the given screen, also if only another number of it is in a frame. */
