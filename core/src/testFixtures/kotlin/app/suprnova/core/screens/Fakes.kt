@@ -79,6 +79,16 @@ class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder(
     override fun leave() = call("leave()")
 }
 
+class FakeHomeViewModel(initial: HomeState = HomeState(
+    HomeState.Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), profile = null, progress = null,
+)) :
+    HomeViewModel, CallRecorder() {
+    override val state = MutableStateFlow(initial)
+    override val playerOpens = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override fun open() = call("open()")
+    override fun watch(title: TitleId, list: ChannelList) = call("watch($title, $list)")
+}
+
 class FakeMoviesViewModel(initial: MoviesState = MoviesState(
     MoviesState.Content.READING, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(),
     problem = null,
@@ -176,6 +186,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     val appModel = FakeAppViewModel()
     val setupModel = FakeSetupViewModel()
     val loadingModel = FakeLoadingViewModel()
+    val homeModel = FakeHomeViewModel()
     val liveTvModel = FakeLiveTvViewModel(ExampleStates.placeholderLiveTv)
     val moviesModel = FakeMoviesViewModel()
     val moviePageModel = FakeMoviePageViewModel()

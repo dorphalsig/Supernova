@@ -241,6 +241,25 @@ object ExampleStates {
         language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"), problem = null,
     )
 
+    /** Home at the first start: no channel was watched yet, and the movies still load. */
+    private val homeFirstStart = HomeState(
+        HomeState.Content.ROWS, emptyList(), emptyList(),
+        listOf(TopicRow(ChannelList.InTopic(DE, Topic.ENTERTAINMENT), 84), TopicRow(ChannelList.InTopic(DE, Topic.MOVIES), 36)),
+        movies, PROFILE, HomeProgress(CatalogPart.MOVIES, PartState.Loading(12_000)),
+    )
+
+    /** Home before the first channels are stored. */
+    private val homeNothingLoaded = HomeState(
+        HomeState.Content.NONE, emptyList(), emptyList(), emptyList(), emptyList(), PROFILE,
+        HomeProgress(CatalogPart.CHANNELS, PartState.Loading(3_000)),
+    )
+
+    /** Home after some use: channels watched last, favorites and movies. */
+    val homeWithChannels: HomeState get() = HomeState(
+        HomeState.Content.ROWS, recent = favoriteRows.map { it.channel }.reversed(), favorites = favoriteRows.map { it.channel },
+        topics = emptyList(), movies = movies, profile = PROFILE, progress = null,
+    )
+
     private const val PLOT = "After her father’s funeral, a shipping clerk inherits a warehouse full of folded paper boats, " +
         "each one dated and addressed to someone still living in the city."
 
@@ -259,6 +278,7 @@ object ExampleStates {
     )
 
     private fun setMoviePage(m: FakeViewModels, state: MoviePageState) { m.moviePageModel.state.value = state }
+    private fun setHome(m: FakeViewModels, state: HomeState) { m.homeModel.state.value = state }
     private fun setMovies(m: FakeViewModels, state: MoviesState) { m.moviesModel.state.value = state }
     private fun setLive(m: FakeViewModels, state: LiveTvState) { m.liveTvModel.state.value = state }
     private fun setPlayer(m: FakeViewModels, state: PlayerScreenState) { m.playerModel.state.value = state }
@@ -296,6 +316,11 @@ object ExampleStates {
         FrameExample("T13f", "setup_form") { setSetup(it, form(addresses = listOf(field("http://line.example.net",
             note = Message(R.string.common_address_not_encrypted))))) },
         FrameExample("T13g", "setup_pin") { setSetup(it, SetupState.ChoosePin(repeat = false, didNotMatch = true, message = null)) },
+        // Home
+        FrameExample("01d", "home") { setHome(it, homeFirstStart) },
+        FrameExample("01e", "home_empty") { setHome(it, homeNothingLoaded) },
+        FrameExample("T21b", "home") { setHome(it, homeFirstStart) },
+        FrameExample("T21c", "home_empty") { setHome(it, homeNothingLoaded) },
         // Movies
         FrameExample("10", "movies") { setMovies(it, movieWall) },
         FrameExample("T9", "movies") { setMovies(it, movieWall) },

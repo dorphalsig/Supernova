@@ -30,6 +30,7 @@ import app.suprnova.core.profiles.GateMemory
 import app.suprnova.core.publicfiles.PublicFiles
 import app.suprnova.core.publicfiles.XmltvReader
 import app.suprnova.core.screens.AppViewModel
+import app.suprnova.core.screens.HomeViewModel
 import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LoadingViewModel
 import app.suprnova.core.screens.MoviePageViewModel
@@ -182,6 +183,7 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     fun appViewModel(): AppViewModel = appViewModelPart(this)
     fun setupViewModel(): SetupViewModel = setupViewModelPart(this)
     fun loadingViewModel(): LoadingViewModel = loadingViewModelPart(this)
+    fun homeViewModel(): HomeViewModel = homeViewModelPart(this)
     fun liveTvViewModel(): LiveTvViewModel = liveTvViewModelPart(this)
     fun moviesViewModel(): MoviesViewModel = moviesViewModelPart(this)
     fun moviePageViewModel(): MoviePageViewModel = moviePageViewModelPart(this)
