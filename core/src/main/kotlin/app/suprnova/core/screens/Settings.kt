@@ -33,7 +33,7 @@ interface SettingsViewModel {
     fun saveLogToStorage()                                                    // no app handles the dialog. Needs no pass
 }
 
-data class SettingsState(val needsPin: Boolean, val account: Account?, val form: AccountForm?, val status: CatalogStatus?,
+data class SettingsState(val needsPin: Boolean, val account: Account?, val username: String?, val form: AccountForm?, val status: CatalogStatus?,
                          val scopes: List<ScopeCount>, val saved: List<Scope>,
                          val publicGuides: Boolean, val guideHosts: List<String>, val providerPictures: Boolean, val pictureHosts: List<String>,
                          val channelReference: Boolean, val providerHosts: List<ProviderHost>, val debugLog: Boolean, val logPath: String?,

@@ -233,6 +233,9 @@ internal class CountingConnections(private val real: RealConnections = RealConne
 
     fun forgetPeak() = peak.set(0)
 
+    /** No catalog request has its socket still open. */
+    fun catalogSocketsClosed(): Boolean = catalog.all { it.isClosed }
+
     /** The network breaks the running stream off. */
     fun breakStream() = streams.filter { !it.isClosed }.forEach { it.close() }
 

@@ -13,6 +13,11 @@ import app.suprnova.core.log.LogOutput
 import app.suprnova.core.log.RealLogFile
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeAccountStore
+import app.suprnova.core.parts.FakeCatalogStore
+import app.suprnova.core.parts.FakeConnections
+import app.suprnova.core.parts.FakeDeviceFacts
+import app.suprnova.core.parts.FakeServers
+import app.suprnova.core.parts.FakeXcApi
 import app.suprnova.core.parts.FakeSyncQueue
 import app.suprnova.core.parts.FakeVault
 import app.suprnova.core.profiles.GateMemoryInMemory
@@ -21,6 +26,8 @@ import app.suprnova.core.profiles.RealGate
 import app.suprnova.core.storage.Account
 import app.suprnova.core.sync.CatalogStatus
 import app.suprnova.core.sync.SyncQueue
+import app.suprnova.core.common.RealTypedAddress
+import java.time.ZoneOffset
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
@@ -74,6 +81,7 @@ class PinAndSettingsViewModelTest {
         calls.set("account", MutableStateFlow(account))
         calls.set("status", MutableStateFlow(status))
         calls.set("username", VaultResult.Ok(SAVED_USER))
+        calls.set("appVersion", "1.0")
     }
 
     @After fun end() {
@@ -84,7 +92,8 @@ class PinAndSettingsViewModelTest {
     private fun pinModel() = RealPinViewModel(gate, passes)
 
     private fun settingsModel() = RealSettingsViewModel(
-        gate, passes, preferences, FakeAccountStore(calls), FakeVault(calls), FakeSyncQueue(calls), "1.0",
+        gate, passes, preferences, FakeAccountStore(calls), FakeVault(calls), FakeSyncQueue(calls), FakeServers(calls),
+        FakeConnections(calls), FakeXcApi(calls), FakeCatalogStore(calls), RealTypedAddress(), FakeDeviceFacts(calls), { ZoneOffset.UTC },
     )
 
     private class Models(val pin: RealPinViewModel, val settings: RealSettingsViewModel)

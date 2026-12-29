@@ -47,6 +47,8 @@ in the home network; `otherHost=<name>` sets another one.
         // provider.address, FakeProvider.USER, FakeProvider.PASSWORD
     }
 
+A test changes the accepted login with `provider.username` and `provider.password`. `reset()` sets the old one again.
+
 Tests also get `refusedAddress`, `unknownNameAddress` and `untrustedAddress` (TLS error).
 
 ## Movie details

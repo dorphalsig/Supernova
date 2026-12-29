@@ -10,5 +10,11 @@ internal fun settingsViewModelPart(graph: CoreGraph): SettingsViewModel = RealSe
     accounts = graph.accountStore,
     vault = graph.vault,
     sync = graph.syncQueue,
-    appVersion = graph.deviceFacts.appVersion,
+    servers = graph.servers,
+    connections = graph.connections,
+    xcApi = graph.xcApi,
+    catalog = graph.catalogStore,
+    addresses = graph.typedAddress,
+    device = graph.deviceFacts,
+    zone = graph.zone,
 )

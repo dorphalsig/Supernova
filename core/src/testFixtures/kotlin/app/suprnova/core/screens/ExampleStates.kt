@@ -181,7 +181,7 @@ object ExampleStates {
     private fun settings(
         message: Message? = null, form: AccountForm? = null, needsPin: Boolean = false,
     ) = SettingsState(
-        needsPin = needsPin, account = account, form = form,
+        needsPin = needsPin, account = account, username = "anna-tv", form = form,
         status = CatalogStatus(loadingParts.mapValues { PartState.Done }, running = false, catalogSuccess = NOW, guideSuccess = NOW, guideMissed = false),
         scopes = listOf(ScopeCount(Scope.Country("DE"), 38), ScopeCount(Scope.Country("AT"), 9)),
         saved = listOf(Scope.Country("DE"), Scope.Area("Arabic")),

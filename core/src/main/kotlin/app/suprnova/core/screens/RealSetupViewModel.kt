@@ -27,7 +27,6 @@ import app.suprnova.core.sync.SyncQueue
 import app.suprnova.core.xc.LoginCheck
 import app.suprnova.core.xc.LoginSource
 import app.suprnova.core.xc.Servers
-import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -42,8 +41,6 @@ private val log = LoggerFactory.getLogger("screens")
 
 /** The account of the login check, before there is one. */
 private val TEMPORARY = AccountId(0)
-
-private val SERVER_FAULTS = setOf(500, 502, 503, 504)
 
 /** The logic of the setup: the steps of the setup table of the build spec, in one setup pass. Everything runs on main. */
 class RealSetupViewModel(
@@ -109,9 +106,11 @@ class RealSetupViewModel(
     private fun edit(change: (SetupState.Form) -> SetupState.Form) =
         shown.update { if (it is SetupState.Form && !it.checking) change(it) else it }
 
-    private fun editLogin(change: (LoginFields) -> LoginFields) = edit { form ->
-        val fields = change(LoginFields(form.addresses, form.username, form.password, form.message))
-        form.copy(addresses = fields.addresses, username = fields.username, password = fields.password, message = fields.message)
+    private fun editLogin(change: (LoginFields) -> LoginFields) = edit { it.withLogin(change) }
+
+    private fun SetupState.Form.withLogin(change: (LoginFields) -> LoginFields): SetupState.Form {
+        val fields = change(LoginFields(addresses, username, password, message))
+        return copy(addresses = fields.addresses, username = fields.username, password = fields.password, message = fields.message)
     }
 
     // The login check
@@ -143,14 +142,10 @@ class RealSetupViewModel(
         val (result, place) = ask(urls, login)
         check = null
         log.debug("The login check of the setup ended")
-        when (result) {
-            is LoginCheck.Right -> save(pass, form, urls, ServerNumber(place + 1), login, result.facts)
-            LoginCheck.WrongLogin -> fail { it.refused() }
-            LoginCheck.NoAnswer -> if (device.hasNetwork) fail { it.unanswered() } else fail(R.string.common_login_no_network)
-            is LoginCheck.OtherCode -> fail { it.copy(message = otherCode(result.code)) }
-            is LoginCheck.Expired -> fail { it.copy(message = expired(result.expiresAt)) }
-            LoginCheck.TooManyRequests, LoginCheck.NotNow -> fail(R.string.common_login_too_many_requests)
-            LoginCheck.LoginUnreadable -> fail(R.string.common_login_not_stored)
+        if (result is LoginCheck.Right) {
+            save(pass, form, urls, ServerNumber(place + 1), login, result.facts)
+        } else {
+            fail { failed -> failed.withLogin { it.failed(result, device.hasNetwork, zone()) } }
         }
     }
 
@@ -199,30 +194,6 @@ class RealSetupViewModel(
         shown.update { if (it is SetupState.Form) change(it).copy(checking = false) else it }
 
     private fun fail(message: Int) = fail { it.copy(message = Message(message)) }
-
-    private fun SetupState.Form.refused() = copy(
-        username = username.copy(marked = true),
-        password = password.copy(marked = true, error = Message(R.string.common_login_wrong)),
-    )
-
-    /** All addresses are marked, and the message stands below the last one. */
-    private fun SetupState.Form.unanswered() = copy(
-        addresses = addresses.mapIndexed { i, field ->
-            field.copy(marked = true, error = if (i == addresses.lastIndex) Message(R.string.common_login_no_answer) else null)
-        },
-    )
-
-    /** Codes of a fault in the server. Other codes above 500 are no such sign: a provider answers a wrong password with 513. */
-    private fun otherCode(code: Int): Message {
-        val text = if (code in SERVER_FAULTS) R.string.common_login_server_problem else R.string.common_login_other_code
-        return Message(text, listOf(code))
-    }
-
-    private fun expired(at: Long?): Message = if (at == null) {
-        Message(R.string.common_login_expired)
-    } else {
-        Message(R.string.common_login_expired_on, listOf(Instant.ofEpochSecond(at).atZone(zone()).toLocalDate()))
-    }
 
     // The PIN
 

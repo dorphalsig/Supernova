@@ -96,7 +96,7 @@ private fun playerState(state: PlayerState) = PlayerScreenState(
 )
 
 private fun settingsState() = SettingsState(
-    needsPin = false, account = null, form = null, status = null, scopes = emptyList(), saved = emptyList(),
+    needsPin = false, account = null, username = null, form = null, status = null, scopes = emptyList(), saved = emptyList(),
     publicGuides = true, guideHosts = emptyList(), providerPictures = true, pictureHosts = emptyList(),
     channelReference = true, providerHosts = emptyList(), debugLog = false, logPath = null, appVersion = "1", message = null,
 )

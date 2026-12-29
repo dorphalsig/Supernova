@@ -49,6 +49,10 @@ class FakeProvider(
     /** Path and action of every request, without the login. */
     val requests: MutableList<String> = CopyOnWriteArrayList()
 
+    /** The login that is accepted. A test changes it, as a provider or the user would. */
+    @Volatile var username = USER
+    @Volatile var password = PASSWORD
+
     /** Streams that other devices of the account play. They count towards the limit. */
     @Volatile var otherDevices = 0
 
@@ -123,6 +127,8 @@ class FakeProvider(
     fun reset() {
         active.clear()
         synchronized(login) { login.clear() }
+        username = USER
+        password = PASSWORD
         otherDevices = 0
         maxConnections = 1
         refusalCode = 403
@@ -212,7 +218,7 @@ class FakeProvider(
         if (path.first() == "hls") return segment(path, fault)
         val (user, password) = if (path.first() == "live") path.getOrNull(1) to path.getOrNull(2)
         else url.queryParameter("username") to url.queryParameter("password")
-        if (user != USER || password != PASSWORD) {
+        if (user != username || password != this.password) {
             // As real providers: the API says auth 0, files and streams are refused.
             return if (path.first() == "player_api.php") text("""{"user_info":{"auth":0}}""") else status(401)
         }
@@ -253,7 +259,7 @@ class FakeProvider(
 
     private fun userInfo(): String {
         val info = linkedMapOf<String, Any?>(
-            "username" to USER, "auth" to 1, "status" to "Active",
+            "username" to username, "auth" to 1, "status" to "Active",
             "exp_date" to "${Instant.now().epochSecond + 365 * 86_400}", "max_connections" to "$maxConnections",
             "active_cons" to "${inUse()}", "allowed_output_formats" to listOf("m3u8", "ts"),
         )
