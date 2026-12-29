@@ -202,6 +202,39 @@
         <item quantity="one">%1$s program so far</item>
         <item quantity="other">%1$s programs so far</item>
     </plurals>
+    <string name="loading_sorting">Sorting channels</string>
+    <plurals name="loading_channels_found">
+        <item quantity="one">%1$s channel found</item>
+        <item quantity="other">%1$s channels found</item>
+    </plurals>
+    <plurals name="loading_movies_found">
+        <item quantity="one">%1$s movie found</item>
+        <item quantity="other">%1$s movies found</item>
+    </plurals>
+    <plurals name="loading_series_found">
+        <item quantity="one">%1$s series found</item>
+        <item quantity="other">%1$s series found</item>
+    </plurals>
+    <plurals name="loading_guide_found">
+        <item quantity="one">%1$s program found</item>
+        <item quantity="other">%1$s programs found</item>
+    </plurals>
+    <plurals name="loading_channels_of">
+        <item quantity="one">%1$s of %2$s channel</item>
+        <item quantity="other">%1$s of %2$s channels</item>
+    </plurals>
+    <plurals name="loading_movies_of">
+        <item quantity="one">%1$s of %2$s movie</item>
+        <item quantity="other">%1$s of %2$s movies</item>
+    </plurals>
+    <plurals name="loading_series_of">
+        <item quantity="one">%1$s of %2$s series</item>
+        <item quantity="other">%1$s of %2$s series</item>
+    </plurals>
+    <plurals name="loading_guide_of">
+        <item quantity="one">%1$s of %2$s program</item>
+        <item quantity="other">%1$s of %2$s programs</item>
+    </plurals>
 
     <!-- movies -->
     <string name="movies_language">Language</string>

@@ -5,20 +5,25 @@ import app.suprnova.core.common.ListType
 import app.suprnova.core.common.ProviderEntry
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.ServerNumber
+import app.suprnova.core.common.StartLimit
 import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.Login
+import app.suprnova.core.common.Tunables
 import app.suprnova.core.common.VaultResult
 import app.suprnova.core.parts.FakeServers
 import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.Fault
 import java.io.File
+import java.nio.file.Files
 import java.util.zip.GZIPInputStream
+import kotlin.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import okhttp3.Call
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -34,6 +39,8 @@ class RealXcApiTest : ServersTestBase() {
     private val fakeServers = FakeServers()
     private val entries = mutableListOf<ProviderEntry>()
     private var marksMade = 0
+    private val lists = Files.createTempDirectory("lists").toFile()
+    @Volatile private var playing = false
 
     init {
         use(provider.address)
@@ -52,6 +59,8 @@ class RealXcApiTest : ServersTestBase() {
             AutoCloseable { typed += "close $address" }
         },
         network = Dispatchers.IO,
+        files = ListFiles(lists),
+        playing = { playing },
     )
 
     private fun use(url: String) = fakeServers.calls.set("inUse", ServerAddress(ServerNumber(1), url))
@@ -152,6 +161,40 @@ class RealXcApiTest : ServersTestBase() {
         assertEquals(listOf(true, true, true), doubts())
         provider.fail(Fault.EmptyObject, times = 1)
         assertEquals(0, value(read()).delivered)
+    }
+
+    @Test
+    fun aWholeListGivesItsTotalAndLeavesNoFile() = runBlocking {
+        val found = mutableListOf<Pair<Int, Boolean>>()
+        api.readList(permit, account, ListType.LIVE, null, { count, complete -> found += count to complete }) {}
+        assertEquals(40 to true, found.last())
+        assertEquals(1, found.count { it.second })
+        provider.fail(Fault.BreakOff, Endpoint.LIVE, times = 1)
+        found.clear()
+        api.readList(permit, account, ListType.LIVE, null, { count, complete -> found += count to complete }) {}
+        assertTrue("no total of half a list", found.none { it.second })
+        runCatching { api.readList(permit, account, ListType.LIVE, null) { throw IllegalStateException("full") } }
+        assertEquals(0, lists.list()!!.size)
+    }
+
+    @Test
+    fun withoutRoomForTheFileTheStorageIsFull() = runBlocking {
+        lists.delete()
+        lists.writeText("no folder")
+        assertEquals(SyncProblem.STORAGE_FULL, problem())
+        assertEquals("no fault of the server", emptyList<Boolean>(), doubts())
+    }
+
+    @Test
+    fun onlyTheBeginOfAWholeListMayTakeLong() = runBlocking {
+        val startLimits = mutableListOf<Duration?>()
+        permit.calls.set("requests", Call.Factory { request ->
+            startLimits += request.tag(StartLimit::class.java)?.time
+            client.newCall(request)
+        })
+        read()
+        read(category = "1")
+        assertEquals(listOf(Tunables.LIST_START_LIMIT, null), startLimits)
     }
 
     @Test

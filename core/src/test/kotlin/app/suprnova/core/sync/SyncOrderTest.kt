@@ -28,9 +28,12 @@ import org.junit.Test
 class SyncOrderTest {
     private val load = InventedLoad()
     private val firstLoad = listOf(
-        "LOGIN_CHECK", "LIVE_CATEGORIES", "MOVIE_CATEGORIES", "SERIES_CATEGORIES", "CHANNELS", "CHANNEL_REFERENCE", "SORT_CHANNELS",
-        "MOVIES", "SERIES", "PROVIDER_GUIDE provider:1", "PUBLIC_GUIDE de", "PUBLIC_GUIDE at", "CLEANUP",
+        "LOGIN_CHECK", "LIVE_CATEGORIES", "MOVIE_CATEGORIES", "SERIES_CATEGORIES", "CHANNELS", "CHANNEL_REFERENCE",
+        "MOVIES", "SERIES", "SORT_CHANNELS", "PROVIDER_GUIDE provider:1", "PUBLIC_GUIDE de", "PUBLIC_GUIDE at", "CLEANUP",
     )
+
+    private fun sortedBeforeTheMovies(steps: List<String>) =
+        (steps - "SORT_CHANNELS").toMutableList().apply { add(indexOf("MOVIES"), "SORT_CHANNELS") }
 
     private suspend fun TestScope.round(reason: Reason = Reason.TIMER, queue: RealSyncQueue = load.queue(backgroundScope)): List<String> {
         load.events.clear()
@@ -44,16 +47,17 @@ class SyncOrderTest {
     }
 
     @Test
-    fun moviesAndSeriesRunTogetherAfterTheChannels() = runTest {
+    fun theThreeListsRunTogetherAndTheSortingWaitsOnlyForTheChannels() = runTest {
         val channels = load.block(step(SyncStep.CHANNELS))
         val movies = load.block(step(SyncStep.MOVIES))
         val series = load.block(step(SyncStep.SERIES))
         load.queue(backgroundScope).start(ACCOUNT, Reason.FIRST_LOAD)
         runCurrent()
-        assertFalse("MOVIES" in load.started() || "SERIES" in load.started())
+        assertTrue(load.started().containsAll(listOf("CHANNELS", "MOVIES", "SERIES")))
+        assertFalse("SORT_CHANNELS" in load.started())
         channels.complete(StepResult.Done)
         runCurrent()
-        assertEquals(listOf("+MOVIES ", "+SERIES "), load.events.takeLast(2))
+        assertEquals("beside the two lists", "-SORT_CHANNELS ", load.events.last())
         movies.complete(StepResult.Done)
         runCurrent()
         assertFalse("the guide waits for both lists", "PROVIDER_GUIDE provider:1" in load.started())
@@ -158,7 +162,7 @@ class SyncOrderTest {
     fun aManualRefreshLoadsListsAndGuidesAgain() = runTest {
         round(Reason.FIRST_LOAD)
         load.listsCompleted(true)
-        assertEquals(firstLoad - "CHANNEL_REFERENCE" - "CLEANUP", round(Reason.MANUAL))
+        assertEquals(sortedBeforeTheMovies(firstLoad - "CHANNEL_REFERENCE" - "CLEANUP"), round(Reason.MANUAL))
     }
 
     @Test
@@ -174,7 +178,10 @@ class SyncOrderTest {
         for (missing in SyncStep.entries) {
             val load = InventedLoad().apply { withoutRunner = setOf(missing) }
             assertTrue(missing.name, load.queue(backgroundScope).round(ACCOUNT, Reason.FIRST_LOAD))
-            assertEquals(missing.name, firstLoad.filterNot { it.substringBefore(" ") == missing.name }, load.started().distinct())
+            val rest = firstLoad.filterNot { it.substringBefore(" ") == missing.name }
+            // Without the channels the sorting has nothing to wait for.
+            val expected = if (missing == SyncStep.CHANNELS) sortedBeforeTheMovies(rest) else rest
+            assertEquals(missing.name, expected, load.started().distinct())
         }
     }
 

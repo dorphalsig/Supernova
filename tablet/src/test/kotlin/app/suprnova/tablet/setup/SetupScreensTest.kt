@@ -14,6 +14,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -434,6 +436,25 @@ class SetupScreensTest : ScreenChecks() {
         setContent { Setup(models) { finished++ } }
         waitForIdle()
         assertEquals(1, finished)
+    }
+
+    @Test
+    fun aLineCountsWhatItFindsAndThenFillsItsBar() = runComposeUiTest {
+        val models = FakeViewModels()
+        setContent { Loading(models) }
+        val steps = listOf(
+            PartState.Loading(500, found = 12_000) to ("12,000 channels found" to null),
+            PartState.Loading(14_000, found = 56_000, total = 56_000) to ("14,000 of 56,000 channels" to 0.25f),
+            PartState.Loading(56_000, found = 56_000, total = 56_000, sorting = true) to ("Sorting channels" to null),
+            PartState.Done to ("Done" to 1f),
+        )
+        for ((state, shown) in steps) {
+            val (text, share) = shown
+            models.loadingModel.state.value = loading(CatalogPart.CHANNELS to state)
+            waitForIdle()
+            onNodeWithText(text).assertIsDisplayed()
+            onNode(hasProgressBarRangeInfo(share?.let { ProgressBarRangeInfo(it, 0f..1f) } ?: ProgressBarRangeInfo.Indeterminate)).assertExists()
+        }
     }
 
     @Test

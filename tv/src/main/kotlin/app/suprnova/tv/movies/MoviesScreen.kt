@@ -169,19 +169,34 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
     /** How often Down was pressed in the last row while the next page was still being read. */
     private var missedDowns = 0
 
-    /** Remembers a Down that has no row to go to yet. Any other key ends the wait. */
-    fun onKeyDown(key: Key, isBeforeNextPage: Boolean) {
-        if (key != Key.DirectionDown) missedDowns = 0 else if (isBeforeNextPage) missedDowns++
+    /** True from the arrival of a page until the focus is on the row that was asked for. */
+    private var catchingUp = false
+
+    /**
+     * Remembers a Down that has no row to go to yet, and each one after it until the focus has caught up. Any other key ends the wait.
+     * True if the key is remembered here and must not move the focus itself.
+     */
+    fun onKeyDown(key: Key, isBeforeNextPage: Boolean): Boolean {
+        val isRemembered = key == Key.DirectionDown && (isBeforeNextPage || missedDowns > 0 || catchingUp)
+        missedDowns = if (isRemembered) missedDowns + 1 else 0
+        return isRemembered
     }
 
-    /** Goes the rows down that were asked for before the page came. */
-    suspend fun catchUp(movies: List<MovieCard>) {
-        if (missedDowns == 0) return
-        val from = movies.indexOfFirst { it.movie.value == last }
-        val index = (from + missedDowns * grid.layoutInfo.maxSpan).coerceAtMost(movies.lastIndex)
-        missedDowns = 0
-        last = movies[index].movie.value
-        toLast(movies)
+    /** Goes the rows down that were asked for before the page came. A page that arrives meanwhile starts this again, and it goes on. */
+    suspend fun catchUp(movies: List<MovieCard>, hasMore: Boolean) {
+        if (missedDowns == 0 && !catchingUp) return
+        catchingUp = true
+        do {
+            val columns = grid.layoutInfo.maxSpan
+            val from = movies.indexOfFirst { it.movie.value == target(movies) }
+            val rows = minOf(missedDowns, movies.lastIndex / columns - from / columns)
+            last = movies[(from + rows * columns).coerceAtMost(movies.lastIndex)].movie.value
+            missedDowns -= rows
+            toLast(movies)
+        } while (missedDowns > 0 && rows > 0)
+        // What is left waits for a further page, if there is one.
+        if (!hasMore) missedDowns = 0
+        catchingUp = false
     }
 
     /** The card that [cards] stands for: the one left last, or else the first. */
@@ -198,6 +213,8 @@ private class WallPlace(val grid: LazyGridState, private val lastState: MutableL
     }
 
     suspend fun toFirst() {
+        missedDowns = 0
+        catchingUp = false
         last = NONE_YET
         grid.scrollToItem(0)
         grid.awaitShown(0)
@@ -298,7 +315,7 @@ private fun Wall(
         }
     }
     LoadMore(grid, state, model)
-    LaunchedEffect(movies.size) { place.catchUp(movies) }
+    LaunchedEffect(movies.size) { place.catchUp(movies, state.hasMore) }
     BackHandler {
         if (place.last == movies.first().movie.value || place.last == NONE_YET) onBack() else scope.launch { place.toFirst() }
     }
@@ -330,7 +347,8 @@ private fun Wall(
                         .onPreviewKeyEvent { event ->
                             if (event.type == KeyEventType.KeyDown) {
                                 val columns = grid.layoutInfo.maxSpan
-                                place.onKeyDown(event.key, isBeforeNextPage = state.hasMore && index / columns == movies.lastIndex / columns)
+                                val isBeforeNextPage = state.hasMore && index / columns == movies.lastIndex / columns
+                                if (place.onKeyDown(event.key, isBeforeNextPage)) return@onPreviewKeyEvent true
                             }
                             val inFirstRow = grid.layoutInfo.visibleItemsInfo.any { it.index == index && it.row == 0 }
                             if (inFirstRow && event.key == Key.DirectionUp && state.languages.size >= 2) {

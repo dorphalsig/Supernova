@@ -9,6 +9,7 @@ import app.suprnova.core.common.Login
 import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.ProviderEntry
 import app.suprnova.core.common.ServerAddress
+import app.suprnova.core.common.StartLimit
 import app.suprnova.core.common.StreamFormat
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.Tunables
@@ -16,8 +17,11 @@ import app.suprnova.core.common.VaultResult
 import app.suprnova.core.connections.Permit
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -38,8 +42,10 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.Buffer
 import okio.BufferedSource
 import okio.ByteString.Companion.decodeHex
+import okio.buffer
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("xc")
@@ -50,13 +56,17 @@ private val GZIP = "1f8b".decodeHex()
 /** Enough of a file to see what it is. */
 private const val GUIDE_HEAD = 512L
 
+/** A list goes to its reader in pieces of this size. Each one ends a block of the packing, so small ones would pack badly. */
+private const val PIECE = 256L * 1024
+
 /** The beginnings of an XMLTV file that is not packed. */
 private val XMLTV_STARTS = listOf("<?xml", "<tv", "<!DOCTYPE tv", "<!--")
 
 /**
  * Reads the categories, lists, guides and movie details of the provider, and builds the address of a live stream.
  *
- * A list is read element by element, so its size does not matter for the memory. A request ends when its coroutine is
+ * A list is read element by element, so its size does not matter for the memory. A whole list goes through a file of
+ * [files], because storing takes longer than downloading. A request ends when its coroutine is
  * cancelled. Every fault of a request is a [ListResult.Failed], by the table "What the answer of a request means".
  *
  * The parts that it needs come as functions, so that the graph does not create them before the first request.
@@ -66,6 +76,7 @@ private val XMLTV_STARTS = listOf("<?xml", "<tv", "<!DOCTYPE tv", "<!--")
  * @param marks `Addresses.marks` with the given login in place of the saved one. A login that is saved while an answer
  * comes must not change what is searched for in it (#297)
  * @param allowTyped `HostList.allowTyped`, for an address that is not saved yet
+ * @param playing whether a channel plays now
  */
 class RealXcApi(
     private val savedLogin: suspend (AccountId) -> VaultResult<Login?>,
@@ -74,6 +85,8 @@ class RealXcApi(
     private val marks: suspend (AccountId, Login) -> Marks,
     private val allowTyped: (String) -> AutoCloseable,
     private val network: CoroutineDispatcher,
+    private val files: ListFiles,
+    private val playing: () -> Boolean,
 ) : XcApi {
 
     override suspend fun categories(permit: Permit, account: AccountId, type: ListType): ListResult<List<CategoryEntry>> =
@@ -94,7 +107,7 @@ class RealXcApi(
 
     override suspend fun readList(
         permit: Permit, account: AccountId, type: ListType, category: String?,
-        onBatch: suspend (List<ProviderEntry>) -> Unit,
+        onFound: (found: Int, complete: Boolean) -> Unit, onBatch: suspend (List<ProviderEntry>) -> Unit,
     ): ListResult<ListSummary> = atServerInUse(account) { login, server ->
         val action = when (type) {
             ListType.LIVE -> "get_live_streams"
@@ -103,13 +116,93 @@ class RealXcApi(
         }
         val url = api(server.url, login, action)?.apply { category?.let { addQueryParameter("category_id", it) } }?.build()
         log.info("Reading list {} of account {}", type, account.value)
-        val result = request(permit, url, { servers.noAnswer(account, server, it) }) { source ->
-            readEntries(source, type, category.orEmpty(), { marks(account, login) }, onBatch)
+        val noAnswer = { connected: Boolean -> servers.noAnswer(account, server, connected) }
+        val prepare = suspend { marks(account, login) }
+        val result = if (category == null) {
+            readThroughFile(permit, url, type, prepare, noAnswer, onFound, onBatch)
+        } else {
+            request(permit, url, noAnswer) { source -> readEntries(source, type, category, prepare, onBatch) }
         }
         if (result is ListResult.Complete) {
             log.info("Read list {}: {} entries, {} skipped", type, result.value.delivered, result.value.skipped)
         }
         result
+    }
+
+    /** Downloads into a file and reads the entries from it at the same time. The file is deleted at the end, whatever happens. */
+    private suspend fun readThroughFile(
+        permit: Permit, url: HttpUrl?, type: ListType, prepare: suspend () -> Marks, noAnswer: (Boolean) -> Unit,
+        onFound: (Int, Boolean) -> Unit, onBatch: suspend (List<ProviderEntry>) -> Unit,
+    ): ListResult<ListSummary> = try {
+        coroutineScope {
+            files.create().use { file ->
+                // Both sides may wait for each other, and only closing the file wakes them after a cancel.
+                val close = launch(start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        awaitCancellation()
+                    } finally {
+                        file.close()
+                    }
+                }
+                val reading = async {
+                    try {
+                        file.source().buffer().use { readEntries(it, type, requested = "", prepare, onBatch) }
+                    } catch (e: IOException) {
+                        // Closing the file ends a cancelled or failed load. That is no fault of the reader, and it can
+                        // see the closed file before it is cancelled itself.
+                        if (file.isClosed) throw CancellationException("The list is no longer read", e)
+                        throw e
+                    }
+                }
+                val loaded = request(permit, url, noAnswer, StartLimit(Tunables.LIST_START_LIMIT)) { download(it, file, onFound) }
+                val result = when (loaded) {
+                    is ListResult.Complete -> {
+                        onFound(loaded.value, true)
+                        reading.await() ?: failed(SyncProblem.NOT_A_LIST)
+                    }
+                    is ListResult.Failed -> {
+                        reading.cancel()
+                        file.close()
+                        reading.join()
+                        loaded
+                    }
+                }
+                close.cancel()
+                result
+            }
+        }
+    } catch (e: ListFileFullException) {
+        log.info("The file for a list can't be written")
+        failed(SyncProblem.STORAGE_FULL)
+    } catch (_: SerializationException) {
+        failed(SyncProblem.BROKEN_OFF)
+    }
+
+    /** Returns the number of entries, or null if the answer is no list. */
+    private fun download(source: BufferedSource, file: ListFile, onFound: (Int, Boolean) -> Unit): ListResult<Int>? {
+        val first = firstCharacter(source)
+        // Only the begin of the answer may take long.
+        source.timeout().timeout(client().readTimeoutMillis.toLong(), TimeUnit.MILLISECONDS)
+        if (first != '[' && !(first == '{' && firstCharacter(source, skip = 1) == '}')) return null
+        val counter = ElementCounter()
+        val part = ByteArray(DEFAULT_BUFFER_SIZE)
+        val piece = Buffer()
+        while (true) {
+            val length = source.read(part)
+            if (length > 0) {
+                counter.add(part, length)
+                piece.write(part, 0, length)
+            }
+            if (piece.size >= PIECE || (length < 0 && piece.size > 0)) {
+                file.write(piece)
+                onFound(counter.count, false)
+                file.awaitReader(Tunables.AHEAD_WHILE_PLAYING, playing)
+            }
+            if (length < 0) break
+        }
+        if (!counter.isComplete) return failed(SyncProblem.BROKEN_OFF)
+        file.end()
+        return ListResult.Complete(counter.count)
     }
 
     override suspend fun guideFile(permit: Permit, account: AccountId, target: File): ListResult<Unit> =
@@ -210,12 +303,13 @@ class RealXcApi(
      * expected one. [noAnswer] says that the address is in doubt, and whether it took the connection.
      */
     private suspend fun <T> request(
-        permit: Permit, url: HttpUrl?, noAnswer: (connected: Boolean) -> Unit, read: suspend (BufferedSource) -> ListResult<T>?,
+        permit: Permit, url: HttpUrl?, noAnswer: (connected: Boolean) -> Unit, startLimit: StartLimit? = null,
+        read: suspend (BufferedSource) -> ListResult<T>?,
     ): ListResult<T> = coroutineScope {
         if (url == null) return@coroutineScope failed(SyncProblem.NO_ANSWER).also { noAnswer(false) }
         var connected = false
         var answered = false
-        val call = permit.requests(client()).newCall(Request.Builder().url(url).build())
+        val call = permit.requests(client()).newCall(Request.Builder().url(url).tag(StartLimit::class.java, startLimit).build())
         call.addEventListener(object : EventListener() {
             override fun connectionAcquired(call: Call, connection: Connection) {
                 connected = true

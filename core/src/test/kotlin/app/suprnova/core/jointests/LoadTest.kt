@@ -36,10 +36,51 @@ class LoadTest {
         slowLists(Endpoint.MOVIES, Endpoint.SERIES, millis = millis)
         rig.queue.start(rig.account, Reason.FIRST_LOAD)
         rig.until("movies and series load") {
-            rig.requests(MOVIES) == 1 && rig.requests(SERIES) == 1 && rig.connections.runningCatalogRequests == 2
+            rig.requests(MOVIES) == 1 && rig.requests(SERIES) == 1 && rig.connections.runningCatalogRequests == 2 && rig.line(CatalogPart.CHANNELS) == PartState.Done
         }
-        assertEquals("the list can be opened", PartState.Done, rig.line(CatalogPart.CHANNELS))
     }
+
+    /** Issue 266: the provider refuses each list that it is asked for beside another one. */
+    @Test
+    fun aProviderThatRefusesTheSecondRequestGivesAllListsOneAfterAnother() {
+        rig.provider.catalogCounts = true
+        slowLists(Endpoint.LIVE, millis = 1_000)
+        rig.loadOnce()
+        assertEquals("one was refused at least", true, rig.requests(MOVIES) + rig.requests(SERIES) > 2)
+        // The whole list and the category that checks it.
+        assertEquals("the channels were not disturbed", 2, rig.requests(LIVE))
+        assertTrue(rig.stored(ListType.LIVE) > 0 && rig.stored(ListType.MOVIE) > 0 && rig.stored(ListType.SERIES) > 0)
+        assertEquals("the same round", 1, rig.loginChecks())
+        assertEquals("no file is left", 0, rig.listFiles())
+    }
+
+    /**
+     * The movies take so long that the category that checks the channels would run into them.
+     *
+     * @param code what the provider answers to a second request, 0 if it ends the connection
+     */
+    private fun loadWithSlowMovies(code: Int, byCategory: Boolean = false) {
+        rig.provider.catalogCounts = true
+        rig.provider.refusalCode = code
+        if (byCategory) ListType.entries.forEach(rig::readByCategory)
+        slowLists(Endpoint.LIVE, millis = 1_000)
+        rig.provider.fail(Fault.Slow(if (byCategory) 1_000 else 4_000), Endpoint.MOVIES)
+        rig.loadOnce()
+        assertTrue(ListType.entries.all { rig.stored(it) > 0 })
+        assertTrue("only what began beside the channels: ${rig.provider.refused}", rig.provider.refused.size in 1..2)
+    }
+
+    @Test fun a403BesideAnotherRequestCostsNoList() = loadWithSlowMovies(403)
+
+    @Test fun a429BesideAnotherRequestCostsNoList() = loadWithSlowMovies(429)
+
+    @Test fun aConnectionThatBreaksBesideAnotherRequestCostsNoList() = loadWithSlowMovies(0)
+
+    @Test fun a403BesideAnotherRequestCostsNoCategory() = loadWithSlowMovies(403, byCategory = true)
+
+    @Test fun a429BesideAnotherRequestCostsNoCategory() = loadWithSlowMovies(429, byCategory = true)
+
+    @Test fun aConnectionThatBreaksBesideAnotherRequestCostsNoCategory() = loadWithSlowMovies(0, byCategory = true)
 
     @Test
     fun ifCatalogRequestsCountTheChannelPlaysAtTheSecondTryAndTheLoadGoesOnAfterwards() {

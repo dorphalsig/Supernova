@@ -158,14 +158,14 @@ class SortStepsTest {
         val channels = object : StepRunner {
             override val steps = setOf(SyncStep.CHANNELS)
             override suspend fun wanted(account: AccountId) = listOf(WantedStep(step(SyncStep.CHANNELS), 24))
-            override suspend fun run(step: DueStep, progress: (Int) -> Unit): StepResult {
+            override suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult {
                 order += step.step
                 store.changed = true
                 return StepResult.Done
             }
         }
         val sorting = object : StepRunner by runner {
-            override suspend fun run(step: DueStep, progress: (Int) -> Unit): StepResult {
+            override suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult {
                 if (step.step == SyncStep.CHANNEL_REFERENCE) reference.await()
                 order += step.step
                 return runner.run(step, progress)

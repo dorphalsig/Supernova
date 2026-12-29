@@ -8,15 +8,22 @@ internal val CATEGORY_STEPS = setOf(SyncStep.LIVE_CATEGORIES, SyncStep.MOVIE_CAT
 internal val LIST_STEPS = setOf(SyncStep.CHANNELS, SyncStep.MOVIES, SyncStep.SERIES)
 internal val GUIDE_STEPS = setOf(SyncStep.PROVIDER_GUIDE, SyncStep.PUBLIC_GUIDE)
 
+/** What may load while the channels are sorted for the first time. */
+private val BESIDE_SORTING = setOf(SyncStep.MOVIES, SyncStep.SERIES)
+
 /** The steps that ask the provider's server and so need a permit and the login check. */
 internal val PROVIDER_STEPS = CATEGORY_STEPS + LIST_STEPS + SyncStep.LOGIN_CHECK + SyncStep.PROVIDER_GUIDE
 
 /**
  * Decides which step may start now. The numbers of [SyncStep] are the order of a load; this class adds what may overlap.
  *
- * @param listsTogether movies and series load at the same time. Otherwise one follows the other
+ * @param listsTogether the three lists load at the same time. Otherwise one follows the other
+ * @param sorted the channels were already sorted in this round
  */
-internal class StepOrder(private val listsTogether: Boolean) {
+internal class StepOrder(private val listsTogether: Boolean, private val sorted: Boolean) {
+
+    /** Live TV must not wait for the other lists. A later sorting waits for them, because it would hold them up for nothing. */
+    private val sortsBesideLists = listsTogether && !sorted
 
     /**
      * Goes through the steps in order and returns the first one that nothing holds up, or null.
@@ -46,15 +53,17 @@ internal class StepOrder(private val listsTogether: Boolean) {
         // The reference loads beside the lists, and only the cleanup waits for it.
         other == SyncStep.CHANNEL_REFERENCE -> step == SyncStep.CLEANUP
         step == SyncStep.CHANNEL_REFERENCE -> other < SyncStep.CHANNELS
-        other == SyncStep.MOVIES && step == SyncStep.SERIES -> !listsTogether
+        step == SyncStep.MOVIES || step == SyncStep.SERIES ->
+            other < step && !(listsTogether && (other in LIST_STEPS || other == SyncStep.SORT_CHANNELS))
         else -> other < step
     }
 
     private fun fitsBeside(step: SyncStep, running: List<SyncStep>): Boolean = when (step) {
         SyncStep.CHANNEL_REFERENCE -> true
-        // Sorting reads what the lists write, and the guides match against its result. So only the reference may load beside it.
-        SyncStep.SORT_CHANNELS -> running.all { it == SyncStep.CHANNEL_REFERENCE }
-        in PROVIDER_STEPS -> SyncStep.LOGIN_CHECK !in running && SyncStep.SORT_CHANNELS !in running &&
+        // The guides match against the result of the sorting. StoreTurns keeps it apart from what the lists write.
+        SyncStep.SORT_CHANNELS -> running.all { it == SyncStep.CHANNEL_REFERENCE || (sortsBesideLists && it in BESIDE_SORTING) }
+        in PROVIDER_STEPS -> SyncStep.LOGIN_CHECK !in running &&
+            (SyncStep.SORT_CHANNELS !in running || (sortsBesideLists && step in BESIDE_SORTING)) &&
             running.count { it in PROVIDER_STEPS } < Tunables.PARALLEL_CATALOG_REQUESTS
         // Public files load one after another.
         else -> SyncStep.SORT_CHANNELS !in running && step !in running

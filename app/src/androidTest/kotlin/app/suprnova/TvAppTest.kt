@@ -105,18 +105,25 @@ abstract class TvAppTest {
         waitForText(R.string.setup_repeat_pin_title)
         enterPin()
 
-        waitForFocus("the start button", LONG) { text(R.string.loading_start) in it.texts() }
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
+        // The first part that is ready opens by itself. Back from Movies leads to Live TV.
+        waitForFocus("a channel or a movie", LONG) { isChannel(it) || isMovie(it) }
+        if (focused()?.let(::isMovie) == true) press(KeyEvent.KEYCODE_BACK)
         waitForChannelList()
     }
 
-    private fun enterPin() {
+    /** The PIN 1234, in the setup and in the PIN prompt: the 1 with OK on the number pad, the rest with the number keys. */
+    protected fun enterPin() {
         waitForFocus("the 1 of the number pad") { "1" in it.texts() }
-        repeat(4) { press(KeyEvent.KEYCODE_DPAD_CENTER) }
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_3, KeyEvent.KEYCODE_4)) press(key)
     }
 
     /** A row has the focus, so OK plays a channel. */
-    protected fun waitForChannelList() = waitForFocus("a channel", LONG) { node -> node.texts().any { "Sample" in it } }
+    protected fun waitForChannelList() = waitForFocus("a channel", LONG, ::isChannel)
+
+    /** Every channel of the fake provider has "Sample" in its name, and every title of its movies begins with "The". */
+    private fun isChannel(node: AccessibilityNodeInfo) = node.texts().any { "Sample" in it }
+
+    private fun isMovie(node: AccessibilityNodeInfo) = node.texts().any { it.startsWith("The ") }
 
     /** From the list of the channels over the menu to the wall of the movies. */
     protected fun openMovies() {
@@ -184,10 +191,10 @@ abstract class TvAppTest {
 
     protected fun press(key: Int) = instrumentation.sendKeyDownUpSync(key)
 
-    private fun type(text: String) = instrumentation.sendStringSync(text)
+    protected fun type(text: String) = instrumentation.sendStringSync(text)
 
     /** Presses Down until the control with the text [id] has the focus. */
-    private fun moveDownTo(id: Int) {
+    protected fun moveDownTo(id: Int) {
         repeat(6) {
             press(KeyEvent.KEYCODE_DPAD_DOWN)
             val end = SystemClock.uptimeMillis() + 2 * SECOND

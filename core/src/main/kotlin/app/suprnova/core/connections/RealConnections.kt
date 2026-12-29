@@ -144,7 +144,7 @@ private class AccountPermits {
         val going = mutableListOf<RealPermit>()
         if (use.isSync) {
             val syncs = open.filter { it.use.isSync }
-            if (syncs.size >= Tunables.PARALLEL_CATALOG_REQUESTS) going += syncs.lastOrNull { it.use < use } ?: return null
+            if (syncs.size >= Tunables.CATALOG_PERMITS) going += syncs.lastOrNull { it.use < use } ?: return null
         }
         val tooMany = if (catalogCounts) open.size - going.size + 1 - limit else 0
         if (tooMany > 0) {

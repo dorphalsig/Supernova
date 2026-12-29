@@ -6,6 +6,8 @@ import app.suprnova.core.sync.SyncQueue
 
 internal fun syncQueuePart(graph: CoreGraph): SyncQueue = RealSyncQueue(
     makeParts = {
+        // An interrupted load may have left files, also if no list is due now.
+        graph.listFiles
         SyncParts(
             runners = graph.listSteps + graph.sortSteps + graph.cleanupStep,
             guideRunners = { graph.guideSteps },
