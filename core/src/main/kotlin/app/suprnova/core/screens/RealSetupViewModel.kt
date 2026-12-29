@@ -94,51 +94,24 @@ class RealSetupViewModel(
 
     // The form
 
-    override fun setAddress(index: Int, text: String) = edit { form ->
-        val old = form.addresses.getOrNull(index) ?: return@edit form
-        if (old.text == text) return@edit form
-        val cleared = form.changed(old)
-        cleared.copy(addresses = cleared.addresses.mapIndexed { i, field -> if (i == index) old.typed(text).copy(note = noteFor(text)) else field })
-    }
+    override fun setAddress(index: Int, text: String) = editLogin { it.setAddress(index, text) }
 
-    override fun addAddress() = edit { it.copy(addresses = it.addresses + emptyField()) }
+    override fun addAddress() = editLogin { it.addAddress() }
 
-    override fun removeAddress(index: Int) = edit { form ->
-        if (form.addresses.size < 2 || index !in form.addresses.indices) form
-        else form.copy(addresses = form.addresses.filterIndexed { i, _ -> i != index })
-    }
+    override fun removeAddress(index: Int) = editLogin { it.removeAddress(index) }
 
-    override fun setUsername(text: String) = edit { form ->
-        if (form.username.text == text) form else form.changed(form.username).copy(username = form.username.typed(text))
-    }
+    override fun setUsername(text: String) = editLogin { it.setUsername(text) }
 
-    override fun setPassword(text: String) = edit { form ->
-        if (form.password.text == text) form else form.changed(form.password).copy(password = form.password.typed(text))
-    }
+    override fun setPassword(text: String) = editLogin { it.setPassword(text) }
 
     override fun setAccountName(text: String) = edit { it.copy(accountName = it.accountName.typed(text)) }
 
     private fun edit(change: (SetupState.Form) -> SetupState.Form) =
         shown.update { if (it is SetupState.Form && !it.checking) change(it) else it }
 
-    /** The first change in a marked field removes the message. The field loses its mark by [typed]. */
-    private fun SetupState.Form.changed(field: Field): SetupState.Form = if (!field.marked) this else copy(
-        addresses = addresses.map { it.copy(error = null) },
-        username = username.copy(error = null),
-        password = password.copy(error = null),
-        message = null,
-    )
-
-    private fun Field.typed(text: String) = Field(text, error = null, marked = false, note = note)
-
-    private fun noteFor(text: String): Message? {
-        val typed = text.trim()
-        val plain = when {
-            typed.startsWith("https://", ignoreCase = true) -> false
-            typed.startsWith("http://", ignoreCase = true) -> typed.length > "http://".length
-            else -> typed.isNotEmpty()
-        }
-        return if (plain) Message(R.string.common_address_not_encrypted) else null
+    private fun editLogin(change: (LoginFields) -> LoginFields) = edit { form ->
+        val fields = change(LoginFields(form.addresses, form.username, form.password, form.message))
+        form.copy(addresses = fields.addresses, username = fields.username, password = fields.password, message = fields.message)
     }
 
     // The login check
@@ -311,8 +284,6 @@ class RealSetupViewModel(
         fail { it }
     }
 }
-
-private fun emptyField() = Field("", error = null, marked = false)
 
 private fun emptyForm() = SetupState.Form(
     listOf(emptyField()), emptyField(), emptyField(), emptyField(), checking = false, message = null,

@@ -4,14 +4,11 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import app.suprnova.core.R
 import app.suprnova.core.catalog.ChannelReference
 import app.suprnova.core.catalog.RawChannel
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.SyncStep
-import app.suprnova.core.profiles.Purpose
-import app.suprnova.core.screens.PinState
 import app.suprnova.core.storage.DueStep
 import app.suprnova.core.sync.StepResult
 import java.lang.reflect.InvocationTargetException
@@ -70,23 +67,6 @@ class StandInsTest {
         val titles = rules.titles(rules.sort(rules.clean(raw, LocalDate.of(2026, 1, 1), ZoneOffset.UTC), emptyList()))
 
         assertEquals(2, titles.size)
-    }
-
-    @Test
-    fun thePinPromptAcceptsNothing() {
-        val pin = graph.pinViewModel()
-        pin.open(Purpose.SETTINGS)
-        pin.enter("0000")
-
-        assertEquals(PinState.Enter(wrong = false), pin.state.value)
-    }
-
-    @Test
-    fun theSettingsSayNotBuiltYet() {
-        val settings = graph.settingsViewModel()
-        settings.open()
-
-        assertEquals(R.string.common_not_built, settings.state.value.message?.id)
     }
 
     @Test
