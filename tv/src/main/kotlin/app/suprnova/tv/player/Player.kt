@@ -115,6 +115,13 @@ fun PlayerScreen(
             is PlayerState.Stopped, is PlayerState.Locked -> Box(Modifier.fillMaxSize().background(AppColors.Background))
             PlayerState.Idle, is PlayerState.Playing -> Unit
         }
+        if (player is PlayerState.Playing && state.stream?.pictureNotSupported == true) {
+            Text(
+                stringResource(R.string.player_no_picture),
+                Modifier.align(Alignment.BottomStart).padding(start = 48.dp, end = 48.dp, bottom = 48.dp).testTag("no_picture"),
+                style = AppText.Body, color = AppColors.Text,
+            )
+        }
         if (problem != null) {
             Problem(problem, player, model, onCheckLogin.takeIf { Feature.SETTINGS in features }, onBack)
         }

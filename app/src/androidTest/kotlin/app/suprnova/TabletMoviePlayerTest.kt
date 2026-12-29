@@ -6,7 +6,9 @@ import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import app.suprnova.core.R
+import app.suprnova.core.common.Tunables
 import app.suprnova.core.playback.TitleState
+import java.text.NumberFormat
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,9 +36,9 @@ class TabletMoviePlayerTest : TabletAppTest() {
         movie.waitForPicture()
         movie.pauseAndGoOn({ tapControl(R.string.common_pause) }, { tapAtOnce(button(R.string.common_play)) })
         showControls()
-        movie.jump(20_000) { repeat(2) { tapAtOnce(button(R.string.movie_player_jump_forward)) } }
+        movie.jump(20_000) { repeat(2) { tapAtOnce(button(jumpText(R.plurals.movie_player_jump_forward_seconds))) } }
         showControls()
-        movie.jump(-10_000) { tapAtOnce(button(R.string.movie_player_jump_back)) }
+        movie.jump(-10_000) { tapAtOnce(button(jumpText(R.plurals.movie_player_jump_back_seconds))) }
         drag(movie)
         turn(movie)
 
@@ -94,5 +96,11 @@ class TabletMoviePlayerTest : TabletAppTest() {
     private fun tapControl(id: Int) {
         showControls()
         tapAtOnce(button(id))
+    }
+
+    /** What a jump button says, with the length of a jump. */
+    private fun jumpText(plural: Int): String {
+        val seconds = Tunables.SEEK_STEP.inWholeSeconds.toInt()
+        return texts.getQuantityString(plural, seconds, NumberFormat.getInstance().format(seconds))
     }
 }
