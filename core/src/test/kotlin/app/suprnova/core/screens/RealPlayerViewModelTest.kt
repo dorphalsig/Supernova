@@ -60,7 +60,7 @@ class RealPlayerViewModelTest {
     private val tunerList = MutableStateFlow<OpenList?>(null)
     private val stream = MutableStateFlow<StreamFacts?>(null)
     private val profile = MutableStateFlow(
-        Profile(ProfileId(1), ProfileType.ADULT, "", 0, false, null, null, null, null, null, listOf(GERMANY)),
+        Profile(ProfileId(1), ProfileType.ADULT, "", 0, false, null, null, null, null, null, null, listOf(GERMANY)),
     )
     private val filter = Filter(ProfileId(1), showsAdult = false, kidsOnly = false, ageLimit = null)
     private val main = StandardTestDispatcher()

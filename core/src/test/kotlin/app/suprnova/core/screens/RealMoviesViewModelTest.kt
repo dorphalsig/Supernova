@@ -1,19 +1,24 @@
 package app.suprnova.core.screens
 
 import app.suprnova.core.catalog.MovieName
+import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ListType
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.PosterSource
 import app.suprnova.core.common.ProfileId
+import app.suprnova.core.common.ProfileType
+import app.suprnova.core.common.Written
 import app.suprnova.core.common.SettingName
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.SyncStep
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeCatalogStore
+import app.suprnova.core.parts.FakeDeviceFacts
 import app.suprnova.core.parts.FakeGate
 import app.suprnova.core.parts.FakeJobStore
 import app.suprnova.core.parts.FakeSyncQueue
+import app.suprnova.core.parts.FakeUserStore
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.core.storage.DueStep
@@ -23,12 +28,15 @@ import app.suprnova.core.storage.MovieCard
 import app.suprnova.core.storage.MovieKey
 import app.suprnova.core.storage.MovieRows
 import app.suprnova.core.storage.MovieStore
+import app.suprnova.core.storage.Profile
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.CatalogStatus
 import app.suprnova.core.sync.PartState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
@@ -48,6 +56,7 @@ class RealMoviesViewModelTest {
     private val status = MutableStateFlow(status(PartState.Waiting))
     private val jobs = MutableStateFlow(emptyList<JobState>())
     private val main = StandardTestDispatcher()
+    private val owner = Profile(ProfileId(2), ProfileType.OWNER, "", 0, false, null, null, null, null, null, null, emptyList())
 
     @Before fun prepare() {
         Dispatchers.setMain(main)
@@ -56,23 +65,38 @@ class RealMoviesViewModelTest {
         calls.set("filter", Filter(ProfileId(2), showsAdult = false, kidsOnly = false, ageLimit = null))
         calls.set("status", status)
         calls.set("jobs", jobs)
+        calls.set("saveMovieLanguage", Written.Ok(Unit))
+        stored(choice = null)
+        deviceSpeaks("en")
         listIsRead(false)
     }
 
     @After fun end() = Dispatchers.resetMain()
 
+    private fun stored(choice: String?) = calls.set("profile", flowOf(owner.copy(movieLanguage = choice)))
+
+    private fun deviceSpeaks(vararg languages: String) = calls.set("languages", languages.toList())
+
     /** The stored movies, newest first: the higher the number, the newer. */
     private class Movies : MovieStore {
         var count = 0
         var reads = 0
+        var languageOf: (Long) -> String = { "en" }
 
-        override suspend fun newest(filter: Filter, account: AccountId, after: MovieKey?, limit: Int): MovieRows {
+        /** Set to hold back the next read of a page until it completes. */
+        var gate: CompletableDeferred<Unit>? = null
+
+        override suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows {
             reads++
+            gate?.also { gate = null }?.await()
             val from = after?.movie?.minus(1) ?: count.toLong()
-            val page = (from downTo 1).take(limit).map(::card)
-            val next = page.lastOrNull()?.takeIf { it.movie.value > 1 }?.let { MovieKey(it.movie.value, it.movie.value) }
+            val wanted = (from downTo 1).filter { language == null || languageOf(it) == language }
+            val page = wanted.take(limit).map(::card)
+            val next = page.lastOrNull()?.takeIf { wanted.size > limit }?.let { MovieKey(it.movie.value, it.movie.value) }
             return MovieRows(page, next)
         }
+
+        override suspend fun languages(filter: Filter, account: AccountId) = (1L..count).map(languageOf).distinct()
 
         override suspend fun movie(filter: Filter, movie: MovieId) = card(movie.value)
 
@@ -89,8 +113,25 @@ class RealMoviesViewModelTest {
         JobState(DueStep(AccountId(5), SyncStep.MOVIES), lastTry = 1, lastSuccess = null, failedRounds = 1, lastProblem = problem)
 
     private fun model(block: suspend TestScope.(RealMoviesViewModel) -> Unit) = runTest(main) {
-        val model = RealMoviesViewModel(FakeGate(calls), settings, movies, FakeCatalogStore(calls), FakeJobStore(calls), FakeSyncQueue(calls))
-        block(model)
+        block(newModel())
+    }
+
+    private fun newModel() = RealMoviesViewModel(
+        FakeGate(calls), settings, movies, FakeCatalogStore(calls), FakeJobStore(calls), FakeSyncQueue(calls), FakeUserStore(calls),
+        RealMovieLanguages(), FakeDeviceFacts(calls),
+    )
+
+    private fun TestScope.chosen(model: RealMoviesViewModel, language: String?): MoviesState {
+        model.chooseLanguage(language)
+        testScheduler.advanceUntilIdle()
+        return model.state.value
+    }
+
+    /** Movies 1 to 10: the even ones German, the others French. */
+    private fun germanAndFrench() {
+        movies.count = 10
+        movies.languageOf = { if (it % 2 == 0L) "de" else "fr" }
+        listIsRead(true)
     }
 
     private fun TestScope.opened(model: RealMoviesViewModel): MoviesState {
@@ -193,6 +234,120 @@ class RealMoviesViewModelTest {
         it.showMore()
         testScheduler.advanceUntilIdle()
         assertEquals(reads, movies.reads)
+    }
+
+    @Test fun theFirstOpenShowsTheMoviesOfTheDevicesLanguage() = model {
+        germanAndFrench()
+        deviceSpeaks("de")
+        val state = opened(it)
+        assertEquals("de", state.language)
+        assertEquals(listOf(10L, 8L, 6L, 4L, 2L), it.ids())
+        assertEquals(setOf("de", "fr"), state.languages.toSet())
+        assertEquals(listOf("de"), state.own)
+    }
+
+    @Test fun theSecondLanguageOfTheDeviceCountsIfTheFirstHasNoMovie() = model {
+        germanAndFrench()
+        deviceSpeaks("pl", "fr", "de")
+        val state = opened(it)
+        assertEquals("fr", state.language)
+        assertEquals(listOf("fr", "de"), state.own)
+    }
+
+    @Test fun withoutAMovieInAnOwnLanguageAllShow() = model {
+        germanAndFrench()
+        deviceSpeaks("it")
+        val state = opened(it)
+        assertEquals(null, state.language)
+        assertEquals(10, state.movies.size)
+        assertEquals(emptyList<String>(), state.own)
+    }
+
+    @Test fun aSwedishDeviceWithoutSwedishMoviesShowsNordic() = model {
+        movies.count = 4
+        movies.languageOf = { id -> if (id < 3) "nordic" else "en" }
+        deviceSpeaks("sv")
+        assertEquals("nordic", opened(it).language)
+        assertEquals(listOf(2L, 1L), it.ids())
+    }
+
+    @Test fun aChoiceIsSavedAndIsThereAfterARestart() = model {
+        germanAndFrench()
+        deviceSpeaks("de")
+        opened(it)
+        assertEquals("fr", chosen(it, "fr").language)
+        assertEquals(listOf(9L, 7L, 5L, 3L, 1L), it.ids())
+        assertEquals("saveMovieLanguage" to listOf(ProfileId(2), "fr"), calls.made.last { made -> made.first == "saveMovieLanguage" })
+        stored(choice = "fr")
+        assertEquals("fr", opened(newModel()).language)
+    }
+
+    @Test fun allLanguagesAndNotStatedAreChoicesToo() = model {
+        movies.count = 4
+        movies.languageOf = { id -> if (id == 1L) "" else "de" }
+        deviceSpeaks("de")
+        opened(it)
+        assertEquals(null, chosen(it, null).language)
+        assertEquals("saveMovieLanguage" to listOf(ProfileId(2), "*"), calls.made.last { made -> made.first == "saveMovieLanguage" })
+        assertEquals("", chosen(it, "").language)
+        assertEquals(listOf(1L), it.ids())
+        assertEquals("saveMovieLanguage" to listOf(ProfileId(2), ""), calls.made.last { made -> made.first == "saveMovieLanguage" })
+        stored(choice = "*")
+        assertEquals(null, opened(newModel()).language)
+        stored(choice = "")
+        assertEquals("", opened(newModel()).language)
+    }
+
+    @Test fun aChoiceWhoseLastMovieIsGoneGivesWayToTheRuleOfTheFirstOpen() = model {
+        germanAndFrench()
+        deviceSpeaks("de")
+        stored(choice = "pl")
+        assertEquals("de", opened(it).language)
+    }
+
+    @Test fun duringTheFirstLoadTheOwnLanguageMayArriveLateButAChoiceStays() = model {
+        deviceSpeaks("de")
+        movies.count = 2
+        movies.languageOf = { id -> if (id <= 2) "fr" else "de" }
+        status.value = status(PartState.Loading(2))
+        assertEquals(null, opened(it).language)
+        movies.count = 4
+        status.value = status(PartState.Loading(4))
+        testScheduler.advanceUntilIdle()
+        assertEquals("de", it.state.value.language)
+        assertEquals(listOf(4L, 3L), it.ids())
+        chosen(it, "fr")
+        movies.count = 6
+        status.value = status(PartState.Loading(6))
+        testScheduler.advanceUntilIdle()
+        assertEquals("fr", it.state.value.language)
+        assertEquals(listOf(2L, 1L), it.ids())
+    }
+
+    @Test fun theOldMoviesStayUntilTheNewOnesAreThereAndALaterChoiceWins() = model {
+        germanAndFrench()
+        deviceSpeaks("de")
+        opened(it)
+        val held = CompletableDeferred<Unit>()
+        movies.gate = held
+        assertEquals("de", chosen(it, "fr").language)
+        assertEquals(listOf(10L, 8L, 6L, 4L, 2L), it.ids())
+        assertEquals(null, chosen(it, null).language)
+        held.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(null, it.state.value.language)
+        assertEquals(10, it.state.value.movies.size)
+    }
+
+    @Test fun furtherPagesAreOfTheChosenLanguage() = model {
+        movies.count = 300
+        movies.languageOf = { id -> if (id % 2 == 0L) "de" else "fr" }
+        listIsRead(true)
+        opened(it)
+        chosen(it, "fr")
+        it.showMore()
+        testScheduler.advanceUntilIdle()
+        assertEquals((299L downTo 61L step 2).toList(), it.ids())
     }
 
     @Test fun aNewOpenStartsAtTheFirstPageAgain() = model {

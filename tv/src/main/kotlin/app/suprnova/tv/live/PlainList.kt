@@ -60,6 +60,7 @@ import app.suprnova.core.storage.Chip
 import app.suprnova.core.storage.GridRow
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppText
+import app.suprnova.tv.frame.onKey
 
 /** The model is asked for more channels when this many rows are left at one end (screens.md, "Rows load in pages"). */
 private const val ROWS_LEFT_FOR_MORE = 10

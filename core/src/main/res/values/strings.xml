@@ -199,6 +199,11 @@
     </plurals>
 
     <!-- movies -->
+    <string name="movies_language">Language</string>
+    <string name="movies_all_languages">All languages</string>
+    <string name="movies_language_yours">Yours</string>
+    <string name="movies_language_not_stated">Not stated</string>
+    <string name="movies_language_nordic">Nordic</string>
     <string name="movies_recently_added">Recently added</string>
     <string name="movies_loading">Your movies are still loading. This can take a few minutes.</string>
     <string name="movies_failed">Your movies could not be loaded. The app tries again by itself.</string>
@@ -214,6 +219,7 @@
     <string name="live_guide_age">Updated %1$s</string>
     <string name="live_show_channels_from">Show channels from</string>
     <string name="live_region">Region</string>
+    <!-- Same as movies_language: the button of the languages of a channel list, not of movies. -->
     <string name="live_language">Language</string>
     <string name="live_edit_regions">Edit regions and languages</string>
     <string name="live_chip_all">All</string>

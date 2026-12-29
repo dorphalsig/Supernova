@@ -87,7 +87,7 @@ internal fun kindOf(part: String): String = when {
 }
 
 /** `live_grid` and `live_days` belong together. The small picture belongs to Live TV. */
-internal fun pageOf(screen: String): String = when (val first = screen.substringBefore('_')) {
+internal fun pageOf(screen: String): String = if (screen == "movie_languages") "movies" else when (val first = screen.substringBefore('_')) {
     "live", "small" -> "live_tv"
     else -> first
 }

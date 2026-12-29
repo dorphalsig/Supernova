@@ -97,7 +97,7 @@ class RealUserStore(
             Profile(
                 id = id, type = ProfileType.entries.first { it.number == row.type }, name = row.name, avatarSeed = row.avatarSeed,
                 pinLocked = row.pinLocked, ageLimit = row.ageLimit, lastScope = row.lastScope, eveningMinutes = row.eveningMinutes,
-                audioLanguage = row.audioLanguage, subtitleLanguage = row.subtitleLanguage,
+                audioLanguage = row.audioLanguage, subtitleLanguage = row.subtitleLanguage, movieLanguage = row.movieLanguage,
                 scopes = dao.scopes(id.value).map(::scopeOf),
             )
         }
@@ -117,6 +117,9 @@ class RealUserStore(
 
     override suspend fun saveLastScope(profile: ProfileId, scope: String): Written<Unit> =
         write { dao.saveLastScope(profile.value, scope) }
+
+    override suspend fun saveMovieLanguage(profile: ProfileId, language: String): Written<Unit> =
+        write { dao.saveMovieLanguage(profile.value, language) }
 
     override suspend fun savePlayerLanguages(profile: ProfileId, audio: String?, subtitles: String?): Written<Unit> =
         write { dao.saveLanguages(profile.value, audio, subtitles) }

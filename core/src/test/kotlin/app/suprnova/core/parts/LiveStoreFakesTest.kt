@@ -147,7 +147,7 @@ class LiveStoreFakesTest {
     fun userStore() {
         val calls = Calls()
         val fake = FakeUserStore(calls)
-        val owner = Profile(profile, ProfileType.OWNER, "", 0, false, null, null, null, null, null, emptyList())
+        val owner = Profile(profile, ProfileType.OWNER, "", 0, false, null, null, null, null, null, null, emptyList())
         calls.set("createOwner", Written.Ok(profile))
         calls.set("addFavorite", Written.Ok(Unit))
         calls.set("removeFavorite", Written.Ok(Unit))

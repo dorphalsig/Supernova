@@ -33,11 +33,11 @@ class MovieStoreTest {
     @After
     fun close() = data.database.close()
 
-    private suspend fun pages(filter: Filter, limit: Int): List<MovieCard> {
+    private suspend fun pages(filter: Filter, limit: Int, language: String? = null): List<MovieCard> {
         val all = mutableListOf<MovieCard>()
         var after: MovieKey? = null
         do {
-            val rows = store.newest(filter, account, after, limit)
+            val rows = store.newest(filter, account, language, after, limit)
             all += rows.movies
             after = rows.next
         } while (after != null)
@@ -88,10 +88,33 @@ class MovieStoreTest {
     }
 
     @Test
+    fun aLanguageGivesOnlyItsMoviesNewestFirst() = runBlocking {
+        data.execute("UPDATE listing SET language = 'de' WHERE id % 3 = 0")
+        val german = (1L..COUNT).filter { it % 3 == 0L && it % MovieCatalog.ADULT_EVERY != 0L }
+        assertEquals(newestFirst(german), pages(filter, 60, "de").map { it.movie.value })
+        // "" is "Not stated", not all.
+        val without = (1L..COUNT).filter { it % 3 != 0L && it % MovieCatalog.ADULT_EVERY != 0L }
+        assertEquals(newestFirst(without), pages(filter, 60, "").map { it.movie.value })
+    }
+
+    @Test
+    fun aLanguageWhoseMoviesAreAllHiddenIsNotInTheList() = runBlocking {
+        data.execute("UPDATE listing SET language = 'de' WHERE id = 1")
+        data.execute("UPDATE listing SET language = 'fr' WHERE id % ${MovieCatalog.ADULT_EVERY} = 0")
+        data.execute("UPDATE listing SET language = 'pl', provider_adult = 1 WHERE id = 2")
+        data.execute("UPDATE listing SET language = 'sv', type = 0 WHERE id = 3")
+        data.execute("UPDATE listing SET language = 'zh' WHERE id = 4")
+        assertEquals(listOf("", "de", "zh"), store.languages(filter, account).sorted())
+        val adult = Filter(ProfileId(1), showsAdult = true, kidsOnly = false, ageLimit = null)
+        assertEquals(listOf("", "de", "fr", "pl", "zh"), store.languages(adult, account).sorted())
+        assertEquals(emptyList<String>(), store.languages(filter, AccountId(2)))
+    }
+
+    @Test
     fun anotherAccountAndAChannelAreNoMovies() = runBlocking {
         assertNotNull(store.movie(filter, MovieId(1)))
         data.execute("UPDATE listing SET type = 0 WHERE id = 1")
         assertNull(store.movie(filter, MovieId(1)))
-        assertEquals(emptyList<MovieCard>(), store.newest(filter, AccountId(2), null, 60).movies)
+        assertEquals(emptyList<MovieCard>(), store.newest(filter, AccountId(2), null, null, 60).movies)
     }
 }

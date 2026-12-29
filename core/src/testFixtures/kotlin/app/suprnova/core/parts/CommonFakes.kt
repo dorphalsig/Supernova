@@ -9,6 +9,7 @@ import java.io.OutputStream
 class FakeDeviceFacts(val calls: Calls = Calls()) : DeviceFacts {
     override val type: DeviceType get() = calls.answer("type")
     override val country: String get() = calls.answer("country")
+    override val languages: List<String> get() = calls.answer("languages")
     override val totalMemory: Long get() = calls.answer("totalMemory")
     override val hasNetwork: Boolean get() = calls.answer("hasNetwork")
     override val appVersion: String get() = calls.answer("appVersion")

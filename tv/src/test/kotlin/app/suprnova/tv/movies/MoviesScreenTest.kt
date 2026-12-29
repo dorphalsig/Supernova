@@ -18,6 +18,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.isFocused
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performKeyInput
@@ -52,10 +53,10 @@ import org.junit.Test
 private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
     val first = ExampleStates.movies.first()
     val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
-    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore)
+    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList())
 }
 
-private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false)
+private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList())
 
 /** The size of the TV frames, also for the tests that no check gives a size. */
 @OptIn(ExperimentalTestApi::class)
@@ -78,22 +79,11 @@ private fun Frame(models: FakeViewModels) = AtTvSize {
     CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) { AppFrame(models) }
 }
 
-/** Runs a layout check of which only the faults in [expected] may come out. */
-private fun expectOnly(vararg expected: Regex, check: () -> Unit) {
-    val message = try {
-        check()
-        return
-    } catch (e: AssertionError) {
-        e.message.orEmpty()
-    }
-    val faults = message.lines().drop(1)
-    assertEquals(message, emptyList<String>(), faults.filterNot { fault -> expected.any { it.containsMatchIn(fault) } })
-}
-
 @OptIn(ExperimentalTestApi::class)
 class MoviesScreenTest : ScreenChecks() {
     private fun ComposeUiTest.press(key: Key, times: Int = 1) {
-        repeat(times) { onAllNodes(isFocused())[0].performKeyInput { pressKey(key) } }
+        // The last one, because the screen keeps its focus while the window of the list is open.
+        repeat(times) { onAllNodes(isFocused()).onLast().performKeyInput { pressKey(key) } }
         waitForIdle()
     }
 
@@ -121,16 +111,108 @@ class MoviesScreenTest : ScreenChecks() {
     @Test
     fun theLayoutIsThatOfTheFrame() {
         val models = FakeViewModels().also { ExampleStates.frames.getValue("10").setUp(it) }
-        // The rows of the cards do not say that their texts may be cut: the title by screens.md, the second line in en-XA.
-        expectOnly(Regex("the text .* in `movie_\\d+` is cut off")) {
-            checkLayout(Device.TV, "S05", states = listOf(ScreenState("10", "movies", longNames = null) { Screen(models) }))
-        }
+        val wall = ScreenState("10", "movies", longNames = null) { Screen(models) }
+        checkLayout(Device.TV, "S05", states = listOf(wall))
+        val list = ScreenState("10c", "movie_languages", longNames = null, open = { choose("language") }) { Screen(models) }
+        checkLayout(Device.TV, "S09", states = listOf(wall, list))
     }
 
     @Test
     fun theActionsAreThoseOfTheTable() {
         // N397 opens the model of the movie page, which S06 writes.
         checkNavigation(Device.TV, "S05", only = { it.id != "N397" }) { AppOnMovies() }
+        checkNavigation(Device.TV, "S09") { AppOnMovies() }
+    }
+
+    /** [count] movies in English, of which there is also a list in German and one in French. */
+    private fun inLanguages(count: Int, language: String? = "en") =
+        wall(count).copy(language = language, languages = listOf("de", "en", "fr", ""), own = listOf("en"))
+
+    private fun ComposeUiTest.focused(tag: String) = onNodeWithTag(tag).assertIsFocused()
+
+    @Test
+    fun upFromTheFirstRowLeadsToTheButtonAndDownBackToTheCard() = runComposeUiTest {
+        val models = FakeViewModels().also { it.moviesModel.state.value = inLanguages(40) }
+        setContent { Screen(models) }
+        waitForIdle()
+        onNodeWithText("English").assertExists()
+        press(Key.DirectionRight, 3)
+        press(Key.DirectionDown)
+        press(Key.DirectionUp)
+        focusedOn(4)
+        press(Key.DirectionUp)
+        focused("language")
+        press(Key.DirectionDown)
+        focusedOn(4)
+    }
+
+    @Test
+    fun theListOpensOnTheChosenRowAndLeftClosesItWithoutAChange() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(inLanguages(12, language = "fr"))
+        setContent { Frame(models) }
+        waitForIdle()
+        openMovies()
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+        // English, all languages, French, German, not stated.
+        focused("language_3")
+        press(Key.DirectionLeft)
+        onNodeWithTag("screen:movie_languages").assertDoesNotExist()
+        focused("language")
+        // Back is a row of actions.csv.
+        assertEquals(emptyList<String>(), models.moviesModel.calls.filter { it.startsWith("choose") })
+    }
+
+    @Test
+    fun afterAChoiceTheNewListStartsAtItsTopWithTheFocus() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(inLanguages(300))
+        setContent { Frame(models) }
+        waitForIdle()
+        openMovies()
+        repeat(10) { press(Key.DirectionDown) }
+        repeat(11) { press(Key.DirectionUp) }
+        focused("language")
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        assertEquals(listOf("chooseLanguage(null)"), models.moviesModel.calls.filter { it.startsWith("choose") })
+        focusedOn(1)
+        repeat(5) { press(Key.DirectionDown) }
+        // The new list arrives later.
+        models.moviesModel.state.value = inLanguages(300, language = null)
+        waitForIdle()
+        onNodeWithText("All languages").assertExists()
+        focusedOn(1)
+    }
+
+    @Test
+    fun aLanguageThatChangesByItselfLeavesTheFocusOnTheButtonAndInTheMenu() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(inLanguages(60, language = null))
+        setContent { Frame(models) }
+        waitForIdle()
+        openMovies()
+        press(Key.DirectionUp)
+        focused("language")
+        models.moviesModel.state.value = inLanguages(60)
+        waitForIdle()
+        focused("language")
+        press(Key.DirectionLeft)
+        focused("menu_movies")
+        models.moviesModel.state.value = inLanguages(60, language = "de")
+        waitForIdle()
+        focused("menu_movies")
+        press(Key.DirectionRight)
+        focused("language")
+    }
+
+    @Test
+    fun thereIsNoButtonWithOneLanguage() = runComposeUiTest {
+        val models = FakeViewModels().also { it.moviesModel.state.value = wall(12).copy(languages = listOf("en"), own = listOf("en")) }
+        setContent { Screen(models) }
+        waitForIdle()
+        onNodeWithTag("language").assertDoesNotExist()
+        press(Key.DirectionUp)
+        focusedOn(1)
     }
 
     @Test
@@ -188,6 +270,37 @@ class MoviesScreenTest : ScreenChecks() {
         press(Key.DirectionDown, 1)
         repeat(8) { press(Key.DirectionDown) }
         assertEquals(listOf("showMore()"), models.moviesModel.calls)
+    }
+
+    /** A fast remote can reach the last row while the next page is still being read. */
+    @Test
+    fun downInTheLastRowGoesOnWhenTheNextPageArrives() = runComposeUiTest {
+        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
+        setContent { Screen(models) }
+        waitForIdle()
+        // Row 10 is the last one, so two of the presses have no row yet.
+        press(Key.DirectionDown, 11)
+        focusedOn(55)
+        models.moviesModel.state.value = wall(120, hasMore = true)
+        waitForIdle()
+        focusedOn(67)
+    }
+
+    @Test
+    fun aPageThatArrivesDoesNotMoveTheFocusAfterAnotherKeyOrWithoutDown() = runComposeUiTest {
+        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
+        setContent { Screen(models) }
+        waitForIdle()
+        press(Key.DirectionDown, 9)
+        models.moviesModel.state.value = wall(120, hasMore = true)
+        waitForIdle()
+        focusedOn(55)
+        press(Key.DirectionDown, 11)
+        press(Key.DirectionRight)
+        focusedOn(116)
+        models.moviesModel.state.value = wall(180, hasMore = true)
+        waitForIdle()
+        focusedOn(116)
     }
 
     @Test
@@ -263,6 +376,10 @@ private class AppOnMovies : AppUnderTest {
         hand.choose("menu_movies")
         hand.compose.waitForIdle()
         if (row.screen == "live_menu") key("key_left")
+        if (row.screen == "movie_languages") {
+            hand.choose("language")
+            hand.compose.waitForIdle()
+        }
         if (row.condition == "Not on the first card") key("key_right")
     }
 

@@ -33,6 +33,9 @@ interface UserDao {
     @Query("UPDATE profile SET last_scope = :scope WHERE id = :profile")
     suspend fun saveLastScope(profile: Long, scope: String)
 
+    @Query("UPDATE profile SET movie_language = :language WHERE id = :profile")
+    suspend fun saveMovieLanguage(profile: Long, language: String)
+
     @Query("UPDATE profile SET audio_language = :audio, subtitle_language = :subtitles WHERE id = :profile")
     suspend fun saveLanguages(profile: Long, audio: String?, subtitles: String?)
 

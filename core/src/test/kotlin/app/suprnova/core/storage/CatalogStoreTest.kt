@@ -3,6 +3,7 @@ package app.suprnova.core.storage
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AdultField
@@ -31,7 +32,7 @@ class CatalogStoreTest {
         override suspend fun weekly(): Written<Unit> = Written.Ok(Unit)
         override suspend fun freeSpace() = false
     }
-    private val catalog = RealCatalogStore(data.database, cleanup, RealMovieTitles(), Dispatchers.Default) { time }
+    private val catalog = RealCatalogStore(data.database, cleanup, RealMovieTitles(), RealMovieLanguages(), Dispatchers.Default) { time }
     private val account = AccountId(1)
 
     @Before
@@ -89,6 +90,48 @@ class CatalogStoreTest {
     }
 
     private suspend fun writes() = data.rows("SELECT count(*) FROM written").single()[0]!!.toInt()
+
+    private suspend fun movieLanguages() = data.rows("SELECT language FROM listing ORDER BY provider_id").map { it[0] }
+
+    private suspend fun movieCategory(name: String) = catalog.saveCategories(account, ListType.MOVIE, listOf(CategoryEntry("m", name)))
+
+    @Test
+    fun aMovieGetsTheLanguageOfItsMarkOrElseOfItsFirstCategory() = runBlocking<Unit> {
+        movieCategory("DE - KINDER")
+        save(entry(1, "m", name = "FR - Cinder Row"), entry(2, "m"), entry(3, "Türkçe Filmler"), entry(4, "a"), type = ListType.MOVIE)
+        // The third one's category is not in the provider's list, so its ID is its name.
+        assertEquals(listOf("fr", "de", "tr", ""), movieLanguages())
+    }
+
+    @Test
+    fun channelsAndSeriesHaveNoLanguage() = runBlocking<Unit> {
+        save(entry(1, name = "DE - One"))
+        save(entry(2, name = "DE - Two"), type = ListType.SERIES)
+        assertEquals(listOf("", ""), movieLanguages())
+    }
+
+    @Test
+    fun aRenamedCategoryGivesItsMoviesTheNewLanguageAtTheNextRead() = runBlocking<Unit> {
+        movieCategory("DE - KINO")
+        val list = arrayOf(entry(1, "m"), entry(2, "m", name = "EN - Kept"))
+        save(*list, type = ListType.MOVIE)
+        movieCategory("PL - KINO")
+        assertEquals(SaveCount(0, 1, 1), save(*list, type = ListType.MOVIE))
+        assertEquals(listOf("pl", "en"), movieLanguages())
+    }
+
+    @Test
+    fun aMovieStoredWithoutALanguageGetsItAtTheNextRead() = runBlocking<Unit> {
+        movieCategory("DE - KINO")
+        save(entry(1, "m"), type = ListType.MOVIE)
+        // As the version before the languages stored it: the same fingerprint, and no language.
+        data.execute("UPDATE listing SET language = ''")
+        assertEquals(SaveCount(0, 1, 0), save(entry(1, "m"), type = ListType.MOVIE))
+        assertEquals(listOf("de"), movieLanguages())
+        countWrites()
+        assertEquals(SaveCount(0, 0, 1), save(entry(1, "m"), type = ListType.MOVIE))
+        assertEquals(0, writes())
+    }
 
     @Test
     fun theSameListTwiceWritesNoRow() = runBlocking<Unit> {

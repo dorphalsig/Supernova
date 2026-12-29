@@ -1,5 +1,6 @@
 package app.suprnova.core.storage
 
+import app.suprnova.core.catalog.MovieLanguages
 import app.suprnova.core.catalog.MovieTitles
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AdultField
@@ -28,6 +29,7 @@ class RealCatalogStore(
     private val database: AppDatabase,
     private val cleanup: Cleanup,
     private val titles: MovieTitles,
+    private val languages: MovieLanguages,
     private val store: CoroutineDispatcher,
     private val now: () -> Long,
 ) : CatalogStore {
@@ -91,23 +93,26 @@ class RealCatalogStore(
     private suspend fun saveGroup(account: Long, type: ListType, group: List<ProviderEntry>): SaveCount {
         val stored = dao.listings(account, type.number, group.map { it.id }).associateBy { it.providerId }
         val hadEntries = dao.hasListings(account, type.number)
+        val categories = dao.categories(account, type.number)
+        val categoryNames = categories.associate { it.providerId to it.name }
         val changed = mutableListOf<ListingRow>()
         val ids = HashMap<Long, Long>()
         var new = 0
         for (entry in group) {
             val old = stored[entry.id]
-            val row = rowOf(account, type, entry, old)
+            val language = if (type == ListType.MOVIE) languageOf(entry, categoryNames) else MovieLanguages.NOT_STATED
+            val row = rowOf(account, type, entry, old).copy(language = language)
             ids[entry.id] = if (old == null) {
                 new++
                 dao.insertListing(row)
             } else {
-                // The same fingerprint is the same entry (DEC-17).
-                if (old.fingerprint != entry.fingerprint) changed += row
+                // The same fingerprint is the same entry (DEC-17). The language also counts, because the category or the rules may be new.
+                if (old.fingerprint != entry.fingerprint || old.language != language) changed += row
                 old.id
             }
         }
         dao.updateListings(changed)
-        val relinked = saveLinks(account, type, group, ids)
+        val relinked = saveLinks(account, type, group, ids, categories)
         saveHosts(account, group.filter { stored[it.id]?.picture != it.picture })
 
         val differs = changed.mapTo(mutableSetOf()) { it.providerId }
@@ -120,6 +125,12 @@ class RealCatalogStore(
         }
         if (channelsChanged) dao.markChannelsChanged(account)
         return SaveCount(new, differs.size, group.size - new - differs.size)
+    }
+
+    /** By the mark of the name and the name of the first category. A category that only the entry names has its ID as its name. */
+    private fun languageOf(entry: ProviderEntry, categoryNames: Map<String, String>): String {
+        val category = entry.categories.firstOrNull().orEmpty()
+        return languages.of(titles.cut(entry.name).mark, categoryNames[category] ?: category)
     }
 
     /** The columns that the sorting fills stay. Only the two names start again as the raw name (T29 cleans them). */
@@ -140,8 +151,10 @@ class RealCatalogStore(
     }
 
     /** Puts each entry into the categories that it names. Returns the provider IDs of the entries that got other categories. */
-    private suspend fun saveLinks(account: Long, type: ListType, group: List<ProviderEntry>, ids: Map<Long, Long>): Set<Long> {
-        val categories = dao.categories(account, type.number).associate { it.providerId to it.id }.toMutableMap()
+    private suspend fun saveLinks(
+        account: Long, type: ListType, group: List<ProviderEntry>, ids: Map<Long, Long>, stored: List<CategoryRow>,
+    ): Set<Long> {
+        val categories = stored.associate { it.providerId to it.id }.toMutableMap()
         for (providerId in group.flatMapTo(mutableSetOf()) { it.categories } - categories.keys) {
             // A category that only an entry names gets its ID as its name.
             val row = CategoryRow(
@@ -150,7 +163,7 @@ class RealCatalogStore(
             )
             categories[providerId] = dao.insertCategory(row)
         }
-        val stored = dao.links(ids.values.toList()).groupBy { it.listingId }
+        val linked = dao.links(ids.values.toList()).groupBy { it.listingId }
         val byCategory = dao.listState(account, type.number)?.byCategorySince != null
         val new = mutableListOf<ListingCategoryRow>()
         val back = mutableListOf<ListingCategoryRow>()
@@ -158,7 +171,7 @@ class RealCatalogStore(
         val relinked = mutableSetOf<Long>()
         for (entry in group) {
             val listing = ids.getValue(entry.id)
-            val old = stored[listing].orEmpty()
+            val old = linked[listing].orEmpty()
             val named = entry.categories.mapTo(mutableSetOf()) { categories.getValue(it) }
             val added = (named - old.mapTo(mutableSetOf()) { it.categoryId }).map { ListingCategoryRow(listing, it) }
             val removed = if (byCategory) emptyList() else old.filter { it.categoryId !in named }

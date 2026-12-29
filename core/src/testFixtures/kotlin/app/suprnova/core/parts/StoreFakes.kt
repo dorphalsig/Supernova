@@ -43,8 +43,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharedFlow
 
 class FakeMovieStore(val calls: Calls = Calls()) : MovieStore {
-    override suspend fun newest(filter: Filter, account: AccountId, after: MovieKey?, limit: Int): MovieRows =
-        calls.answer("newest", filter, account, after, limit)
+    override suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows =
+        calls.answer("newest", filter, account, language, after, limit)
+    override suspend fun languages(filter: Filter, account: AccountId): List<String> = calls.answer("languages", filter, account)
     override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = calls.answer("movie", filter, movie)
 }
 

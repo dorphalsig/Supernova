@@ -10,4 +10,7 @@ internal fun moviesViewModelPart(graph: CoreGraph): MoviesViewModel = RealMovies
     catalog = graph.catalogStore,
     jobs = graph.jobStore,
     sync = graph.syncQueue,
+    users = graph.userStore,
+    languages = graph.movieLanguages,
+    device = graph.deviceFacts,
 )

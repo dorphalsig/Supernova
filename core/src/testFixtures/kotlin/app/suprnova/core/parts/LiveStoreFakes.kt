@@ -98,6 +98,8 @@ class FakeUserStore(val calls: Calls = Calls()) : UserStore {
     override fun profile(id: ProfileId): Flow<Profile> = calls.answer("profile", id)
     override suspend fun saveScopes(profile: ProfileId, scopes: List<Scope>): Written<Unit> = calls.answer("saveScopes", profile, scopes)
     override suspend fun saveLastScope(profile: ProfileId, scope: String): Written<Unit> = calls.answer("saveLastScope", profile, scope)
+    override suspend fun saveMovieLanguage(profile: ProfileId, language: String): Written<Unit> =
+        calls.answer("saveMovieLanguage", profile, language)
     override suspend fun savePlayerLanguages(profile: ProfileId, audio: String?, subtitles: String?): Written<Unit> =
         calls.answer("savePlayerLanguages", profile, audio, subtitles)
     override suspend fun countriesInUse(): List<CountryInUse> = calls.answer("countriesInUse")
