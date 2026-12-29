@@ -52,10 +52,10 @@ import org.junit.Test
 private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
     val first = ExampleStates.movies.first()
     val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
-    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore)
+    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList())
 }
 
-private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false)
+private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList())
 
 /** The size of the TV frames, also for the tests that no check gives a size. */
 @OptIn(ExperimentalTestApi::class)

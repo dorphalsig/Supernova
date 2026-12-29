@@ -33,7 +33,7 @@ class MovieStoreDeviceTest {
             val read = mutableListOf<Long>()
             var after: MovieKey? = null
             do {
-                val rows = store.newest(filter, AccountId(1), after, 60)
+                val rows = store.newest(filter, AccountId(1), null, after, 60)
                 read += rows.movies.map { it.movie.value }
                 after = rows.next
             } while (after != null)

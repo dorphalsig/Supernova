@@ -58,7 +58,7 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
     private val settings = model<SettingsViewModel>("settings", "getState" to settingsState, "getSaveDialogOpens" to MutableSharedFlow<Unit>())
 
     private val movies = model<MoviesViewModel>(
-        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false)),
+        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false, null, emptyList(), emptyList())),
     )
 
     @Composable override fun app() = app

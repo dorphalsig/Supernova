@@ -11,8 +11,14 @@ import kotlinx.coroutines.withContext
 
 /** Reads the movies for the screens. A movie that the [Filter] hides is never given. */
 interface MovieStore {
-    /** One page, newest first. [after] is the key of the page before it, null for the first page. */
-    suspend fun newest(filter: Filter, account: AccountId, after: MovieKey?, limit: Int): MovieRows
+    /**
+     * One page, newest first. [language] is a code, "" for the movies without one, null for all. [after] is the key of the
+     * page before it, null for the first page.
+     */
+    suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows
+
+    /** The languages that have at least one visible movie, "" among them if a movie has none. In no order. */
+    suspend fun languages(filter: Filter, account: AccountId): List<String>
     suspend fun movie(filter: Filter, movie: MovieId): MovieCard?             // null: not visible or gone
 }
 
@@ -37,12 +43,22 @@ class RealMovieStore(
 ) : MovieStore {
     private val dao = database.movieDao()
 
-    override suspend fun newest(filter: Filter, account: AccountId, after: MovieKey?, limit: Int): MovieRows = withContext(display) {
+    override suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows = withContext(display) {
+        val added = after?.added ?: Long.MAX_VALUE
+        val last = after?.movie ?: Long.MAX_VALUE
         // One more than asked tells whether there is a next page.
-        val rows = dao.newest(account.value, after?.added ?: Long.MAX_VALUE, after?.movie ?: Long.MAX_VALUE, filter.showsAdult, limit + 1)
+        val rows = if (language == null) {
+            dao.newest(account.value, added, last, filter.showsAdult, limit + 1)
+        } else {
+            dao.newestOfLanguage(account.value, language, added, last, filter.showsAdult, limit + 1)
+        }
         val page = rows.take(limit)
         val next = page.lastOrNull()?.takeIf { rows.size > limit }?.let { MovieKey(it.added, it.id) }
         MovieRows(page.map { card(it) }, next)
+    }
+
+    override suspend fun languages(filter: Filter, account: AccountId): List<String> = withContext(display) {
+        dao.languages(account.value, filter.showsAdult)
     }
 
     override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = withContext(display) {

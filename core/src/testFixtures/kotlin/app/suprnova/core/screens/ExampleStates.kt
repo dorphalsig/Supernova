@@ -211,7 +211,10 @@ object ExampleStates {
         MovieCard(MovieId(index + 1L), MovieName(title, "EN", year, null), year, "Drama", 7.0, PosterSource(ACCOUNT, null, title))
     }
 
-    private val movieWall = MoviesState(MoviesState.Content.MOVIES, emptyList(), movies, hasMore = false)
+    private val movieWall = MoviesState(
+        MoviesState.Content.MOVIES, emptyList(), movies, hasMore = false,
+        language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"),
+    )
 
     private fun setMovies(m: FakeViewModels, state: MoviesState) { m.moviesModel.state.value = state }
     private fun setLive(m: FakeViewModels, state: LiveTvState) { m.liveTvModel.state.value = state }

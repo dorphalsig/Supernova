@@ -19,6 +19,22 @@ interface MovieDao {
     )
     suspend fun newest(account: Long, added: Long, last: Long, adult: Boolean, limit: Int): List<StoredMovie>
 
+    @Query(
+        """SELECT $COLUMNS FROM listing l WHERE l.account_id = :account AND l.type = 1 AND l.language = :language
+           AND (l.added, l.id) < (:added, :last) AND $VISIBLE ORDER BY l.added DESC, l.id DESC LIMIT :limit""",
+    )
+    suspend fun newestOfLanguage(account: Long, language: String, added: Long, last: Long, adult: Boolean, limit: Int): List<StoredMovie>
+
+    // From one language to the next higher one by the index. DISTINCT would read the index entries of all movies.
+    @Query(
+        """WITH RECURSIVE t(x) AS (SELECT min(language) FROM listing WHERE account_id = :account AND type = 1
+           UNION ALL SELECT (SELECT min(language) FROM listing WHERE account_id = :account AND type = 1 AND language > t.x)
+           FROM t WHERE t.x IS NOT NULL)
+           SELECT x FROM t WHERE x IS NOT NULL
+           AND EXISTS(SELECT 1 FROM listing l WHERE l.account_id = :account AND l.type = 1 AND l.language = t.x AND $VISIBLE)""",
+    )
+    suspend fun languages(account: Long, adult: Boolean): List<String>
+
     @Query("SELECT $COLUMNS FROM listing l WHERE l.id = :id AND l.type = 1 AND $VISIBLE")
     suspend fun movie(id: Long, adult: Boolean): StoredMovie?
 }

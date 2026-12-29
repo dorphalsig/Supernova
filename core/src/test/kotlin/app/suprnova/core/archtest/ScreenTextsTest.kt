@@ -31,6 +31,8 @@ class ScreenTextsTest {
             // Names of areas, as `catalog` gives them. They are compared, the shown text comes from strings.xml.
             setOf("Arabic", "Kurdish", "South Asia", "Ex-Yugoslavia", "Latin America", "Africa", "Caribbean"),
         "LiveTvRegion.kt" to setOf("mine"),
+        // Codes of the two groups of languages. The shown names come from strings.xml.
+        "Movies.kt" to setOf("nordic", "exyu"),
         // Not shown: the value of a hidden input in logs.
         "Setup.kt" to setOf("Field"),
         // The beginnings of a typed address, the same in every language.

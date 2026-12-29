@@ -79,11 +79,14 @@ class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder(
     override fun leave() = call("leave()")
 }
 
-class FakeMoviesViewModel(initial: MoviesState = MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), hasMore = false)) :
+class FakeMoviesViewModel(initial: MoviesState = MoviesState(
+    MoviesState.Content.READING, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(),
+)) :
     MoviesViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)
     override fun open() = call("open()")
     override fun showMore() = call("showMore()")
+    override fun chooseLanguage(language: String?) = call("chooseLanguage($language)")
 }
 
 class FakeScheduleViewModel(initial: ScheduleState? = null) : ScheduleViewModel, CallRecorder() {

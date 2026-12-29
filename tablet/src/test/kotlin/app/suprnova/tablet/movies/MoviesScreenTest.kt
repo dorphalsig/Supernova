@@ -49,7 +49,7 @@ import org.junit.Test
 private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
     val first = ExampleStates.movies.first()
     val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
-    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore)
+    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList())
 }
 
 /** The screen inside the rail or the bar, as the frame shows it. */
@@ -171,7 +171,7 @@ class MoviesScreenTest : ScreenChecks() {
     }
 
     private fun says(content: Content, message: String?) = runAndroidComposeUiTest<ComponentActivity> {
-        val models = models(MoviesState(content, emptyList(), emptyList(), hasMore = false))
+        val models = models(MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList()))
         setContent { Screen(models) }
         waitForIdle()
         onNodeWithTag("title").assertIsDisplayed()

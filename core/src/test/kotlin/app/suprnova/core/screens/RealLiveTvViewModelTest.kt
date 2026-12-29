@@ -669,7 +669,7 @@ class RealLiveTvViewModelTest {
         val RECENT = ChannelList.Recent(ProfileId(1))
 
         fun profile(lastScope: String?, scopes: List<Scope> = emptyList()) =
-            Profile(ProfileId(1), ProfileType.OWNER, "", 0, pinLocked = false, null, lastScope, null, null, null, scopes)
+            Profile(ProfileId(1), ProfileType.OWNER, "", 0, pinLocked = false, null, lastScope, null, null, null, null, scopes)
 
         fun status(channels: PartState) =
             CatalogStatus(mapOf(CatalogPart.CHANNELS to channels), running = false, catalogSuccess = null, guideSuccess = null, guideMissed = false)

@@ -234,6 +234,6 @@ class LeavingDeviceTest {
         const val VIDEO = 1L
         const val RADIO = 40L
         val LIST = OpenList(ChannelList.All(listOf(Scope.Everything)), onlyWithGuide = false)
-        val owner = Profile(ProfileId(1), ProfileType.OWNER, "", 0, false, null, null, null, null, null, emptyList())
+        val owner = Profile(ProfileId(1), ProfileType.OWNER, "", 0, false, null, null, null, null, null, null, emptyList())
     }
 }

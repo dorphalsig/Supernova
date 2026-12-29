@@ -92,6 +92,11 @@ class UserStoreTest {
         until { it.scopes == listOf(Scope.Country("AT")) }
         store.saveLastScope(owner, "mine")
         until { it.lastScope == "mine" }
+        // A code, "" for "Not stated" and "*" for all. Never chosen stays apart from all of them.
+        for (language in listOf("de", "", "*")) {
+            store.saveMovieLanguage(owner, language)
+            until { it.movieLanguage == language }
+        }
         store.savePlayerLanguages(owner, "de", "en")
         until { it.audioLanguage == "de" && it.subtitleLanguage == "en" }
         store.savePlayerLanguages(owner, null, null)

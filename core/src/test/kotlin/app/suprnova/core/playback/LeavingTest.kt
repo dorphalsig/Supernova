@@ -330,7 +330,7 @@ class LeavingTest {
 
     private fun name(title: Long) = TunerRig.channel(title).card.name
 
-    private fun profile(type: ProfileType) = Profile(ProfileId(1), type, "", 0, false, null, null, null, null, null, emptyList())
+    private fun profile(type: ProfileType) = Profile(ProfileId(1), type, "", 0, false, null, null, null, null, null, null, emptyList())
 
     private companion object {
         const val RADIO = 40L // the radio channel of the fake provider

@@ -144,7 +144,7 @@ class GateMemoryTest {
     @Test
     fun theProfileGivesItsTypeAndAge() = runTest {
         val type = ProfileType.entries.first()
-        users.calls.set("profile", flowOf(Profile(ProfileId(3), type, "", 0, false, 12, null, null, null, null, emptyList())))
+        users.calls.set("profile", flowOf(Profile(ProfileId(3), type, "", 0, false, 12, null, null, null, null, null, emptyList())))
         assertEquals(ProfileFacts(type, 12), memory.profile(ProfileId(3)))
         assertEquals("profile" to listOf<Any?>(ProfileId(3)), users.calls.made.single())
     }
