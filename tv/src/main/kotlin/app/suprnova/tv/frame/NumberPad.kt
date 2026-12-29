@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,10 +51,13 @@ private val DIGIT_KEYS = listOf(
 /**
  * The number pad of the PIN screens. The keys have the tags `key_0` to `key_9` and `key_delete`. The focus starts on 1.
  * The number keys of the remote also work. While not [enabled], only [extra] can be chosen and has the focus.
+ *
+ * @param below a button under the pad, in its middle. The number keys also work while it has the focus
  */
 @Composable
 fun NumberPad(
     onDigit: (Int) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, extra: PadKey? = null, enabled: Boolean = true,
+    below: (@Composable () -> Unit)? = null,
 ) {
     val first = remember { FocusRequester() }
     val other = remember { FocusRequester() }
@@ -69,6 +73,7 @@ fun NumberPad(
             true
         },
         verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         for (row in 0..2) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             for (column in 1..3) {
@@ -90,6 +95,7 @@ fun NumberPad(
                 Icon(AppIcons.Backspace, contentDescription = null, Modifier.size(24.dp))
             }
         }
+        if (below != null) Box(Modifier.padding(top = 12.dp)) { below() }
     }
 }
 

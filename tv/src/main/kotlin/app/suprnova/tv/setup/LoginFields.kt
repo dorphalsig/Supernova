@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -93,7 +94,10 @@ internal fun LoginFields(
     FormField(passwordLabel, password, onPassword, "password", enabled, modifierOf(LoginPart.Password), password = true)
 }
 
-/** The message of a form, then the [buttons] of its end, with a progress beside them while the login is checked. */
+/**
+ * The message of a form, then the [buttons] of its end, with a progress beside them while the login is checked. In a long
+ * language, a button that has no room beside the others stands below them.
+ */
 @Composable
 internal fun FormEnd(message: Message?, checking: Boolean, gap: Dp, buttons: @Composable () -> Unit) {
     message?.let {
@@ -101,7 +105,7 @@ internal fun FormEnd(message: Message?, checking: Boolean, gap: Dp, buttons: @Co
         Text(textOf(it), Modifier.testTag("message").fillMaxWidth(), style = AppText.Small, color = AppColors.Error)
     }
     Spacer(Modifier.height(if (message == null) gap else 8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         buttons()
         if (checking) Progress(Modifier.padding(top = 10.dp))
     }

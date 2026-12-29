@@ -85,7 +85,7 @@ private fun stopped(cause: StopCause, name: String, hasOther: Boolean, accountNa
             Message(R.string.player_format_title), Message(R.string.player_format_text), other + back,
         )
         StopCause.ChannelGone -> problem(R.string.player_gone_title, R.string.player_gone_text, back)
-        StopCause.LoginUnreadable -> problem(R.string.player_unreadable_title, R.string.player_unreadable_text, retry, back)
+        StopCause.LoginUnreadable -> problem(R.string.player_unreadable_title, R.string.player_unreadable_text, retry, back, check)
     }
 }
 
