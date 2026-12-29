@@ -59,7 +59,7 @@ class CountryAndTopicTest : TvAppTest() {
         useNewGraph()
 
         start()
-        waitForChannelList()
+        openLiveTv()
         assertEquals("the German channels of the first topic", 3, channelsOf("Movies").size)
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         waitForFocusOn(text(R.string.common_topic_movies))

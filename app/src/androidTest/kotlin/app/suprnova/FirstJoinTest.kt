@@ -51,7 +51,7 @@ class FirstJoinTest : TvAppTest() {
         provider.requests.clear()
 
         start()
-        waitForChannelList()
+        openLiveTv()
         playFocusedChannel()
     }
 }

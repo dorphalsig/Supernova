@@ -44,8 +44,11 @@ class TabletFirstStartTest : TabletAppTest() {
         waitForText(R.string.setup_repeat_pin_title)
         enter("1234")
 
-        openLiveTv()
+        // Home opens at once, without the loading screen, and fills by itself.
+        waitForHome()
         assertFalse(sees(R.string.loading_title))
+        waitFor("the topics and the new movies on Home", LONG) { sees(R.string.home_topics) && sees(R.string.home_movies) }
+        openLiveTv()
     }
 
     private fun enter(digits: String) = digits.forEach { tap(button(it.toString())) }
