@@ -2,9 +2,17 @@ package app.suprnova
 
 import android.os.SystemClock
 import android.util.Log
+import app.suprnova.core.common.Tunables
 import app.suprnova.core.playback.TitlePlayer
 import app.suprnova.core.playback.TitleState
+import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.FakeProvider
+import app.suprnova.fakeprovider.Fault
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
@@ -20,7 +28,43 @@ internal class PlayedMovie(
     val length get() = player.progress.value.durationMs
     val requests get() = provider.requests.count { it.startsWith("movie/") }
 
+    /** The movie that plays. */
+    val id get() = checkNotNull(player.state.value as? TitleState.Playing).movie.card.movie
+
     private fun plays() = (player.state.value as? TitleState.Playing)?.waiting == false
+
+    /** The movie has just been resumed. It starts at most `SAVE_PLACE_EVERY` before [last], the place that was saved
+     * when it was left. */
+    fun waitForResumeAt(last: Long) {
+        waitFor("the movie to play") { plays() }
+        val now = place
+        val earliest = last - Tunables.SAVE_PLACE_EVERY.inWholeMilliseconds
+        assertTrue("$now is not between $earliest and $last", now in earliest..last + NEAR)
+        Log.i("TestResult", "The movie was left at $last and goes on at $now")
+        waitFor("the picture of the movie") { showsPicture() }
+    }
+
+    /**
+     * From now on the provider breaks off each stream of the movie after 20 seconds of it, until the movie reconnects. So
+     * call this before the movie starts. The returned step waits for the drop and then for the movie at the same place.
+     */
+    fun breakTheStream(scope: CoroutineScope): () -> Unit {
+        provider.fail(Fault.BreakOff, Endpoint.STREAM)
+        val drop = AtomicReference<Pair<Long, Long>>()
+        // On the main thread and at once, so that no short state is missed.
+        val following = scope.launch(Dispatchers.Main) {
+            player.state.first { it is TitleState.Reconnecting }
+            drop.set(place to SystemClock.uptimeMillis())
+            provider.reset()
+        }
+        return {
+            waitFor("the movie to reconnect") { drop.get() != null }
+            following.cancel()
+            val (dropped, at) = drop.get()
+            movesOn()
+            assertIsAt(dropped, at)
+        }
+    }
 
     fun waitForPicture() {
         waitFor("the movie to play") { plays() }

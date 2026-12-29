@@ -34,13 +34,24 @@ class MoviePlayerTest : TvAppTest() {
         movie.waitForTheEnd()
         press(KeyEvent.KEYCODE_BACK)
         waitForCard(parts.englishTitles().first())
-        press(KeyEvent.KEYCODE_BACK)
-        waitForHome()
+        leaveTheWall()
         openLiveTv()
         val asked = movie.requests
         playFocusedChannel()
         assertTrue(provider.state(), "streaming: 1," in provider.state())
         assertTrue("The movie asked again", movie.requests == asked)
+    }
+
+    /**
+     * Back to Home. On a slow emulator the movie has played long enough for a saved place. Then "Continue watching" has the
+     * first card of the page, and the first Back only leads there.
+     */
+    private fun leaveTheWall() {
+        val left = texts.getString(R.string.common_time_left, "")
+        press(KeyEvent.KEYCODE_BACK)
+        waitFor("Home or Continue watching", LONG) { onHome() || focused()?.texts().orEmpty().any { it.endsWith(left) } }
+        if (!onHome()) press(KeyEvent.KEYCODE_BACK)
+        waitForHome()
     }
 
     private fun waitForPlay() = waitForFocus("Play", LONG) { text(R.string.common_play) in it.texts() }
