@@ -88,6 +88,17 @@ class MovieStoreTest {
     }
 
     @Test
+    fun aMovieToPlayHasTheNumberOfTheProviderAndAUsableExtension() = runBlocking {
+        data.execute("UPDATE listing SET provider_id = 7001, extension = 'mkv' WHERE id = 1")
+        val movie = checkNotNull(store.movieToPlay(filter, MovieId(1)))
+        assertEquals(PlayableMovie(checkNotNull(store.movie(filter, MovieId(1))), account, 7001, "mkv"), movie)
+        data.execute("UPDATE listing SET extension = '../x' WHERE id = 1")
+        assertNull(store.movieToPlay(filter, MovieId(1))?.extension)
+        data.execute("UPDATE listing SET provider_adult = 1 WHERE id = 1")
+        assertNull(store.movieToPlay(filter, MovieId(1)))
+    }
+
+    @Test
     fun aLanguageGivesOnlyItsMoviesNewestFirst() = runBlocking {
         data.execute("UPDATE listing SET language = 'de' WHERE id % 3 = 0")
         val german = (1L..COUNT).filter { it % 3 == 0L && it % MovieCatalog.ADULT_EVERY != 0L }

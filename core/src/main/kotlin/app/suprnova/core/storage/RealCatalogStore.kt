@@ -97,6 +97,7 @@ class RealCatalogStore(
         val categoryNames = categories.associate { it.providerId to it.name }
         val changed = mutableListOf<ListingRow>()
         val ids = HashMap<Long, Long>()
+        val outdated = mutableListOf<Long>()
         var new = 0
         for (entry in group) {
             val old = stored[entry.id]
@@ -108,10 +109,12 @@ class RealCatalogStore(
             } else {
                 // The same fingerprint is the same entry (DEC-17). The language also counts, because the category or the rules may be new.
                 if (old.fingerprint != entry.fingerprint || old.language != language) changed += row
+                if (type == ListType.MOVIE && old.fingerprint != entry.fingerprint) outdated += old.id
                 old.id
             }
         }
         dao.updateListings(changed)
+        dao.deleteDetails(outdated)
         val relinked = saveLinks(account, type, group, ids, categories)
         saveHosts(account, group.filter { stored[it.id]?.picture != it.picture })
 

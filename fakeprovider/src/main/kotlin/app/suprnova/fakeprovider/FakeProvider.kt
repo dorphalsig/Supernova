@@ -104,7 +104,7 @@ class FakeProvider(
 
     /**
      * Switches a fault on, for all requests or only for [endpoints]. [id] limits it to one channel
-     * (STREAM, SHORT_GUIDE) or category (LIVE, MOVIES, SERIES), [times] to the next so many requests.
+     * (STREAM, SHORT_GUIDE), movie (DETAILS) or category (LIVE, MOVIES, SERIES), [times] to the next so many requests.
      * The fault that was switched on last wins.
      */
     fun fail(fault: Fault, vararg endpoints: Endpoint, id: String? = null, times: Int? = null) {
@@ -158,6 +158,7 @@ class FakeProvider(
                 "get_vod_streams" -> Endpoint.MOVIES
                 "get_series" -> Endpoint.SERIES
                 "get_short_epg" -> Endpoint.SHORT_GUIDE
+                "get_vod_info" -> Endpoint.DETAILS
                 else -> null
             }
             path.first() == "xmltv.php" -> Endpoint.GUIDE
@@ -173,7 +174,7 @@ class FakeProvider(
         val id = when {
             path.first() == "live" -> path.getOrNull(3)?.substringBefore('.')
             path.first() == "hls" -> path.getOrNull(1)
-            else -> url.queryParameter("stream_id") ?: url.queryParameter("category_id")
+            else -> url.queryParameter("stream_id") ?: url.queryParameter("vod_id") ?: url.queryParameter("category_id")
         }
         val fault = take(endpoint, id, isOther(request))
         if (fault != null) log.info("sends $fault for $what ${action ?: ""}")
@@ -228,6 +229,7 @@ class FakeProvider(
             Endpoint.SHORT_GUIDE -> json(
                 Catalog.shortGuide(id?.toIntOrNull() ?: 0, url.queryParameter("limit")?.toIntOrNull() ?: 4, Instant.now(), brokenEntries),
             ).toString().toByteArray()
+            Endpoint.DETAILS -> json(Catalog.details(base, id?.toIntOrNull() ?: 0)).toString().toByteArray()
             Endpoint.CATEGORIES -> json(Catalog.categories(action!!) + if (brokenEntries) Catalog.brokenCategories() else emptyList())
                 .toString().toByteArray()
             else -> {

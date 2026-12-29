@@ -64,6 +64,23 @@ class FakeProviderTest {
     // The good answers.
 
     @Test
+    fun answersTheDetailsOfMovies() {
+        fun details(id: Int) = Json.parseToJsonElement(body(api("get_vod_info", "&vod_id=$id"))).jsonObject
+        fun info(id: Int) = details(id).getValue("info").jsonObject
+        assertEquals("01:52:30", info(1015).text("duration"))
+        assertFalse("plot" in info(1013) || "description" in info(1013))
+        assertTrue(details(1011).getValue("info").jsonArray.isEmpty())
+        assertFalse("cast" in info(1009) || "actors" in info(1009))
+        assertEquals("86", info(1007).text("duration_secs"))
+        assertTrue(info(1005).getValue("plot") is JsonArray)
+        val ids = list("get_vod_streams").objects().filter { it.text("category_id") == "2" }.map { it.text("stream_id") }
+        assertTrue(ids.containsAll(listOf("1015", "1013", "1011", "1009", "1007", "1005")))
+        fake.fail(Fault.Status(503), Endpoint.DETAILS, id = "1015")
+        assertEquals(503, code(api("get_vod_info", "&vod_id=1015")))
+        assertEquals(200, code(api("get_vod_info", "&vod_id=1013")))
+    }
+
+    @Test
     fun answersLoginListsAndGuides() {
         assertEquals("Active", userInfo().text("status"))
         assertEquals(4, list("get_live_categories").size)

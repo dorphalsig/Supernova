@@ -43,7 +43,7 @@ internal const val LONG = 120 * SECOND
 abstract class TvAppTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val app = ApplicationProvider.getApplicationContext<Context>() as SuprnovaApp
-    private val texts: Resources = app.resources
+    protected val texts: Resources = app.resources
     protected val provider = FakeProvider()
     private var activity: ActivityScenario<TvActivity>? = null
 

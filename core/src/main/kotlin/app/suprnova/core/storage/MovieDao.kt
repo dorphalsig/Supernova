@@ -4,7 +4,7 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Query
 
-private const val COLUMNS = "l.id, l.account_id, l.raw_name, l.picture, l.added, l.year, l.genre, l.rating"
+private const val COLUMNS = "l.id, l.account_id, l.raw_name, l.picture, l.added, l.year, l.genre, l.rating, l.provider_id, l.extension"
 
 /** A movie is visible if the provider did not mark it and none of its categories is for adults. */
 private const val VISIBLE = """(:adult OR l.provider_adult = 0 AND NOT EXISTS (SELECT 1 FROM listing_category k
@@ -49,4 +49,6 @@ data class StoredMovie(
     val year: Int?,
     val genre: String?,
     val rating: Double?,
+    @ColumnInfo(name = "provider_id") val providerId: Long,
+    val extension: String?,
 )

@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.suprnova.core.common.Feature
+import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.profiles.Purpose
@@ -34,6 +35,8 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
 
     /** True from the choice of Movies in the menu until its model has read the movies again. */
     private var moviesChosen = false
+
+    private var movieChosen: MovieId? = null
 
     /** Waits until the start screen is known and opens it, once. */
     suspend fun openStart(start: Flow<StartScreen>) {
@@ -91,8 +94,16 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
         model.open()
     }
 
-    /** A movie was chosen on the wall. The story of the movie page hands the movie to its model. */
-    fun openMovie() = pages.open(Page.MOVIE_PAGE)
+    /** A movie was chosen on the wall: its page. */
+    fun openMovie(movie: MovieId) {
+        movieChosen = movie
+        pages.open(Page.MOVIE_PAGE)
+    }
+
+    /** Hands the movie of the last [openMovie] to the model of its page. */
+    fun loadMoviePage(model: MoviePageViewModel) {
+        movieChosen?.let(model::open)
+    }
 
     /** `LiveTvViewModel.playerOpens`: the player, unless the user has left Live TV in the meantime. */
     fun playerOpens() {

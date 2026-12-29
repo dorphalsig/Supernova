@@ -5,6 +5,7 @@ import app.suprnova.core.common.CategoryEntry
 import app.suprnova.core.common.GuideEntry
 import app.suprnova.core.common.ListType
 import app.suprnova.core.common.Login
+import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.ProviderEntry
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.ServerNumber
@@ -60,4 +61,6 @@ class FakeXcApi(val calls: Calls = Calls()) : XcApi {
         calls.answer("shortGuide", permit, account, channel, limit)
     override suspend fun liveAddress(account: AccountId, channel: Long, server: ServerAddress, format: StreamFormat): StreamAddress? =
         calls.answer("liveAddress", account, channel, server, format)
+    override suspend fun movieDetails(permit: Permit, account: AccountId, movie: Long): ListResult<MovieDetails> =
+        calls.answer("movieDetails", permit, account, movie)
 }

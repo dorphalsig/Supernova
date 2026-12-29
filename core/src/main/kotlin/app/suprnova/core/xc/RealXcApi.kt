@@ -6,6 +6,7 @@ import app.suprnova.core.common.GuideEntry
 import app.suprnova.core.common.HostRefusedException
 import app.suprnova.core.common.ListType
 import app.suprnova.core.common.Login
+import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.ProviderEntry
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.StreamFormat
@@ -53,7 +54,7 @@ private const val GUIDE_HEAD = 512L
 private val XMLTV_STARTS = listOf("<?xml", "<tv", "<!DOCTYPE tv", "<!--")
 
 /**
- * Reads the categories, lists and guides of the provider, and builds the address of a live stream.
+ * Reads the categories, lists, guides and movie details of the provider, and builds the address of a live stream.
  *
  * A list is read element by element, so its size does not matter for the memory. A request ends when its coroutine is
  * cancelled. Every fault of a request is a [ListResult.Failed], by the table "What the answer of a request means".
@@ -139,6 +140,19 @@ class RealXcApi(
                 if (firstCharacter(source) != '{') return@request null
                 val root = Json.parseToJsonElement(source.readUtf8())
                 shortGuideOf(root, channel)?.let { ListResult.Complete(it) }
+            }
+        }
+
+    override suspend fun movieDetails(permit: Permit, account: AccountId, movie: Long): ListResult<MovieDetails> =
+        atServerInUse(account) { login, server ->
+            val url = api(server.url, login, "get_vod_info")?.addQueryParameter("vod_id", movie.toString())?.build()
+            log.debug("Reading the details of a movie of account {}", account.value)
+            request(permit, url, { servers.noAnswer(account, server, it) }) { source ->
+                if (firstCharacter(source) != '{') return@request null
+                val root = Json.parseToJsonElement(source.readUtf8()) as? JsonObject ?: return@request null
+                // Such as the answer to a rejected login. Nothing empty may be kept for it.
+                if ("info" !in root && "movie_data" !in root) return@request null
+                ListResult.Complete(movieDetailsOf(root) { withMarks(account, it) })
             }
         }
 

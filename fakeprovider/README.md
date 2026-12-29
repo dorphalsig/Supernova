@@ -28,7 +28,8 @@ Open these addresses on the computer, or call them with `curl`. Quote them in a 
 - **Faults:** an HTTP code, `silence`, `stall` (silent in the middle), `breakoff` (closed in the middle),
   `truncated` (complete transfer of half the document; a stream ends after 10 s), `html`, `otherjson`,
   `emptyobject`, `userinfo`, `redirect` (or `redirect:<address>`), `slow:<milliseconds>` (the answer is sent slowly; streams are not slowed).
-- **`on`:** `login`, `categories`, `live`, `movies`, `series`, `short_guide`, `guide`, `stream`, `picture`.
+- **`on`:** `login`, `categories`, `live`, `movies`, `series`, `short_guide`, `guide`, `stream`, `picture`,
+  `details`.
   Without `on`, everything but pictures.
 - **Limit:** a running MPEG-TS stream uses one connection, an HLS stream none. A stream above the limit is
   refused with code 403. With `catalogCounts`, category, list and
@@ -47,6 +48,21 @@ in the home network; `otherHost=<name>` sets another one.
     }
 
 Tests also get `refusedAddress`, `unknownNameAddress` and `untrustedAddress` (TLS error).
+
+## Movie details
+
+`get_vod_info` answers for the movies 1000 to 1015. Most have every field. These differ:
+
+| Movie | Title | Details |
+| --- | --- | --- |
+| 1015 | The Signal Mountain (2005) | Every field, with a long plot |
+| 1013 | The Lantern Signal (2003) | No plot |
+| 1011 | The Winter Lantern (2001) | `info` is an empty list |
+| 1009 | The Mountain Winter (1999) | No cast |
+| 1007 | The Signal River (1997) | No `duration`, and `duration_secs` in minutes |
+| 1005 | The Lantern Forest (1995) | Plot and rating of a wrong type |
+
+All six are in the category "Films EN".
 
 ## Streams
 

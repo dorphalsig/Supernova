@@ -69,14 +69,18 @@ class RealPoster(
     private val background: CoroutineScope,
 ) : Poster {
     @Composable
-    override fun Show(source: PosterSource, modifier: Modifier) {
+    override fun Show(source: PosterSource, modifier: Modifier) = Picture(source, modifier) { PlainTitle(source.title) }
+
+    /** The picture by the rules of the class. [without] shows while it loads and after every failure. */
+    @Composable
+    internal fun Picture(source: PosterSource, modifier: Modifier, without: @Composable () -> Unit) {
         // Another movie in the same place starts from nothing.
         key(source) {
             val context = LocalContext.current
             val request by produceState<ImageRequest?>(null) { value = request(context, source) }
             var pictured by remember { mutableStateOf(false) }
             Box(modifier) {
-                if (!pictured) PlainTitle(source.title)
+                if (!pictured) without()
                 request?.let {
                     AsyncImage(
                         model = it, contentDescription = null, imageLoader = loader, modifier = Modifier.matchParentSize(),
@@ -87,7 +91,7 @@ class RealPoster(
         }
     }
 
-    /** Null: only the title shows. */
+    /** Null: there is no picture to show. */
     private suspend fun request(context: Context, source: PosterSource): ImageRequest? {
         val stored = source.address ?: return null
         val failedAt = pictures.facts(stored)?.failedAt
@@ -157,4 +161,10 @@ class RealPoster(
             }
         }
     }
+}
+
+/** The backdrop by the rules and with the caches of [RealPoster]. Without a picture it stays empty. */
+class RealBackdrop(private val pictures: RealPoster) : Backdrop {
+    @Composable
+    override fun Show(source: PosterSource, modifier: Modifier) = pictures.Picture(source, modifier) {}
 }

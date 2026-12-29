@@ -18,7 +18,7 @@ import kotlinx.serialization.json.JsonPrimitive
 private val YEAR_IN_NAME = Regex("""[(\[]((?:19|20)\d\d)[)\]]""")
 
 /** A date begins with its year. */
-private val YEAR_FIRST = Regex("""^\s*((?:19|20)\d\d)(?!\d)""")
+internal val YEAR_FIRST = Regex("""^\s*((?:19|20)\d\d)(?!\d)""")
 private val YEARS = 1900..2099
 
 /** A category, or null without an ID. Without a name the ID is the name. */

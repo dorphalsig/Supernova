@@ -44,6 +44,10 @@ interface CatalogDao {
     @Update
     suspend fun updateListings(listings: List<ListingRow>)
 
+    /** What was learned about these movies no longer holds. */
+    @Query("DELETE FROM movie_details WHERE listing_id IN (:listings)")
+    suspend fun deleteDetails(listings: List<Long>)
+
     @Query("SELECT EXISTS(SELECT 1 FROM listing WHERE account_id = :account AND type = :type)")
     suspend fun hasListings(account: Long, type: Int): Boolean
 

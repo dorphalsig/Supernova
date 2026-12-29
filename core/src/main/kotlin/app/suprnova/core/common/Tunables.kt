@@ -58,6 +58,9 @@ object Tunables {
     /** The waits after wrong PIN 5, 6, 7, 8. The last one also applies to every later wrong PIN. */
     val PIN_WAITS = listOf(1.minutes, 5.minutes, 15.minutes, 30.minutes, 60.minutes)
 
+    /** Stored details of a movie are asked again after this time. */
+    val DETAILS_KEPT = 30.days
+
     const val PICTURE_MEMORY = 30 * MB
     const val PICTURE_DISK_SHARE = 0.02
     const val PICTURE_DISK_MIN = 10 * MB

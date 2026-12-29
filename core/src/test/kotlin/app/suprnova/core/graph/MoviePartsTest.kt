@@ -5,8 +5,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.catalog.RealMovieTitles
+import app.suprnova.core.images.RealBackdrop
 import app.suprnova.core.images.RealPoster
+import app.suprnova.core.screens.RealMoviePageViewModel
 import app.suprnova.core.screens.RealMoviesViewModel
+import app.suprnova.core.storage.RealDetailsStore
 import app.suprnova.core.storage.RealMovieStore
 import org.junit.After
 import org.junit.Assert.assertSame
@@ -32,7 +35,10 @@ class MoviePartsTest {
         assertTrue(graph.movieLanguages is RealMovieLanguages)
         assertTrue(graph.movieStore is RealMovieStore)
         assertTrue(graph.moviesViewModel() is RealMoviesViewModel)
+        assertTrue(graph.moviePageViewModel() is RealMoviePageViewModel)
         assertTrue(graph.poster is RealPoster)
+        assertTrue(graph.backdrop is RealBackdrop)
+        assertTrue(graph.detailsStore is RealDetailsStore)
         assertSame(graph.pictureLoader, graph.pictureLoader)
         emptyPictureCache(graph)
     }

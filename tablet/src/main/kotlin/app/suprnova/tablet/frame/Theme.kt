@@ -34,6 +34,9 @@ object AppText {
             lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
         )
 
+    /** Title of a movie on its page. */
+    val Display = style(45, 52, FontWeight.Bold)
+
     /** Title of a screen. */
     val Title = style(28, 34, FontWeight.Medium)
 

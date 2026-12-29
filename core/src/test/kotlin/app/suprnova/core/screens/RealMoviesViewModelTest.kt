@@ -79,6 +79,8 @@ class RealMoviesViewModelTest {
 
     /** The stored movies, newest first: the higher the number, the newer. */
     private class Movies : MovieStore {
+        override suspend fun movieToPlay(filter: Filter, movie: MovieId) = error("Movies plays nothing")
+
         var count = 0
         var reads = 0
         var languageOf: (Long) -> String = { "en" }
