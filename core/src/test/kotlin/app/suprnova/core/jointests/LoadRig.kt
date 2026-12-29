@@ -48,6 +48,7 @@ import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
 import app.suprnova.core.sync.SyncQueue
 import app.suprnova.fakeprovider.FakeProvider
+import java.io.File
 import java.net.Socket
 import java.time.Duration
 import java.util.concurrent.CopyOnWriteArrayList
@@ -128,12 +129,21 @@ internal class LoadRig : AutoCloseable {
     /** How often the provider got a request for a list. */
     fun requests(action: String) = provider.requests.count { it.endsWith(" $action") }
 
+    /** Files of lists that are on their way into the storage. */
+    fun listFiles(): Int = File(graph.context.cacheDir, "lists").list().orEmpty().size
+
     /** How often the provider got a login check. A round has one, and playback has one only when a channel gives up. */
     fun loginChecks() = provider.requests.count { it == "player_api.php" }
 
     fun catalogCounts(): Boolean = wait("the account") { graph.accountStore.account(account).first() }!!.catalogCounts
 
     fun stored(type: ListType): Int = wait("the counts") { graph.catalogStore.counts(account) }[type] ?: 0
+
+    /** The list was given up as a whole, so the next load reads it by category. */
+    fun readByCategory(type: ListType) = wait("the state of the list") {
+        val state = graph.catalogStore.listState(account, type)
+        check(graph.catalogStore.saveListState(account, type, state.copy(byCategorySince = System.currentTimeMillis() / 1000)) is Written.Ok)
+    }
 
     fun untilLoaded() = until("the load ends") { !queue.status.value.running }
 

@@ -82,10 +82,10 @@ class PermitRulesTest {
     // Sync
 
     @Test
-    fun atMostTwoSyncPermitsAlsoWithAHighLimit() {
+    fun atMostFourSyncPermitsAlsoWithAHighLimit() {
         for (counts in listOf(false, true)) {
             limit(10, counts)
-            val permits = listOf(onScreen()!!, onScreen()!!)
+            val permits = List(4) { onScreen()!! }
             assertNull(onScreen())
             assertNull(background())
             permits.forEach { it.close() }
@@ -126,14 +126,15 @@ class PermitRulesTest {
     @Test
     fun anOnScreenRequestTakesThePlaceOfABackgroundOne() {
         limit(1, catalogCounts = false)
-        val older = background()!!
-        val newer = background()!!
+        val (older, middle, newer) = List(3) { background()!! }
         assertNotNull(onScreen())
-        // The older one stays, because it has loaded more.
-        assertTrue(older.isOpen)
+        assertTrue("a page that opens stops none of the three lists", newer.isOpen)
+        assertNotNull(onScreen())
+        // The older ones stay, because they have loaded more.
+        assertTrue(older.isOpen && middle.isOpen)
         assertFalse(newer.isOpen)
-        assertNotNull(onScreen())
-        assertFalse(older.isOpen)
+        repeat(2) { assertNotNull(onScreen()) }
+        assertFalse(older.isOpen || middle.isOpen)
         assertNull(onScreen())
     }
 
@@ -162,9 +163,9 @@ class PermitRulesTest {
 
     @Test
     fun aPictureStaysWhenAnotherPlaceIsNeeded() {
-        limit(3)
+        limit(5)
         val picture = picture()!!
-        repeat(2) { background() }
+        repeat(4) { background() }
         assertNotNull(onScreen())
         assertTrue(picture.isOpen)
     }

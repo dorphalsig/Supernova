@@ -132,8 +132,13 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
             waitFor("\"${text(title)}\"") { sees(title) }
             "1234".forEach { tap(button(it.toString())) }
         }
-        waitFor("the start button", LONG) { button(R.string.loading_start)() != null }
-        tap(button(R.string.loading_start))
+        openLiveTv()
+    }
+
+    /** During the first load, the first part that is ready opens by itself. That can be Movies, so Live TV is chosen in the menu. */
+    protected fun openLiveTv() {
+        waitFor("the menu of a main page", LONG) { button(R.string.common_live_tv)() != null }
+        tap(button(R.string.common_live_tv))
         waitFor("the channels of Live TV", LONG) { channel()() != null }
     }
 

@@ -1,6 +1,7 @@
 package app.suprnova.core.common
 
 import java.io.IOException
+import kotlin.time.Duration
 import kotlinx.serialization.Serializable
 
 @JvmInline value class AccountId(val value: Long)
@@ -29,6 +30,9 @@ data class Login(val username: String, val password: String) { override fun toSt
 class ServerAddress(val number: ServerNumber, val url: String) { override fun toString() = "server ${number.value}" }
 
 class HostRefusedException(val reason: Reason) : IOException() { enum class Reason { NOT_ALLOWED, HOME_NETWORK, HTTPS_TO_HTTP } }   // thrown by the clients of hosts
+
+/** As a tag of a request: how long its answer may take to begin, in place of the limit of the client. */
+class StartLimit(val time: Duration)
 
 data class AccountFacts(val expiresAt: Long?, val maxConnections: Int, val activeConnections: Int,
                         val allowsTs: Boolean, val allowsHls: Boolean)

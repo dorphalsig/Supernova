@@ -3,6 +3,7 @@ package app.suprnova.core.hosts
 import app.suprnova.core.common.HostPurpose
 import app.suprnova.core.common.HostRefusedException
 import app.suprnova.core.common.HostRefusedException.Reason
+import app.suprnova.core.common.StartLimit
 import app.suprnova.core.common.Tunables
 import java.net.InetAddress
 import java.net.ProtocolException
@@ -78,6 +79,11 @@ class RealClients(private val hosts: RealHostList, private val base: OkHttpClien
 
     private inner class CheckedRedirects(private val purpose: ClientPurpose) : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
+            val limit = chain.request().tag(StartLimit::class.java) ?: return follow(chain)
+            return follow(chain.withReadTimeout(limit.time.inWholeMilliseconds.toInt(), TimeUnit.MILLISECONDS))
+        }
+
+        private fun follow(chain: Interceptor.Chain): Response {
             var request = chain.request().newBuilder().header("User-Agent", "Suprnova").build()
             checkFirst(request.url)
             var redirects = 0
