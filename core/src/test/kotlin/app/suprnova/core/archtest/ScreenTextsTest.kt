@@ -37,7 +37,7 @@ class ScreenTextsTest {
         "Setup.kt" to setOf("Field"),
         // The beginnings of a typed address, the same in every language.
         "LoginForm.kt" to setOf("https://", "http://"),
-        "SetupScreen.kt" to setOf("http://", "username", "password"),
+        "LoginFields.kt" to setOf("http://", "username", "password"),
         "Form.kt" to setOf("http://"),
         // Test tags that are passed on.
         "Menu.kt" to setOf("region"),
