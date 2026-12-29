@@ -34,7 +34,7 @@ internal object Catalog {
     fun categories(action: String): List<Map<String, Any>> {
         val names = when (action) {
             "get_live_categories" -> listOf("DE | General", "DE | Sport", "EN | General", "For adults")
-            "get_vod_categories" -> listOf("Films DE", "Films EN")
+            "get_vod_categories" -> listOf("DE | Films", "EN | Films")
             else -> listOf("Series EN")
         }
         return names.mapIndexed { i, name -> mapOf("category_id" to "${i + 1}", "category_name" to name, "parent_id" to 0) }
