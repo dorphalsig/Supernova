@@ -5,10 +5,6 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
-import android.view.InputDevice
-import android.view.MotionEvent
-import android.view.WindowInsets
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import app.suprnova.core.R
@@ -104,10 +100,6 @@ class TabletWatchTest : TabletAppTest() {
         }
     }
 
-    private fun waitForNoControls() = waitFor("the controls and the system bars to hide") {
-        button(R.string.common_back)() == null && visibleBars() == 0
-    }
-
     /** The list, with [name] in view, after the channel has stopped. */
     private fun waitForTheList(name: String) {
         waitFor("the list with $name in view", LONG) { nodes().any { it.isClickable && it.isVisibleToUser && name in it.texts() } }
@@ -119,11 +111,6 @@ class TabletWatchTest : TabletAppTest() {
         var name = ""
         instrumentation.runOnMainSync { name = (graph.tuner.state.value as PlayerState.Playing).channel.card.name }
         return name
-    }
-
-    /** How many of the status bar and the navigation bar are visible. */
-    private fun visibleBars(): Int = window { view ->
-        listOf(WindowInsets.Type.statusBars(), WindowInsets.Type.navigationBars()).count { view.rootWindowInsets.isVisible(it) }
     }
 
     private fun streamRequests(): List<String> = provider.requests.filter { it.startsWith("live/") }
@@ -147,44 +134,6 @@ class TabletWatchTest : TabletAppTest() {
     private fun swipeFromTheLeft() {
         val (width, height) = window { it.width to it.height }
         move(1f, height / 2f, width / 2f, height / 2f)
-    }
-
-    private fun tapThePicture() {
-        val (width, height) = window { it.width to it.height }
-        move(width / 2f, height / 2f, width / 2f, height / 2f, steps = 0)
-    }
-
-    /**
-     * Taps [node] as soon as it is there. [tap] waits a second for the screen to come to rest, which is long for controls
-     * that hide after a few seconds, and they do not move.
-     */
-    private fun tapAtOnce(node: () -> AccessibilityNodeInfo?) {
-        var found: AccessibilityNodeInfo? = null
-        waitFor("something to tap") {
-            found = node()
-            found != null
-        }
-        val bounds = checkNotNull(found).bounds()
-        move(bounds.exactCenterX(), bounds.exactCenterY(), bounds.exactCenterX(), bounds.exactCenterY(), steps = 0)
-    }
-
-    /** A finger that goes down, moves in [steps] and is lifted. Without steps it is a tap. */
-    private fun move(fromX: Float, fromY: Float, toX: Float, toY: Float, steps: Int = 10) {
-        val start = SystemClock.uptimeMillis()
-        fun send(action: Int, x: Float, y: Float) {
-            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
-            event.source = InputDevice.SOURCE_TOUCHSCREEN
-            automation.injectInputEvent(event, true)
-            event.recycle()
-        }
-        send(MotionEvent.ACTION_DOWN, fromX, fromY)
-        for (step in 1..steps) {
-            // The system takes a gesture from the edge by its speed, so the finger takes its time.
-            SystemClock.sleep(16)
-            send(MotionEvent.ACTION_MOVE, fromX + (toX - fromX) * step / steps, fromY + (toY - fromY) * step / steps)
-        }
-        send(MotionEvent.ACTION_UP, toX, toY)
-        instrumentation.waitForIdleSync()
     }
 
     /** Runs a command and returns what it says, once it has ended. */

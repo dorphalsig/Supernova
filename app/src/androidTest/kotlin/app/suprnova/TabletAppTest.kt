@@ -105,6 +105,9 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
     /** A row of Live TV. Every channel of the fake provider has "Sample" in its name. */
     protected fun channel(): () -> AccessibilityNodeInfo? = { nodes().firstOrNull { it.isClickable && it.texts().any { text -> "Sample" in text } } }
 
+    /** The card of a movie on the wall. */
+    protected fun card(title: String): () -> AccessibilityNodeInfo? = { nodes().firstOrNull { it.isClickable && title in it.texts() } }
+
     /**
      * Starts the app with the intent of its launcher icon, which must lead a tablet to the tablet screens. It continues past
      * the notice about little memory if the device shows it.
@@ -157,7 +160,7 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
     }
 
     /** Is the middle of the screen a picture? Without one it is black, but for the small progress ring. */
-    private fun showsPicture(): Boolean {
+    protected fun showsPicture(): Boolean {
         val screen = automation.takeScreenshot() ?: return false
         val middle = Rect(screen.width / 4, screen.height / 4, screen.width * 3 / 4, screen.height * 3 / 4)
         val points = (0 until 400).map { screen.getPixel(middle.left + it % 20 * middle.width() / 20, middle.top + it / 20 * middle.height() / 20) }
@@ -207,6 +210,55 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
             automation.injectInputEvent(event, true)
             event.recycle()
         }
+        instrumentation.waitForIdleSync()
+    }
+
+    /** Both players hide the system bars with their controls. */
+    protected fun waitForNoControls() = waitFor("the controls and the system bars to hide") {
+        button(R.string.common_back)() == null && visibleBars() == 0
+    }
+
+    /** How many of the status bar and the navigation bar are visible. */
+    protected fun visibleBars(): Int = window { view ->
+        listOf(WindowInsets.Type.statusBars(), WindowInsets.Type.navigationBars()).count { view.rootWindowInsets.isVisible(it) }
+    }
+
+    /** Taps in the middle of the width, at the part [down] of the height. */
+    protected fun tapThePicture(down: Float = 0.5f) {
+        val (width, height) = window { it.width to it.height }
+        move(width / 2f, height * down, width / 2f, height * down, steps = 0)
+    }
+
+    /**
+     * Taps [node] as soon as it is there. [tap] waits a second for the screen to come to rest, which is long for controls
+     * that hide after a few seconds, and they do not move.
+     */
+    protected fun tapAtOnce(node: () -> AccessibilityNodeInfo?) {
+        var found: AccessibilityNodeInfo? = null
+        waitFor("something to tap") {
+            found = node()
+            found != null
+        }
+        val bounds = checkNotNull(found).bounds()
+        move(bounds.exactCenterX(), bounds.exactCenterY(), bounds.exactCenterX(), bounds.exactCenterY(), steps = 0)
+    }
+
+    /** A finger that goes down, moves in [steps] and is lifted. Without steps it is a tap. */
+    protected fun move(fromX: Float, fromY: Float, toX: Float, toY: Float, steps: Int = 10) {
+        val start = SystemClock.uptimeMillis()
+        fun send(action: Int, x: Float, y: Float) {
+            val event = MotionEvent.obtain(start, SystemClock.uptimeMillis(), action, x, y, 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            automation.injectInputEvent(event, true)
+            event.recycle()
+        }
+        send(MotionEvent.ACTION_DOWN, fromX, fromY)
+        for (step in 1..steps) {
+            // The system takes a gesture from the edge by its speed, so the finger takes its time.
+            SystemClock.sleep(16)
+            send(MotionEvent.ACTION_MOVE, fromX + (toX - fromX) * step / steps, fromY + (toY - fromY) * step / steps)
+        }
+        send(MotionEvent.ACTION_UP, toX, toY)
         instrumentation.waitForIdleSync()
     }
 

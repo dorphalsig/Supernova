@@ -1,7 +1,6 @@
 package app.suprnova
 
 import android.os.Build
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import app.suprnova.core.R
@@ -47,6 +46,4 @@ class TabletMoviePageTest : TabletAppTest() {
     }
 
     private fun shown(): List<String> = nodes().flatMap { it.ownTexts() }
-
-    private fun card(title: String): () -> AccessibilityNodeInfo? = { nodes().firstOrNull { it.isClickable && title in it.texts() } }
 }

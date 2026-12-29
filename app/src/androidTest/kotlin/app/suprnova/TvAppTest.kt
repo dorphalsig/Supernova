@@ -118,6 +118,19 @@ abstract class TvAppTest {
     /** A row has the focus, so OK plays a channel. */
     protected fun waitForChannelList() = waitForFocus("a channel", LONG) { node -> node.texts().any { "Sample" in it } }
 
+    /** From the list of the channels over the menu to the wall of the movies. */
+    protected fun openMovies() {
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        waitForFocus("the topics") { node -> node.texts().none { "Sample" in it } }
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        waitForFocus("the menu") { text(R.string.common_live_tv) in it.texts() }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        waitForFocus("the movies of the menu") { text(R.string.common_movies) in it.texts() }
+        press(KeyEvent.KEYCODE_DPAD_CENTER)
+    }
+
+    protected fun waitForCard(title: String) = waitForFocus("the card of $title") { title in it.texts() }
+
     /** Plays the channel with the focus and returns it. */
     protected fun playFocusedChannel(not: TitleId? = null): TitleId {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
@@ -221,7 +234,7 @@ abstract class TvAppTest {
     protected fun AccessibilityNodeInfo.texts(): List<String> = andBelow().flatMap { it.ownTexts() }
 
     /** Is the middle of the screen a picture? Without one it is black, but for the small progress ring. */
-    private fun showsPicture(): Boolean {
+    protected fun showsPicture(): Boolean {
         val screen = instrumentation.uiAutomation.takeScreenshot() ?: return false
         val middle = Rect(screen.width / 4, screen.height / 4, screen.width * 3 / 4, screen.height * 3 / 4)
         val points = (0 until 400).map { screen.getPixel(middle.left + it % 20 * middle.width() / 20, middle.top + it / 20 * middle.height() / 20) }

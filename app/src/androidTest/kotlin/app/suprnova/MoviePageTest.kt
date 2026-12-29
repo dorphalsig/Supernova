@@ -40,18 +40,6 @@ class MoviePageTest : TvAppTest() {
 
     private fun shown(): List<String> = nodes().mapNotNull { (it.text ?: it.contentDescription)?.toString() }
 
-    private fun openMovies() {
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        waitForFocus("the topics") { node -> node.texts().none { "Sample" in it } }
-        press(KeyEvent.KEYCODE_DPAD_LEFT)
-        waitForFocus("the menu") { text(R.string.common_live_tv) in it.texts() }
-        press(KeyEvent.KEYCODE_DPAD_DOWN)
-        waitForFocus("the movies of the menu") { text(R.string.common_movies) in it.texts() }
-        press(KeyEvent.KEYCODE_DPAD_CENTER)
-    }
-
-    private fun waitForCard(title: String) = waitForFocus("the card of $title") { title in it.texts() }
-
     /** From the card at [from] of the wall to the one at [to]: to the start of the row, then down or up, then right. */
     private fun move(from: Int, to: Int) {
         repeat(from % COLUMNS) { press(KeyEvent.KEYCODE_DPAD_LEFT) }
