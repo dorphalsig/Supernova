@@ -30,19 +30,26 @@ internal class StepOrder(private val listsTogether: Boolean, private val sorted:
      *
      * @param open every step that is due, running or stopped, in the order of a load and without the login check
      * @param running the steps in work, also the login check
+     * @param aside those of [running] that wait for the end of playback. They let the later ones pass
      * @param held the stopped steps that wait to start again, also the login check
      */
-    fun next(open: List<DueStep>, running: Set<DueStep>, held: Set<DueStep>): DueStep? {
+    fun next(open: List<DueStep>, running: Set<DueStep>, held: Set<DueStep>, aside: Set<DueStep> = emptySet()): DueStep? {
         val loginHeld = held.any { it.step == SyncStep.LOGIN_CHECK }
+        val working = (running - aside).map { it.step }
+        // Without the new channels there is nothing to sort, and the guides need the result.
+        val channelsWait = aside.any { it.step == SyncStep.LIVE_CATEGORIES || it.step == SyncStep.CHANNELS }
+        val oneWaits = aside.isNotEmpty()
         val unfinished = mutableListOf<SyncStep>()
         var oneIsStopped = false
         for (step in open) {
             when {
+                step in aside -> Unit
                 step in running -> unfinished += step.step
                 step in held || (loginHeld && step.step in PROVIDER_STEPS) -> oneIsStopped = true
                 // A stopped step lets the later ones pass, but the lists keep their order and the cleanup stays last.
                 oneIsStopped && (step.step in CATEGORY_STEPS || step.step in LIST_STEPS || step.step == SyncStep.CLEANUP) -> Unit
-                unfinished.none { comesBefore(it, step.step) } && fitsBeside(step.step, running.map { it.step }) -> return step
+                (channelsWait && (step.step == SyncStep.SORT_CHANNELS || step.step in GUIDE_STEPS)) || (oneWaits && step.step == SyncStep.CLEANUP) -> Unit
+                unfinished.none { comesBefore(it, step.step) } && fitsBeside(step.step, working) -> return step
                 else -> unfinished += step.step
             }
         }

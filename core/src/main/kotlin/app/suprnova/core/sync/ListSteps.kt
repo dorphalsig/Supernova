@@ -23,9 +23,12 @@ import app.suprnova.core.xc.Servers
 import app.suprnova.core.xc.XcApi
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.slf4j.LoggerFactory
 
@@ -41,6 +44,9 @@ private val LIST_TYPES = mapOf(SyncStep.CHANNELS to ListType.LIVE, SyncStep.MOVI
 
 /** The reasons of a failed read of a whole list that lead to reading it by category (DEC-46). `EMPTY` has its own condition. */
 private val COUNTED = setOf(SyncProblem.BROKEN_OFF, SyncProblem.REFUSED, SyncProblem.NOT_A_LIST, SyncProblem.EMPTY)
+
+/** Answers that say no. The other ones of [NOT_BESIDE_OTHERS] can also come from a bad network. */
+private val REFUSALS = setOf(SyncProblem.REFUSED, SyncProblem.TOO_MANY_REQUESTS, SyncProblem.WRONG_LOGIN)
 
 /** Ends the read of a list as soon as the storage takes no more entries. */
 private class StorageFullException : RuntimeException()
@@ -76,34 +82,84 @@ internal class ListSteps(
     override suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult {
         val account = checkNotNull(step.account)
         val permit = connections.openForSync(account, onScreen = false) ?: return StepResult.Failed(SyncProblem.NOT_NOW)
-        return Line(account, permit).use {
+        val report = Report(progress)
+        return Line(account, permit, report::waits).use {
             val categoryType = CATEGORY_TYPES[step.step]
             when {
                 step.step == SyncStep.LOGIN_CHECK -> checkLogin(it, account)
                 categoryType != null -> readCategories(it, account, categoryType)
-                step.step == SyncStep.CHANNELS -> providerTurns.channels(account) { readList(it, account, ListType.LIVE, progress) }
-                else -> readList(it, account, LIST_TYPES.getValue(step.step), progress)
+                step.step == SyncStep.CHANNELS -> providerTurns.channels(account) { readList(it, account, ListType.LIVE, report::counts) }
+                else -> readList(it, account, LIST_TYPES.getValue(step.step), report::counts)
             }
         }
     }
 
-    /** The permit of a step. A step can give it back and get a new one for a later request. */
-    private inner class Line(private val account: AccountId, private var permit: Permit) : AutoCloseable {
+    /** Puts together what the reader and the requests of a step report. */
+    private class Report(private val progress: (StepProgress) -> Unit) {
+        private var last = StepProgress(0)
+
+        @Synchronized
+        fun counts(counts: StepProgress) = show(counts.copy(waitsForPlayback = last.waitsForPlayback))
+
+        @Synchronized
+        fun waits(forPlayback: Boolean) {
+            if (forPlayback != last.waitsForPlayback) show(last.copy(waitsForPlayback = forPlayback))
+        }
+
+        private fun show(next: StepProgress) {
+            last = next
+            progress(next)
+        }
+    }
+
+    /**
+     * The permit of a step. A step can give it back and get a new one for a later request.
+     *
+     * @param waits is told whether the step waits for the end of playback
+     */
+    private inner class Line(private val account: AccountId, private var permit: Permit, private val waits: (Boolean) -> Unit) : AutoCloseable {
         @Volatile
         private var givenBack = false
 
-        /** Waits for a new permit if the last one was given back. */
-        suspend fun permit(): Permit {
+        /** Waits for a new permit if the last one was given back. Null: a channel plays, and [unlessPlaying] is true. */
+        suspend fun permit(unlessPlaying: Boolean): Permit? {
             while (givenBack) {
                 val next = connections.openForSync(account, onScreen = false)
                 if (next == null) {
-                    connections.catalogFree(account).first { it }
+                    if (unlessPlaying && connections.playbackActive.value) return null
+                    waiting {
+                        combine(connections.playbackActive, connections.catalogFree(account)) { playing, free -> free || (unlessPlaying && playing) }.first { it }
+                    }
                 } else {
                     permit = next
                     givenBack = false
                 }
             }
             return permit
+        }
+
+        /** Runs [work], which waits for a turn or a permit, and tells meanwhile whether a channel is the reason. */
+        suspend fun <T> waiting(work: suspend () -> T): T = coroutineScope {
+            val watcher = launch {
+                combine(connections.playbackActive, connections.catalogFree(account)) { playing, free -> playing && !free }.collect { waits(it) }
+            }
+            try {
+                work()
+            } finally {
+                watcher.cancel()
+                waits(false)
+            }
+        }
+
+        /** Waits until no channel plays, whether or not there is a permit. */
+        suspend fun untilPlaybackEnds() {
+            if (!connections.playbackActive.value) return
+            waits(true)
+            try {
+                connections.playbackActive.first { !it }
+            } finally {
+                waits(false)
+            }
         }
 
         /** Any thread may call it. */
@@ -117,18 +173,108 @@ internal class ListSteps(
         }
     }
 
+    /**
+     * The tries of one request. If it failed beside another one, it may be sent again: beside another one of the load, as
+     * [ProviderTurns] says; beside a channel, after the channel has ended; beside a screen, such as a poster, while the
+     * screens may not ask. Only this request waits. The other lists go on until they are refused themselves.
+     *
+     * If the provider refused it and takes it alone, catalog requests count towards the connections of the account from then
+     * on, as after [Connections.pauseCatalog] for a channel, and the permits keep them apart.
+     */
+    private inner class Tries(private val line: Line, private val account: AccountId, private val type: ListType) {
+        private val turn = providerTurns.Turn(account, type)
+        private var wasRefused = false
+        private var afterPlayback = false
+        private var withoutScreens = false
+
+        /** The limit of the account is 1 for this request. That closes the permits of the screens. Never while a channel plays. */
+        private var limited = false
+
+        suspend fun <T> use(work: suspend (Tries) -> T): T = try {
+            work(this)
+        } finally {
+            turn.close()
+            endLimit()
+        }
+
+        suspend fun permit(): Permit {
+            while (true) {
+                if (afterPlayback) {
+                    providerTurns.letOthersPass(account, type, line::untilPlaybackEnds)
+                    afterPlayback = false
+                }
+                turn.take(onWait = line::giveBack, waiting = { line.waiting(it) })
+                // With another list in work the limit would end it. If this request is refused again, it gets its turn alone.
+                if (withoutScreens && !limited && turn.isAlone && !connections.playbackActive.value) {
+                    limited = true
+                    connections.setLimit(account, 1, catalogCounts = true)
+                }
+                line.permit(unlessPlaying = limited)?.let { return it }
+                // A channel started, and the limit must not hold up the other lists as long as it plays.
+                turn.close()
+                endLimit()
+                afterPlayback = true
+            }
+        }
+
+        /** The answer has arrived completely, so the next request may start. Any thread may call it. */
+        fun arrived() {
+            line.giveBack()
+            turn.close()
+        }
+
+        /** True: the request may be sent again with the next [permit]. */
+        suspend fun mayTryAgain(permit: Permit, problem: SyncProblem): Boolean {
+            val again = turn.failedBesideAnother(problem) || failedBesideScreen(permit, problem)
+            if (!again) return false
+            if (problem in REFUSALS) wasRefused = true
+            endLimit()
+            return true
+        }
+
+        private suspend fun failedBesideScreen(permit: Permit, problem: SyncProblem): Boolean {
+            if (problem !in NOT_BESIDE_OTHERS || !permit.wasBesideOthers || !permit.isOpen) return false
+            if (connections.playbackActive.value) afterPlayback = true else withoutScreens = true
+            log.info("A request for {} of account {} failed beside a {}: {}. It is sent again later", type, account.value, if (afterPlayback) "channel" else "screen", problem)
+            line.giveBack()
+            turn.close()
+            // With one connection the refused requests would meet each other after playback, and none could show that it is taken alone.
+            if (afterPlayback && problem in REFUSALS && accounts().account(account).first()?.maxConnections == 1) providerTurns.oneAtATime(account)
+            return true
+        }
+
+        suspend fun succeeded() {
+            if (!wasRefused || turn.beside) return
+            val stored = accounts().account(account).first()?.takeIf { !it.catalogCounts } ?: return
+            log.info("Catalog requests count towards the connections of account {}", account.value)
+            limited = false
+            connections.setLimit(account, stored.maxConnections, catalogCounts = true)
+            withContext(NonCancellable) { accounts().saveCatalogCounts(account, true) }
+        }
+
+        /** Back to the stored limit. Playback may have found out in the meantime that requests count. */
+        private suspend fun endLimit() {
+            if (!limited) return
+            limited = false
+            withContext(NonCancellable) {
+                accounts().account(account).first()?.let { connections.setLimit(account, it.maxConnections, it.catalogCounts) }
+            }
+        }
+    }
+
     /** Runs [work] when the list of [type] may write. */
     private suspend fun <T> store(type: ListType, work: suspend () -> T): T =
         if (type == ListType.LIVE) turns.forChannels(work) else turns.forOthers(work)
 
     /** Saves the status of the account and, after a right login, its facts and connection limit. */
     private suspend fun checkLogin(line: Line, account: AccountId): StepResult {
-        val check = providerTurns.Turn(account, ListType.LIVE).use { turn ->
+        val check = Tries(line, account, ListType.LIVE).use { tries ->
             var answer: LoginCheck
             do {
-                turn.take(onWait = line::giveBack)
-                answer = servers.check(line.permit(), account, Servers.From.FIRST)
-            } while (answer !is LoginCheck.Right && turn.failedBesideAnother(problemOf(answer)))
+                val permit = tries.permit()
+                answer = servers.check(permit, account, Servers.From.FIRST)
+            } while (answer !is LoginCheck.Right && tries.mayTryAgain(permit, problemOf(answer)))
+            if (answer is LoginCheck.Right) tries.succeeded()
             answer
         }
         if (check !is LoginCheck.Right) {
@@ -267,7 +413,6 @@ internal class ListSteps(
                         change { it.copy(found = found, total = found.takeIf { complete }) }
                         if (complete) {
                             if (type == ListType.LIVE) turn = turns.reserveForChannels()
-                            line.giveBack()
                             downloaded()
                         }
                     },
@@ -306,33 +451,35 @@ internal class ListSteps(
      */
     private suspend fun <T> atWorkingAddress(
         line: Line, account: AccountId, type: ListType, request: suspend (Permit, arrived: () -> Unit) -> ListResult<T>,
-    ): ListResult<T> = providerTurns.Turn(account, type).use { atWorkingAddress(it, line, account, request) }
+    ): ListResult<T> = Tries(line, account, type).use { atWorkingAddress(it, account, request) }
 
     private suspend fun <T> atWorkingAddress(
-        turn: ProviderTurns.Turn, line: Line, account: AccountId, request: suspend (Permit, arrived: () -> Unit) -> ListResult<T>,
+        tries: Tries, account: AccountId, request: suspend (Permit, arrived: () -> Unit) -> ListResult<T>,
     ): ListResult<T> {
         var address = servers.inUse(account)
         val asked = mutableSetOf<ServerNumber>()
         var failed: ListResult<T>? = null
         while (true) {
-            turn.take(onWait = line::giveBack)
-            val permit = line.permit()
+            val permit = tries.permit()
             when (val ready = servers.ready(permit, account, address)) {
                 is Ready.Stop -> {
                     val problem = problemOf(ready.cause)
-                    if (turn.failedBesideAnother(problem)) continue
+                    if (tries.mayTryAgain(permit, problem)) continue
                     return ListResult.Failed(problem)
                 }
                 is Ready.Go -> if (failed != null) return failed
                 is Ready.Other -> address = ready.address
             }
             if (!asked.add(address.number)) return checkNotNull(failed)
-            val result = request(permit, turn::close)
+            val result = request(permit, tries::arrived)
             // A request that was cancelled may answer with a failure of its own.
             currentCoroutineContext().ensureActive()
             when {
-                result !is ListResult.Failed -> return result
-                turn.failedBesideAnother(result.problem) -> asked -= address.number
+                result !is ListResult.Failed -> {
+                    tries.succeeded()
+                    return result
+                }
+                tries.mayTryAgain(permit, result.problem) -> asked -= address.number
                 else -> failed = result
             }
         }

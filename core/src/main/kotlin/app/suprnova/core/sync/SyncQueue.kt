@@ -40,8 +40,8 @@ interface StepRunner {                                                    // one
     suspend fun run(step: DueStep, progress: (StepProgress) -> Unit): StepResult     // cancelled when the step must stop
 }
 
-/** How far a list is. The names are those of [PartState.Loading]. */
-data class StepProgress(val stored: Int, val found: Int = 0, val total: Int? = null)
+/** How far a list is. The names are those of [PartState.Loading]. [waitsForPlayback]: its next request waits until the channel ends. */
+data class StepProgress(val stored: Int, val found: Int = 0, val total: Int? = null, val waitsForPlayback: Boolean = false)
 
 data class WantedStep(val step: DueStep, val everyHours: Int)               // 0: due as long as the runner wants it. Only SORT_CHANNELS and the step that deletes the public guides
 

@@ -22,6 +22,7 @@ interface Connections {
 
 interface Permit : AutoCloseable {
     val isOpen: Boolean
+    val wasBesideOthers: Boolean                                        // another permit of the account was open since the last requests()
     fun requests(client: OkHttpClient): Call.Factory                    // ends the previous sender of this permit
     override fun close()                                                // a second call does nothing
 }

@@ -64,7 +64,7 @@ class FakeProvider(
     val refused: MutableList<String> = CopyOnWriteArrayList()
 
     /**
-     * Whether category, list and guide requests use connections too, as with some providers: they count in
+     * Whether category, list, guide and picture requests use connections too, as with some providers: they count in
      * `active_cons` and are refused above the limit. Off, as with the provider that was measured.
      */
     @Volatile var catalogCounts = false
@@ -221,7 +221,10 @@ class FakeProvider(
     private fun good(request: RecordedRequest, endpoint: Endpoint, id: String?, fault: Fault?): MockResponse {
         val url = request.url
         val path = url.pathSegments
-        if (endpoint == Endpoint.PICTURE) return bytes(Media.file("logo.png"), "image/png", fault)
+        if (endpoint == Endpoint.PICTURE) {
+            val connection = if (!catalogCounts) null else takeConnection() ?: return refuse("$endpoint")
+            return counted(bytes(Media.file("logo.png"), "image/png", fault), connection)
+        }
         if (path.first() == "hls") return segment(path, fault)
         val (user, password) = if (path.first() in STREAM_PATHS) path.getOrNull(1) to path.getOrNull(2)
         else url.queryParameter("username") to url.queryParameter("password")

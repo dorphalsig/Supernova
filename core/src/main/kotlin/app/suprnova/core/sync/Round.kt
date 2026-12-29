@@ -62,7 +62,7 @@ internal class Round(
     private sealed interface Event {
         /** [result] is null if the step was stopped. */
         class Ended(val step: DueStep, val result: StepResult?) : Event
-        class Progress(val part: CatalogPart, val progress: StepProgress) : Event
+        class Progress(val step: DueStep, val progress: StepProgress) : Event
         class HoldChanged(val step: DueStep, val hold: Hold) : Event
         data object Asked : Event
     }
@@ -81,6 +81,9 @@ internal class Round(
     /** Steps that are due, running or stopped, in the order of a load. */
     private var open: List<DueStep> = emptyList()
     private val running = mutableMapOf<DueStep, Job>()
+
+    /** Those of [running] that wait for the end of playback before their next request. */
+    private val aside = mutableSetOf<DueStep>()
     private val held = mutableMapOf<DueStep, Hold>()
     private val holdWatchers = mutableMapOf<DueStep, Job>()
 
@@ -234,7 +237,7 @@ internal class Round(
     /** The next step that may start now. It is the login check if that one must come first. */
     private fun nextReady(): DueStep? {
         val order = StepOrder(daily.listsTogether(facts.value), sorted = outcomes.any { (step, end) -> step.step == SyncStep.SORT_CHANNELS && end == Outcome.DONE })
-        val next = order.next(open, running.keys, held.keys)
+        val next = order.next(open, running.keys, held.keys, aside)
         val needsLogin = next != null && next.step in PROVIDER_STEPS && login !in outcomes && runnerOf(login) != null
         return if (needsLogin) login else next
     }
@@ -252,7 +255,7 @@ internal class Round(
         var result: StepResult? = null
         val job = launch {
             try {
-                val answer = runner.run(step) { count -> partOf(step.step)?.let { events.trySend(Event.Progress(it, count)) } }
+                val answer = runner.run(step) { count -> events.trySend(Event.Progress(step, count)) }
                 // A step that was told to stop may still answer, for example that its connection broke off.
                 if (isActive || answer !is StepResult.Failed) result = answer
             } catch (stopped: CancellationException) {
@@ -306,7 +309,12 @@ internal class Round(
     private suspend fun CoroutineScope.handle(event: Event): Boolean {
         when (event) {
             is Event.Asked -> return true
-            is Event.Progress -> progress[event.part] = event.progress
+            is Event.Progress -> {
+                // The categories have no count of their own and must not reset that of the list.
+                partOf(event.step.step)?.takeIf { event.step.step !in CATEGORY_STEPS }?.let { progress[it] = event.progress }
+                if (!event.progress.waitsForPlayback) aside -= event.step
+                else return event.step in running && aside.add(event.step)
+            }
             is Event.HoldChanged -> when {
                 event.step !in held -> Unit
                 event.hold == Hold.GO -> {
@@ -317,6 +325,7 @@ internal class Round(
             }
             is Event.Ended -> {
                 running -= event.step
+                aside -= event.step
                 val stoppedBySetting = askedAgain.remove(event.step)
                 val problem = (event.result as? StepResult.Failed)?.problem
                 when {
@@ -371,6 +380,7 @@ internal class Round(
         val view = RoundView(
             open = if (login in running || login in held) shown + login else shown,
             running = running.keys,
+            aside = aside,
             begun = begun,
             waitsForPlayback = Hold.WAIT_FOR_PLAYBACK in held.values,
             progress = progress,
