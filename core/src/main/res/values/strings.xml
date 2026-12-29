@@ -320,6 +320,8 @@
     <string name="player_stop">Stop</string>
     <!-- Stands for the name of an expired account where a screen does not have the name. -->
     <string name="player_expired_account">Your account</string>
+    <string name="player_channel_up">Channel up</string>
+    <string name="player_channel_down">Channel down</string>
 
     <!-- pin -->
     <string name="pin_enter_title">Enter PIN</string>
