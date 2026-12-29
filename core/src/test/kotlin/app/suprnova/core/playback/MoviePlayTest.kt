@@ -51,6 +51,12 @@ class MoviePlayTest {
         rig.until("the movie moves on") { place > before + 1_000 }
     }
 
+    /** Pauses, and lets the thread of the player stop its clock before the test moves time in large steps. */
+    private fun pause() {
+        movies.pause()
+        rig.letRun(500)
+    }
+
     // Start
 
     @Test fun startsAtTheGivenPlace() {
@@ -154,7 +160,8 @@ class MoviePlayTest {
     @Test fun aShortPauseKeepsTheStream() {
         play()
         movies.pause()
-        assertEquals(TitleState.Paused(TunerRig.movie(MOVIE)), state)
+        assertEquals("at once", TitleState.Paused(TunerRig.movie(MOVIE)), state)
+        rig.letRun(500)
         assertFalse("the screen saver protects the TV", rig.holder.keepScreenOn)
         val paused = place
         rig.letRest(Tunables.PAUSE_KEEPS_STREAM - 1.minutes)
@@ -171,7 +178,7 @@ class MoviePlayTest {
 
     @Test fun aLongPauseGivesTheConnectionBack() {
         play(300_000)
-        movies.pause()
+        pause()
         val paused = place
         rig.letRest(Tunables.PAUSE_KEEPS_STREAM + 1.minutes)
         assertTrue(state is TitleState.Paused)
@@ -188,7 +195,7 @@ class MoviePlayTest {
 
     @Test fun aJumpDuringALongPauseCounts() {
         play()
-        movies.pause()
+        pause()
         rig.letRest(Tunables.PAUSE_KEEPS_STREAM + 1.minutes)
         val before = requests().size
         movies.seekTo(400_000)
@@ -202,7 +209,7 @@ class MoviePlayTest {
 
     @Test fun aJumpDuringAShortPauseShowsThePlaceAndStaysPaused() {
         play()
-        movies.pause()
+        pause()
         movies.seekTo(400_000)
         rig.letRun(2_000)
         assertTrue(state is TitleState.Paused)
@@ -252,7 +259,7 @@ class MoviePlayTest {
 
     @Test fun aChannelStartsAfterAPausedMovie() {
         play()
-        movies.pause()
+        pause()
         movies.stop()
         rig.tune(1)
         rig.untilPlaying(1)
