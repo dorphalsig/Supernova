@@ -41,6 +41,7 @@ import app.suprnova.core.parts.FakeGate
 import app.suprnova.core.parts.FakeLiveStore
 import app.suprnova.core.parts.FakeServers
 import app.suprnova.core.parts.FakeSettings
+import app.suprnova.core.parts.FakeTitlePlayer
 import app.suprnova.core.parts.FakeUserStore
 import app.suprnova.core.parts.FakeXcApi
 import app.suprnova.core.profiles.Filter
@@ -161,7 +162,7 @@ class LeavingDeviceTest {
         onMain {
             tuner = tuner(channel, isRadio)
             LeavingActivity.leaving = RealLeaving(
-                context, tuner, holder, FakeGate(), FakeUserStore(answers("profile" to flowOf(owner))), FakeSettings(answers("get" to "1")),
+                context, tuner, FakeTitlePlayer(), holder, FakeGate(), FakeUserStore(answers("profile" to flowOf(owner))), FakeSettings(answers("get" to "1")),
                 FakeDeviceFacts(answers("type" to DeviceType.TABLET)), ProcessLifecycleOwner.get().lifecycle.currentStateFlow, scope,
             )
         }

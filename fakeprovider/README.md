@@ -26,7 +26,7 @@ Open these addresses on the computer, or call them with `curl`. Quote them in a 
 | `/fake?login.status=Expired` | A field of `user_info`. The value `missing` leaves it out |
 
 - **Faults:** an HTTP code, `silence`, `stall` (silent in the middle), `breakoff` (closed in the middle),
-  `truncated` (complete transfer of half the document; a stream ends after 10 s), `html`, `otherjson`,
+  `truncated` (complete transfer of half the document; a live stream ends after 10 s, a movie after half of it), `html`, `otherjson`,
   `emptyobject`, `userinfo`, `redirect` (or `redirect:<address>`), `slow:<milliseconds>` (the answer is sent slowly; streams are not slowed).
 - **`on`:** `login`, `categories`, `live`, `movies`, `series`, `short_guide`, `guide`, `stream`, `picture`,
   `details`.

@@ -22,7 +22,7 @@ interface TitlePlayer {
     /** After Stopped: tries again at the last place. */
     fun retry()
 
-    /** The user gives up waiting while the movie loads. */
+    /** The user gives up waiting while the movie loads or reconnects. */
     fun stopTrying()
 
     /** Does nothing if no movie is open, so it never stops a channel. */

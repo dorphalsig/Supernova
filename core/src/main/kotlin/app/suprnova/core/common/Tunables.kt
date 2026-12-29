@@ -30,6 +30,8 @@ object Tunables {
     val SEEK_WAIT = 500.milliseconds
     /** After this pause a movie gives its connection back. */
     val PAUSE_KEEPS_STREAM = 5.minutes
+    /** A movie whose stream ends cleanly, but earlier than this before its length, was cut off. */
+    val END_TOLERANCE = 60.seconds
 
     const val BUFFER_MAX = 100 * MB
     const val OTHER_MEMORY = 105 * MB

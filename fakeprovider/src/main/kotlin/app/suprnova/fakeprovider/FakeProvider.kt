@@ -68,6 +68,9 @@ class FakeProvider(
     /** Sends the guide file packed with gzip. */
     @Volatile var gzipGuide = false
 
+    /** The length in bytes of a movie with the fault Truncated. Half of the file, which ends within a picture. */
+    @Volatile var movieCut = HALF_MOVIE
+
     init {
         val dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest) = answer(request)
@@ -129,6 +132,7 @@ class FakeProvider(
         catalogCounts = false
         brokenEntries = false
         gzipGuide = false
+        movieCut = HALF_MOVIE
         log.info("reset")
     }
 
@@ -216,7 +220,7 @@ class FakeProvider(
             // As real providers: the API says auth 0, files and streams are refused.
             return if (path.first() == "player_api.php") text("""{"user_info":{"auth":0}}""") else status(401)
         }
-        if (path.first() == "movie") return movie(path, request.headers["Range"])
+        if (path.first() == "movie") return movie(path, request.headers["Range"], fault)
         if (endpoint == Endpoint.STREAM) return stream(path, fault)
         if (endpoint == Endpoint.LOGIN) return bytes(userInfo().toByteArray(), JSON, fault)
 
@@ -362,15 +366,15 @@ class FakeProvider(
         }
     }
 
-    /** The same file for every movie and extension, from the first byte of [range] on. */
-    private fun movie(path: List<String>, range: String?): MockResponse {
+    /** The same file for every movie and extension, from the first byte of [range] on. A Truncated one is [movieCut] bytes long. */
+    private fun movie(path: List<String>, range: String?, fault: Fault?): MockResponse {
         val id = path.getOrNull(3)?.substringBefore('.')?.toIntOrNull()?.takeIf(Catalog::isMovie) ?: return status(404)
-        val file = Media.file("movie.mp4")
+        val file = Media.file("movie.mp4").let { if (fault == Fault.Truncated) it.copyOf(movieCut) else it }
         val from = if (range == null) 0 else FROM_BYTE.matchEntire(range)?.groupValues?.get(1)?.toIntOrNull() ?: return status(400)
         if (from >= file.size) return status(416)
         val connection = takeConnection() ?: return refuse("movie $id")
         val answer = MockResponse.Builder()
-            .body(movieBody(file, from, connection))
+            .body(movieBody(file, from, fault, connection))
             .addHeader("Content-Type", "video/mp4")
             .addHeader("Accept-Ranges", "bytes")
             .addHeader("Connection", "close")
@@ -381,9 +385,10 @@ class FakeProvider(
 
     /**
      * About the first minute at once, then 10 times as fast as playback. So the request still uses its connection while
-     * the movie plays, as with a real movie, which is too large for the buffers.
+     * the movie plays, as with a real movie, which is too large for the buffers. A Stall or BreakOff comes after about
+     * 20 seconds of the movie.
      */
-    private fun movieBody(file: ByteArray, from: Int, connection: Long) = object : MockResponseBody {
+    private fun movieBody(file: ByteArray, from: Int, fault: Fault?, connection: Long) = object : MockResponseBody {
         override val contentLength = (file.size - from).toLong()
 
         override fun writeTo(sink: BufferedSink) {
@@ -391,19 +396,32 @@ class FakeProvider(
                 reserved.remove(connection)
                 streaming.incrementAndGet()
             }
+            var counted = true
             try {
-                val part = file.size / Media.MOVIE_SECONDS
+                val part = Media.file("movie.mp4").size / Media.MOVIE_SECONDS
+                val faultAt = maxOf(from, MOVIE_INDEX) + 20 * part
                 for (at in from until file.size step part) {
                     if (closed) return
+                    if (at >= faultAt && fault == Fault.BreakOff) return
+                    if (at >= faultAt && fault == Fault.Stall) {
+                        streaming.decrementAndGet()
+                        counted = false
+                        return stall()
+                    }
                     sink.write(file, at, minOf(part, file.size - at)).flush()
                     if (at - from >= MOVIE_HEAD_START) Thread.sleep(100)
                 }
             } catch (e: IOException) {
                 log.fine { "player closed the movie: ${e.message}" }
             } finally {
-                streaming.decrementAndGet()
+                if (counted) streaming.decrementAndGet()
             }
         }
+    }
+
+    /** Sends nothing more. The caller stops counting the stream first, because a closed one is not noticed here. */
+    private fun stall() {
+        while (!closed) Thread.sleep(100)
     }
 
     /** A live playlist of the last 3 segments. It never ends. */
@@ -440,11 +458,9 @@ class FakeProvider(
                     while (!closed) {
                         if (index == HEAD_START && fault == Fault.BreakOff) return
                         if (index == HEAD_START && fault == Fault.Stall) {
-                            // A closed stream is not noticed here, so a stalled one stops counting.
                             streaming.decrementAndGet()
                             counted = false
-                            while (!closed) Thread.sleep(100)
-                            return
+                            return stall()
                         }
                         if (index == Media.SEGMENTS.toLong() && fault == Fault.Truncated) return
                         send(sink, Media.segment(radio, index), paced = index >= HEAD_START)
@@ -541,7 +557,11 @@ class FakeProvider(
         const val PASSWORD = "testpass"
         private const val JSON = "application/json"
         private const val HEAD_START = 2L
+        private val HALF_MOVIE = Media.file("movie.mp4").size / 2
         private const val MOVIE_HEAD_START = 300_000
+
+        /** The index at the front of the movie ends here. */
+        private const val MOVIE_INDEX = 170_000
 
         /** Their paths hold the login: `/live/{user}/{password}/{id}.{extension}`. */
         private val STREAM_PATHS = setOf("live", "movie")

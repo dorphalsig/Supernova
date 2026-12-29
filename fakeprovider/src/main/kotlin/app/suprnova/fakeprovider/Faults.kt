@@ -17,7 +17,7 @@ sealed interface Fault {
     /** The connection closes in the middle of the answer. */
     data object BreakOff : Fault
 
-    /** A complete transfer of half the document. A live stream ends cleanly after one clip of 10 seconds. */
+    /** A complete transfer of half the document. A live stream ends cleanly after one clip of 10 seconds, a movie after half of its 10 minutes. */
     data object Truncated : Fault
 
     /** Code 200 with a web page. */

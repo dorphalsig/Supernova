@@ -3,6 +3,7 @@ package app.suprnova.fakeprovider
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.net.ConnectException
+import java.net.ProtocolException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.util.concurrent.CopyOnWriteArrayList
@@ -368,6 +369,23 @@ class FakeProviderTest {
         assertEquals(404, movie(null, id = 1016).use { it.code })
         // The login is in no line.
         assertEquals("movie/1000.mkv bytes=2500000-", fake.requests[1])
+    }
+
+    @Test
+    fun aMovieBreaksStallsOrEnds() {
+        val file = Media.file("movie.mp4")
+        fake.fail(Fault.BreakOff, Endpoint.STREAM)
+        // The length was promised, so this is no clean end.
+        movie("bytes=1000000-").use { assertThrows(ProtocolException::class.java) { it.body.bytes() } }
+        fake.fail(Fault.Stall, Endpoint.STREAM)
+        movie("bytes=1000000-").use { assertThrows(SocketTimeoutException::class.java) { it.body.bytes() } }
+        fake.fail(Fault.Truncated, Endpoint.STREAM)
+        movie("bytes=1000000-").use { assertArrayEquals(file.copyOfRange(1_000_000, file.size / 2), it.body.bytes()) }
+        fake.movieCut = 1_000_010
+        movie("bytes=1000000-").use { assertEquals(10, it.body.bytes().size) }
+        // None of them holds the connection.
+        fake.reset()
+        movie("bytes=2700000-").use { assertEquals(206, it.code) }
     }
 
     @Test

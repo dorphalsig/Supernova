@@ -39,7 +39,7 @@ internal enum class Failure(
     /** The stream ended, broke off or holds something else than a stream. */
     BROKEN_OFF,
 
-    /** A movie came to its end. A channel has none, so there it is [BROKEN_OFF]. */
+    /** The stream of a movie came to a clean end, maybe too early. A channel has none, so there it is [BROKEN_OFF]. */
     ENDED,
 
     /** A host that the app must not contact. */

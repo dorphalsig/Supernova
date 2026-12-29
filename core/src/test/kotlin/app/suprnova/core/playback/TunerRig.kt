@@ -95,6 +95,9 @@ internal class TunerRig(
     /** Every state in order. */
     val states = mutableListOf<PlayerState>()
 
+    /** Every state of the movie in order. */
+    val movieStates = mutableListOf<TitleState>()
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val serverList = addresses(provider).mapIndexed { i, url -> ServerAddress(ServerNumber(i + 1), url) }
 
@@ -156,6 +159,7 @@ internal class TunerRig(
         for (title in 1L..5L) channels[title] = channel(title)
         // Unconfined, so that no state is skipped.
         scope.launch(Dispatchers.Unconfined) { tuner.state.collect { states += it } }
+        scope.launch(Dispatchers.Unconfined) { movies.state.collect { movieStates += it } }
     }
 
     fun catalogCounts(on: Boolean) = accounts.set(

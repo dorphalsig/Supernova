@@ -3,6 +3,7 @@ package app.suprnova.core.playback
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.Quality
+import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.SettingName
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.connections.Permit
@@ -14,6 +15,7 @@ import app.suprnova.core.storage.PlayableChannel
 import app.suprnova.core.storage.PlayableListing
 import app.suprnova.core.storage.Settings
 import app.suprnova.core.storage.UserStore
+import app.suprnova.core.xc.StreamAddress
 import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -216,8 +218,13 @@ internal class RealTuner(
         }
         order = inOrder(channel.card.listings, wish.listing, decodable())
         tracks.prepare(parts.streams.player, wish.filter.profile)
-        val cause = Viewing(parts, channel, account, order, permitFor(account), Shown(wish, channel)).run()
-        end(channel, cause)
+        var saved = false
+        val saveOnce = {
+            if (!saved) scope.launch { users.watched(wish.filter.profile, wish.title, parts.now()) }
+            saved = true
+        }
+        val cause = Viewing(parts, account, order.map { Shown(channel, it, saveOnce) }, permitFor(account)).run()
+        end(channel, checkNotNull(cause) { "A channel has no end" })
     }
 
     /** The permit in use if it belongs to the account, otherwise a new one. */
@@ -259,30 +266,35 @@ internal class RealTuner(
         }
     }
 
-    /** Turns what a viewing reports into the states. */
-    private inner class Shown(private val wish: Wish, private val channel: PlayableChannel) : ViewingEvents {
-        private var saved = false
+    /** One listing of the channel. It turns what [Viewing] reports into the states. */
+    private inner class Shown(
+        private val channel: PlayableChannel, private val listing: PlayableListing, private val onPlays: () -> Unit,
+    ) : StreamSource {
+        override val number get() = listing.listing.value
 
-        override fun opening(listing: PlayableListing, reconnect: Int?) {
+        override suspend fun address(server: ServerAddress): StreamAddress? {
+            log.debug("Listing {} has quality {} and comes as {}", number, listing.quality, channel.format)
+            return parts.api.liveAddress(channel.account, listing.providerId, server, channel.format)
+        }
+
+        override fun opening(reconnect: Int?) {
             // The info bar shows the quality of the listing that is tried.
-            if (stream.value?.current != listing.listing) stream.value = facts(listing, TrackFacts(), hasVideo = false)
+            if (stream.value?.current != listing.listing) stream.value = facts(TrackFacts(), hasVideo = false)
             show(if (reconnect == null) PlayerState.Loading(channel) else PlayerState.Reconnecting(channel, reconnect))
         }
 
-        override fun plays(listing: PlayableListing, stream: OpenStream) {
-            tracksChanged(listing, stream)
+        override fun plays(stream: OpenStream) {
+            tracksChanged(stream)
             show(PlayerState.Playing(channel, listing))
-            if (saved) return
-            saved = true
-            scope.launch { users.watched(wish.filter.profile, wish.title, parts.now()) }
+            onPlays()
         }
 
-        override fun tracksChanged(listing: PlayableListing, stream: OpenStream) {
-            this@RealTuner.stream.value = facts(listing, tracks.read(parts.streams.player), stream.hasVideo)
+        override fun tracksChanged(stream: OpenStream) {
+            this@RealTuner.stream.value = facts(tracks.read(parts.streams.player), stream.hasVideo)
             updateScreen()
         }
 
-        private fun facts(listing: PlayableListing, found: TrackFacts, hasVideo: Boolean) =
+        private fun facts(found: TrackFacts, hasVideo: Boolean) =
             StreamFacts(found.audio, found.subtitles, channel.card.listings, listing.listing, found.soundNotSupported, hasVideo)
     }
 

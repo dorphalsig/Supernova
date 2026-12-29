@@ -4,6 +4,7 @@ package app.suprnova.core.playback
 
 import android.app.ActivityManager
 import android.content.Context
+import android.os.Handler
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -19,6 +20,7 @@ import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -29,6 +31,7 @@ import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.connections.Permit
 import app.suprnova.core.xc.StreamAddress
+import java.io.EOFException
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
@@ -83,6 +86,23 @@ internal class StreamPlayer(
         exo.removeAnalyticsListener(stream)
         exo.stop()
         running = null
+    }
+
+    /**
+     * Ends the running stream if the player has nothing left to show. When the data of a movie ends too early, the player
+     * does not say so: its picture stands still, and its clock runs on to the length that the file names.
+     */
+    fun endWhenNothingIsLeft() {
+        val stream = running ?: return
+        val main = Handler(player.applicationLooper)
+        val renderers = (0 until exo.rendererCount).map(exo::getRenderer)
+        // Only the thread of the player may ask them.
+        Handler(exo.playbackLooper).post {
+            val used = renderers.filter { it.state != Renderer.STATE_DISABLED }
+            if (used.isEmpty() || !used.all { it.isEnded }) return@post
+            // A jump since then has made the player load again.
+            main.post { if (stream === running && exo.playbackState == Player.STATE_READY && exo.playWhenReady) stream.nothingLeft() }
+        }
     }
 
     private fun source(address: StreamAddress, data: DataSource.Factory): MediaSource {
@@ -160,6 +180,9 @@ internal class OpenStream(private val player: Player, private val isMovie: Boole
     /** Waits until the stream ends or fails. */
     suspend fun end(): Failure = ended.await()
 
+    /** The player has shown everything that the stream held. */
+    fun nothingLeft() = fail(Failure.ENDED)
+
     override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: PlayerTracks) {
         if (tracks.isEmpty) return
         tracksKnown = true
@@ -188,7 +211,11 @@ internal class OpenStream(private val player: Player, private val isMovie: Boole
 
     override fun onIsPlayingChanged(eventTime: AnalyticsListener.EventTime, isPlaying: Boolean) = onPlaying()
 
-    override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) = fail(failureOf(error, connected))
+    override fun onPlayerError(eventTime: AnalyticsListener.EventTime, error: PlaybackException) {
+        val failure = failureOf(error, connected)
+        // A file that ends within a picture. A connection that broke off has another cause.
+        fail(if (isMovie && failure == Failure.BROKEN_OFF && error.cause is EOFException) Failure.ENDED else failure)
+    }
 
     // These four come from the thread that loads.
     override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) = Unit

@@ -98,11 +98,13 @@ class MoviePlayTest {
     }
 
     @Test fun aRefusedMovieStopsAndCanBeTriedAgainAtItsPlace() {
-        rig.provider.fail(Fault.Status(403), Endpoint.STREAM, times = 1)
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM)
         movies.play(FILTER, MovieId(MOVIE), 300_000)
-        rig.until("the movie stops") { state is TitleState.Stopped }
+        assertEquals(StopCause.ChannelNotResponding, untilStopped())
+        assertEquals("the same retries as a channel", 4, requests().size)
         assertFalse(rig.connections.permit!!.isOpen)
         assertFalse(rig.holder.keepScreenOn)
+        rig.provider.reset()
         movies.retry()
         untilPlaying()
         assertPlace(300_000)
@@ -228,6 +230,164 @@ class MoviePlayTest {
         assertTrue(isPlaying())
     }
 
+    // Drops
+
+    private fun untilStopped(): StopCause {
+        rig.until("the movie stops") { state is TitleState.Stopped }
+        return (state as TitleState.Stopped).cause
+    }
+
+    private fun untilReconnecting() = rig.until("the movie reconnects") { state is TitleState.Reconnecting }
+
+    private fun attempts() = rig.movieStates.filterIsInstance<TitleState.Reconnecting>().map { it.attempt }
+
+    /** The drop has just begun: the movie has to go on from here, with the permit it has. */
+    private fun assertGoesOnHere() {
+        val dropped = place
+        assertTrue(rig.holder.keepScreenOn)
+        untilPlaying()
+        assertPlace(dropped)
+        assertMovesOn()
+        assertTrue("not from the beginning", requests().last() > 0)
+        assertEquals("the permit stays", 0, rig.connections.calls.names().count { it == "playbackEnded" })
+    }
+
+    @Test fun aMovieThatBreaksOffGoesOnAtItsPlace() {
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
+        play()
+        untilReconnecting()
+        assertTrue("the buffer was played first: $place", place > 15_000)
+        assertGoesOnHere()
+        assertEquals(listOf(1), attempts())
+    }
+
+    @Test fun aMovieThatFallsSilentGoesOnAtItsPlace() {
+        rig.provider.fail(Fault.Stall, Endpoint.STREAM, times = 1)
+        play()
+        untilReconnecting()
+        assertTrue("the buffer was played first: $place", place > 15_000)
+        assertGoesOnHere()
+        assertEquals(listOf(1), attempts())
+    }
+
+    @Test fun aDropAfterAJumpGoesOnBehindTheJump() {
+        play()
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
+        movies.seekTo(400_000)
+        untilReconnecting()
+        assertTrue("place $place", place in 415_000..430_000)
+        assertGoesOnHere()
+    }
+
+    @Test fun aJumpWhoseRequestFailsArrivesAnyway() {
+        play()
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM, times = 1)
+        movies.seekTo(400_000)
+        untilReconnecting()
+        assertEquals(400_000L, place)
+        assertGoesOnHere()
+    }
+
+    @Test fun aJumpWhileTheMovieReconnectsCounts() {
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
+        play()
+        rig.provider.fail(Fault.Status(404), Endpoint.STREAM)
+        rig.until("some attempts failed") { attempts().lastOrNull() == 3 }
+        movies.seekTo(400_000)
+        assertEquals("the place changes at once", 400_000L, place)
+        rig.provider.reset()
+        untilPlaying()
+        assertPlace(400_000)
+        assertMovesOn()
+    }
+
+    @Test fun aLongLossOfTheNetworkStopsWithItsCauseAndRetryGoesOnAtThePlace() {
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
+        play()
+        rig.offline = true
+        rig.device.set("hasNetwork", false)
+        assertEquals(StopCause.NoNetwork, untilStopped())
+        assertEquals((1..6).toList(), attempts().distinct())
+        assertFalse(rig.connections.permit!!.isOpen)
+        val last = place
+        assertTrue("place $last", last > 15_000)
+        rig.offline = false
+        rig.device.set("hasNetwork", true)
+        movies.retry()
+        untilPlaying()
+        assertPlace(last)
+    }
+
+    @Test fun theUserGivesUpWhileItReconnects() {
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
+        play()
+        rig.provider.fail(Fault.Status(404), Endpoint.STREAM)
+        untilReconnecting()
+        movies.stopTrying()
+        assertEquals(StopCause.UserStopped, (state as TitleState.Stopped).cause)
+        val before = requests().size
+        rig.letRun(8_000)
+        assertEquals(before, requests().size)
+    }
+
+    @Test fun aStreamThatEndsDuringAPauseShowsOnlyWhenTheUserGoesOn() {
+        play()
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM, times = 1)
+        pause()
+        // The jump makes the stream of the paused movie fail at once.
+        movies.seekTo(400_000)
+        rig.letRun(5_000)
+        assertTrue("$state", state is TitleState.Paused)
+        assertEquals(emptyList<Int>(), attempts())
+        movies.goOn()
+        untilReconnecting()
+        assertEquals(400_000L, place)
+        assertGoesOnHere()
+    }
+
+    @Test fun aMovieThatPlaysWithoutTheCatalogRequestSavesThatTheyCount() {
+        rig.connections.syncPermits = 1
+        rig.provider.fail(Fault.Status(403), Endpoint.STREAM, times = 1)
+        play()
+        assertTrue("saveCatalogCounts" in rig.accounts.names())
+        assertEquals(emptyList<Int>(), attempts())
+    }
+
+    /** Between two pictures at 282 seconds: the reader finds no fault. In the middle of a picture, it does. */
+    @Test fun aCleanEndBetweenTwoPicturesThatComesTooEarlyIsTriedOnceMore() = cleanEndTooEarly(BETWEEN_PICTURES)
+    @Test fun aCleanEndWithinAPictureThatComesTooEarlyIsTriedOnceMore() = cleanEndTooEarly(BETWEEN_PICTURES + 50)
+
+    private fun cleanEndTooEarly(bytes: Int) {
+        rig.provider.movieCut = bytes
+        rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
+        play(270_000)
+        untilReconnecting()
+        assertEquals("the place of the cut", 282_000.0, place.toDouble(), 1_500.0)
+        rig.provider.reset()
+        assertGoesOnHere()
+        assertEquals(listOf(1), attempts())
+    }
+
+    @Test fun aSecondEndBetweenTwoPicturesAtTheSamePlaceIsTheEnd() = cleanEndTwice(BETWEEN_PICTURES)
+    @Test fun aSecondEndWithinAPictureAtTheSamePlaceIsTheEnd() = cleanEndTwice(BETWEEN_PICTURES + 50)
+
+    private fun cleanEndTwice(bytes: Int) {
+        rig.provider.movieCut = bytes
+        rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
+        play(270_000)
+        rig.until("the movie ends") { state is TitleState.Ended }
+        assertEquals(282_000.0, place.toDouble(), 1_500.0)
+        assertEquals("tried once more", listOf(1), attempts())
+        assertFalse(rig.connections.permit!!.isOpen)
+    }
+
+    @Test fun aFileWithoutAPictureIsNoEnd() {
+        rig.provider.movieCut = 100_000
+        rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
+        movies.play(FILTER, MovieId(MOVIE), 0)
+        assertEquals(StopCause.ChannelNotResponding, untilStopped())
+    }
+
     // End, and changing between channel and movie
 
     @Test fun aRealEnd() {
@@ -279,5 +439,10 @@ class MoviePlayTest {
         play()
         val said = "$state ${movies.progress.value}"
         assertFalse(said.contains("testuser") || said.contains("testpass"))
+    }
+
+    private companion object {
+        /** So many bytes of the movie end after a whole picture, 282 seconds after its beginning. */
+        const val BETWEEN_PICTURES = 1_377_319
     }
 }
