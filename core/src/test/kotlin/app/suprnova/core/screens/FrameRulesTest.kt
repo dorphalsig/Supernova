@@ -240,12 +240,12 @@ class FrameRulesTest {
         rules.openMovies(null)
         rules.openMovie(MovieId(1))
         rules.openMoviePlayer()
-        assertStack(Page.LIVE_TV, Page.MOVIES, Page.MOVIE_PAGE, Page.MOVIE_PLAYER)
+        assertStack(Page.HOME, Page.MOVIES, Page.MOVIE_PAGE, Page.MOVIE_PLAYER)
         assertEquals(VideoPlace.FULL, rules.videoPlace(Page.MOVIE_PLAYER, false))
         rules.closeMoviePlayer(model)
         // Leaving makes the state Idle, which asks to close again.
         rules.closeMoviePlayer(model)
-        assertStack(Page.LIVE_TV, Page.MOVIES, Page.MOVIE_PAGE)
+        assertStack(Page.HOME, Page.MOVIES, Page.MOVIE_PAGE)
         assertEquals(listOf("leave()"), model.calls)
     }
 
