@@ -40,7 +40,7 @@ internal fun ChoosePin(model: SetupViewModel, state: SetupState.ChoosePin) {
         )
     }
     PinScreen(
-        screen = if (state.repeat) "setup_pin_repeat" else "setup_pin",
+        screen = if (state.repeat) "screen:setup_pin_repeat" else "screen:setup_pin",
         title = stringResource(if (state.repeat) R.string.setup_repeat_pin_title else R.string.setup_choose_pin_title),
         text = stringResource(if (state.repeat) R.string.setup_repeat_pin_text else R.string.setup_choose_pin_text),
         textColor = AppColors.SecondText,

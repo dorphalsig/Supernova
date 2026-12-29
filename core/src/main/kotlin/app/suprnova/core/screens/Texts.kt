@@ -45,10 +45,6 @@ fun timeText(utcSeconds: Long): String {
     return format.format(Date(utcSeconds * 1000))
 }
 
-/** A wait such as the one after wrong PINs, in minutes and seconds: `0:30`. */
-@Composable
-fun waitText(seconds: Long): String = String.format(deviceLocale(), "%d:%02d", seconds / 60, seconds % 60)
-
 @Composable
 fun dayText(day: LocalDate): String {
     // The signature has no clock to pass in, so today is read here.

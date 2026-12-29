@@ -48,7 +48,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.suprnova.core.R
-import app.suprnova.core.storage.Account
 import app.suprnova.core.common.AccountStatus
 import app.suprnova.core.screens.AccountForm
 import app.suprnova.core.screens.SettingsState
@@ -108,7 +107,12 @@ fun SettingsScreen(model: SettingsViewModel, startAtRegions: Boolean, onLoading:
                 // Each of the two starts at its top.
                 val scroll = key(form == null) { rememberScrollState() }
                 Column(
-                    keyboard.fillMaxSize().verticalScroll(scroll).padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+                    keyboard.fillMaxSize().verticalScroll(scroll).padding(
+                        // The fields of the frames keep their width also on the smallest screens of both ways to hold it.
+                        start = if (form != null && !sideways) 20.dp else 24.dp,
+                        end = if (form == null) 24.dp else if (sideways) 16.dp else 20.dp,
+                        bottom = 16.dp,
+                    ),
                     horizontalAlignment = if (sideways) Alignment.Start else Alignment.CenterHorizontally,
                 ) {
                     if (form == null) Facts(model, state, onLoading) else Form(model, form, cancel)
@@ -154,12 +158,12 @@ private fun Header(title: String, onBack: () -> Unit) {
 private fun Facts(model: SettingsViewModel, state: SettingsState, onLoading: () -> Unit) {
     val account = state.account ?: return
     Column(Modifier.fillMaxWidth()) {
-        Fact("account", account.name, statusOf(account))
-        Fact("username", stringResource(R.string.common_username), state.username.orEmpty())
+        Fact(tag = "account", account.name, statusOf(account.status, account.expiresAt))
+        Fact(tag = "username", stringResource(R.string.common_username), state.username.orEmpty())
         account.servers.sortedBy { it.number.value }.forEachIndexed { index, server ->
             val label = if (index == 0) stringResource(R.string.common_server_address)
             else stringResource(R.string.common_server_address_number, numberText(index + 1))
-            Fact("server_${index + 1}", label, server.url.substringAfter("://"))
+            Fact(tag = "server_${index + 1}", label, server.url.substringAfter("://"))
         }
         Spacer(Modifier.height(24.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -195,8 +199,8 @@ private fun Fact(tag: String, label: String, value: String) {
 }
 
 @Composable
-private fun statusOf(account: Account): String = when (account.status) {
-    AccountStatus.ACTIVE -> account.expiresAt?.let {
+private fun statusOf(status: AccountStatus, expiresAt: Long?): String = when (status) {
+    AccountStatus.ACTIVE -> expiresAt?.let {
         stringResource(R.string.settings_status_active_until, dayText(dayOf(it)))
     } ?: stringResource(R.string.settings_status_active)
     AccountStatus.EXPIRED -> stringResource(R.string.settings_status_expired)

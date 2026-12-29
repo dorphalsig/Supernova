@@ -52,7 +52,6 @@ import app.suprnova.core.R
 import app.suprnova.core.screens.PinState
 import app.suprnova.core.screens.PinViewModel
 import app.suprnova.core.screens.numberText
-import app.suprnova.core.screens.waitText
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppText
 
@@ -90,7 +89,7 @@ fun PinPrompt(model: PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) 
     }
     val cancelKey = PadKey(stringResource(R.string.common_cancel), "key_cancel", ::cancel)
     PinScreen(
-        screen = "pin",
+        screen = "screen:pin",
         title = stringResource(if (wait != null) R.string.pin_wait_title else R.string.pin_enter_title),
         text = if (wait != null) stringResource(R.string.pin_wait_text, waitText(wait.seconds))
         else stringResource(R.string.pin_enter_for_settings),
@@ -103,6 +102,13 @@ fun PinPrompt(model: PinViewModel, onCorrect: () -> Unit, onCancel: () -> Unit) 
             enabled = wait == null,
         )
     }
+}
+
+/** The time left of a wait, in minutes and seconds. */
+@Composable
+private fun waitText(seconds: Long): String {
+    val rest = (seconds % 60).toInt()
+    return stringResource(R.string.pin_wait_time, (seconds / 60).toInt(), rest / 10, rest % 10)
 }
 
 /** The narrowest screen on which the number pad stands beside the text, as in the frames. Below, it stands under it. */
@@ -136,7 +142,7 @@ internal fun PinScreen(
             }
         }
     }
-    BoxWithConstraints(Modifier.testTag("screen:$screen").fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    BoxWithConstraints(Modifier.testTag(screen).fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val middle = maxWidth / 2
         if (maxWidth >= SIDE_BY_SIDE) {
             // The places of the frames, measured from the middle of the screen.

@@ -331,6 +331,8 @@
     <string name="pin_wrong">Wrong PIN.</string>
     <string name="pin_wait_title">Too many wrong PINs</string>
     <string name="pin_wait_text">Try again in %1$s.</string>
+    <!-- The time left of a wait, such as 0:30: the minutes, then the two digits of the seconds. -->
+    <string name="pin_wait_time">%1$s:%2$s%3$s</string>
     <string name="pin_continue_wait">Continue (%1$s)</string>
     <string name="pin_unreadable">The stored PIN can’t be read. Restart the device.</string>
     <string name="pin_prove_text">Enter the username and password of your saved account, %1$s. Then you choose a new PIN.</string>
