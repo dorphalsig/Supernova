@@ -45,6 +45,7 @@ import app.suprnova.tv.frame.FakeVideoArea
 import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.annotation.Config
 
 private val FEATURES = Feature.entries.toSet()
 
@@ -85,7 +86,13 @@ class LiveTvScreenTest : ScreenChecks() {
     }
 
     @Test
-    fun theFocusStartsOnThePlayingChannelAndStaysAtItsPlace() = runComposeUiTest {
+    @Config(sdk = [26])
+    fun theFocusStartsOnThePlayingChannelAndStaysAtItsPlaceOnAndroid8() = theFocusStartsOnThePlayingChannelAndStaysAtItsPlace()
+
+    @Test
+    fun theFocusStartsOnThePlayingChannelAndStaysAtItsPlaceOnAndroid15() = theFocusStartsOnThePlayingChannelAndStaysAtItsPlace()
+
+    private fun theFocusStartsOnThePlayingChannelAndStaysAtItsPlace() = runComposeUiTest {
         val models = models("02g")
         val model = models.liveTvModel
         val state = many(model.state.value, 40)
@@ -93,9 +100,12 @@ class LiveTvScreenTest : ScreenChecks() {
         setContent { Screen(models) }
         waitForIdle()
         onNode(isFocused()).assert(hasText("Channel 20"))
+        val before = model.calls.size
         model.state.value = state.copy(rows = state.rows.filter { it.channel.number != 20 }, playing = TitleId(20))
         waitForIdle()
         onNode(isFocused()).assert(hasText("Channel 21"))
+        // The model hears of no other row, also not of one that the system gave the focus to.
+        assertEquals(listOf("focus(${TitleId(21)}"), model.calls.drop(before).filter { it.startsWith("focus(") }.map { it.substringBefore(',') })
     }
 
     @Test

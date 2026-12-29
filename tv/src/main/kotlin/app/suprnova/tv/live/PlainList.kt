@@ -135,6 +135,12 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel, besideTopics:
                     isNarrow = besideTopics,
                     Modifier.testTag("row_${index + 1}").focusRequester(focus).onFocusChanged {
                         if (!it.isFocused) return@onFocusChanged
+                        // Below Android 9 the system gives the focus to the first row when the row that has it leaves the list.
+                        // That is no move of the owner, so only the row that the effect above goes to may take the focus then.
+                        if (here != null && rows.none { row -> row.channel.title == here }) {
+                            val next = rows.find { row -> row.channel.title == wanted } ?: rows[place.coerceAtMost(rows.lastIndex)]
+                            if (title != next.channel.title) return@onFocusChanged
+                        }
                         here = title
                         place = index
                         model.focus(title, state.now)
