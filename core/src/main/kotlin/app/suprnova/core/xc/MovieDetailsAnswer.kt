@@ -17,7 +17,7 @@ private const val SHORTEST_IN_SECONDS = 600
  * as an empty list, gives empty fields. Fields that the table does not name are ignored, also the addresses that can hold
  * the login.
  *
- * @param picture turns a picture address into the form that is stored, `Addresses.withMarks`
+ * @param picture turns a picture address into the form that is stored, [Marks.of]
  */
 internal suspend fun movieDetailsOf(root: JsonObject, picture: suspend (String) -> String?): MovieDetails {
     val info = root["info"] as? JsonObject ?: JsonObject(emptyMap())
