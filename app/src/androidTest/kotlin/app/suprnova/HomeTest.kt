@@ -33,7 +33,11 @@ class HomeTest : TvAppTest() {
         assertFalse("The loading screen opened by itself", sees(R.string.loading_title))
         waitFor("the whole first load", LONG) { parts.hasReadTheLists() }
 
-        // A topic. Without a history it is the first row, and Live TV opens with it.
+        // A topic. Without a history it is the first row, and Live TV opens with it. The movies are often there before the
+        // channels are sorted. The focus then stays on the first movie when the topics come above it, and Up leads to them.
+        // From a topic Up leads nowhere.
+        waitFor("the topics and the new movies on Home", LONG) { sees(R.string.home_topics) && sees(R.string.home_movies) }
+        press(KeyEvent.KEYCODE_DPAD_UP)
         waitForFocus("a topic") { node -> node.texts().let { texts -> texts.any { it.endsWith(" channels") } && texts.none { "·" in it } } }
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitForChannelList()
