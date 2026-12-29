@@ -140,8 +140,18 @@ class PlayerProblemTest {
     }
 
     @Test fun aMovieOffersBackInPlaceOfTheStoredCatalog() {
-        check(movieStopped(StopCause.ProviderUnreachable), R.string.common_provider_not_answering, R.string.player_provider_down_text, RETRY, BACK)
-        check(movieStopped(StopCause.AccountExpired(null)), R.string.common_account_expired, R.string.player_expired_text, RETRY, BACK)
+        check(
+            movieStopped(StopCause.ProviderUnreachable), R.string.common_provider_not_answering, R.string.player_provider_down_text,
+            RETRY, BACK, CHECK_LOGIN,
+        )
+        check(
+            movieStopped(StopCause.AccountExpired(null)), R.string.common_account_expired, R.string.player_expired_text,
+            RETRY, BACK, CHECK_LOGIN,
+        )
+        check(
+            movieStopped(StopCause.LoginRefused), R.string.common_login_refused, R.string.player_login_refused_text,
+            RETRY, BACK, CHECK_LOGIN,
+        )
         check(movieStopped(StopCause.AllConnectionsInUse(1)), R.string.player_connections_title, R.plurals.player_connections_text, RETRY, BACK)
     }
 }
