@@ -110,6 +110,9 @@ class RealPosterTest {
         connections, pictures, device, { now }, Dispatchers.IO, background,
     )
 
+    private val backdrop = RealBackdrop(poster)
+    private var wide = false
+
     /** Null: the poster is not on the screen. */
     private var source by mutableStateOf<PosterSource?>(null)
 
@@ -117,7 +120,12 @@ class RealPosterTest {
     fun start() {
         server.start()
         loader.empty()
-        compose.setContent { source?.let { poster.Show(it, Modifier.size(124.dp, 186.dp)) } }
+        compose.setContent {
+            source?.let {
+                val size = Modifier.size(124.dp, 186.dp)
+                if (wide) backdrop.Show(it, size) else poster.Show(it, size)
+            }
+        }
     }
 
     @After
@@ -173,6 +181,27 @@ class RealPosterTest {
         answer(::png)
         show(outside())
         pictureShows()
+    }
+
+    @Test
+    fun aBackdropShowsItsPictureOrNothingByTheRulesOfThePoster() {
+        wide = true
+        show(null)
+        compose.onNodeWithText(TITLE).assertDoesNotExist()
+        assertEquals(0, server.requestCount)
+        answer { MockResponse(code = 404) }
+        val address = outside("/wide.png")
+        show(address)
+        waitFor { address in facts }
+        compose.onNodeWithText(TITLE).assertDoesNotExist()
+        leave()
+        show(address)
+        assertEquals(1, server.requestCount)
+        answer(::png)
+        show(own)
+        waitFor { server.requestCount == 2 && loaderIsDone() }
+        compose.onNodeWithText(TITLE).assertDoesNotExist()
+        waitFor { free() }
     }
 
     @Test
