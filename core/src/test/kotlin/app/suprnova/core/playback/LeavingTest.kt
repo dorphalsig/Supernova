@@ -37,6 +37,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -305,9 +306,13 @@ class LeavingTest {
         assertEquals(TitleState.Idle, rig.movies.state.value)
         assertEquals(false, rig.connections.permit?.isOpen ?: false)
         rig.until("the connection is given back") { rig.connections.openSockets == 0 }
+        val permit = rig.connections.permit
+        // The provider can read a request that was sent just before the end a moment after it.
+        rig.letRun(500)
         val requests = rig.provider.requests.size
         rig.letRun(2_000)
         assertEquals("nothing starts again", requests, rig.provider.requests.size)
+        assertSame("nothing starts again", permit, rig.connections.permit)
         assertEquals(TitleState.Idle, rig.movies.state.value)
     }
 
