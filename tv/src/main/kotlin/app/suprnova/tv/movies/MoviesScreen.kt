@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +59,8 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.suprnova.core.R
+import app.suprnova.core.catalog.Genre
+import app.suprnova.core.screens.genreName
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.LanguageRow
@@ -85,7 +86,6 @@ import app.suprnova.tv.frame.ShowMenuRail
 import app.suprnova.tv.frame.SidePanel
 import app.suprnova.tv.frame.onKey
 import app.suprnova.tv.player.ProgressRing
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 internal val PosterWidth = 124.dp
@@ -98,10 +98,13 @@ private val ROW_GAP = 16.dp
 /**
  * The movies on the TV, frame 10: the title and the wall of posters. Left from the first column calls [onMenu]. Back goes to
  * the first card and from there calls [onBack].
+ *
+ * So far the wall holds the first row of the state only, and nothing calls [onList].
  */
 @Composable
 fun MoviesScreen(
-    model: MoviesViewModel, features: Set<Feature>, onMovie: (MovieId) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit,
+    model: MoviesViewModel, features: Set<Feature>, onMovie: (MovieId) -> Unit, onList: (Genre?) -> Unit, onCheckLogin: () -> Unit,
+    onMenu: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -153,7 +156,7 @@ fun MoviesScreen(
             }
         }
         if (hasMovies) {
-            Wall(model, state, focus, grid, ::choose, onBack)
+            Wall(state, focus, grid, ::choose, onBack)
         } else {
             BackHandler { onBack() }
             Notice(
@@ -239,9 +242,10 @@ private fun leftOpens(key: Key, type: KeyEventType, onMenu: () -> Unit): Boolean
 
 @Composable
 private fun Wall(
-    model: MoviesViewModel, state: MoviesState, focus: WallFocus, grid: LazyGridState, onChoose: (Spot) -> Unit, onBack: () -> Unit,
+    state: MoviesState, focus: WallFocus, grid: LazyGridState, onChoose: (Spot) -> Unit, onBack: () -> Unit,
 ) {
-    val movies = state.movies
+    // Only the first row so far.
+    val movies = state.rows.first().movies
     val rail = state.continueWatching
     // "Continue watching" came or went, here or while another page lay over this one: the wall stays where it was. This has to be
     // done before the grid is measured, which would lose the place.
@@ -249,13 +253,12 @@ private fun Wall(
     remember(focus.hasRail) { grid.keepPlace(hadRail, focus.hasRail) }
     // The language of the list that was on the screen last, also before the page of a movie.
     var shown by rememberSaveable { mutableStateOf(state.language) }
-    LaunchedEffect(movies, rail, state.hasMore, state.language) {
+    LaunchedEffect(movies, rail, state.language) {
         hadRail = focus.hasRail
         val isOtherLanguage = shown != state.language
         shown = state.language
         focus.onNewLists(isOtherLanguage)
     }
-    LoadMore(grid, state, focus, model)
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { focus.forgetDowns() }
     BackHandler { if (focus.isAtFirst) onBack() else focus.toFirst() }
     LazyVerticalGrid(
@@ -271,7 +274,7 @@ private fun Wall(
             item(key = RAIL_KEY, span = { GridItemSpan(maxLineSpan) }) { ContinueRow(rail, focus, onChoose) }
         }
         item(key = HEADING_KEY, span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
+            Text(genreName(state.rows.first().genre), color = AppColors.Text, style = AppText.Heading)
         }
         itemsIndexed(movies, key = { _, card -> card.movie.value }) { index, card ->
             val spot = wallSpot(card.movie)
@@ -338,19 +341,6 @@ private fun LazyGridState.keepPlace(had: Boolean, has: Boolean) = Snapshot.witho
     if (had == has || firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0) return@withoutReadObservation
     if (firstVisibleItemIndex == 0 && had) requestScrollToItem(0)
     else requestScrollToItem(firstVisibleItemIndex + if (has) 1 else -1, firstVisibleItemScrollOffset)
-}
-
-/** Asks for the next page when fewer than two screens of cards are left below the ones on the screen. */
-@Composable
-private fun LoadMore(grid: LazyGridState, state: MoviesState, focus: WallFocus, model: MoviesViewModel) {
-    LaunchedEffect(state.language, state.movies.size, state.hasMore) {
-        if (!state.hasMore) return@LaunchedEffect
-        snapshotFlow {
-            val visible = grid.layoutInfo.visibleItemsInfo
-            visible.isNotEmpty() && state.movies.size - 1 + focus.headers - visible.last().index < 2 * visible.size
-        }.first { it }
-        model.showMore()
-    }
 }
 
 /** The picture with the title below it, and below that the year and the mark, which [withFacts] leaves out. */

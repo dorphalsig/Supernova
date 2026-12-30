@@ -371,7 +371,7 @@ private class AppOnMoviePlayer : AppUnderTest {
         CompositionLocalProvider(LocalVideoArea provides FakeVideoArea()) {
             AppFrame(
                 models,
-                Screens(home = { _, events -> LaunchedEffect(Unit) { events.onMenu() } }, movies = { _, _, onMovie, _, _, _ ->
+                Screens(home = { _, events -> LaunchedEffect(Unit) { events.onMenu() } }, movies = { _, _, onMovie, _, _, _, _ ->
                     LaunchedEffect(Unit) { onMovie(movie.card.movie) }
                 }, moviePage = { _, onPlayer, _ ->
                     LaunchedEffect(Unit) {

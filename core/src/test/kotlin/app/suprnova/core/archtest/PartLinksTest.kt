@@ -40,6 +40,7 @@ class PartLinksTest {
      * classes in the states of the screens. A new data class in a state gets its name here.
      */
     private val forScreensOfTvAndTablet = setOf(
+        "catalog.Genre",
         "playback.VideoArea", "playback.PlayerState", "playback.StopCause",
         "playback.TitleState", "playback.Progress",
         "images.ChannelLogo", "images.Poster", "images.Backdrop",

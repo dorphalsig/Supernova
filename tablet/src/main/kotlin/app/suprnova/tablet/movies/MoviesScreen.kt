@@ -28,7 +28,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,6 +42,8 @@ import app.suprnova.core.screens.problemText
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.tablet.frame.CheckLoginButton
 import app.suprnova.core.R
+import app.suprnova.core.catalog.Genre
+import app.suprnova.core.screens.genreName
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.LocalPoster
@@ -63,7 +64,6 @@ import app.suprnova.tablet.frame.AppIcons
 import app.suprnova.tablet.frame.AppText
 import app.suprnova.tablet.frame.MenuRow
 import app.suprnova.tablet.player.ProgressRing
-import kotlinx.coroutines.flow.first
 
 /** The width of a poster, on the wall here and in the row of Home. */
 internal val PosterWidth = 124.dp
@@ -74,10 +74,14 @@ private val GAP = 20.dp
 private val ROW_GAP = 16.dp
 private val MARGIN = 24.dp
 
-/** The movies on the tablet, frame T9: the title and the wall of posters. The tablet has no side menu, so [onMenu] is not used. */
+/**
+ * The movies on the tablet, frame T9: the title and the wall of posters. The tablet has no side menu, so [onMenu] is not used.
+ * So far the wall holds the first row of the state only, and nothing calls [onList].
+ */
 @Composable
 fun MoviesScreen(
-    model: MoviesViewModel, features: Set<Feature>, onMovie: (MovieId) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit,
+    model: MoviesViewModel, features: Set<Feature>, onMovie: (MovieId) -> Unit, onList: (Genre?) -> Unit, onCheckLogin: () -> Unit,
+    onMenu: () -> Unit,
     onBack: () -> Unit,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
@@ -90,7 +94,7 @@ fun MoviesScreen(
                 LanguageButton(state, model::chooseLanguage, Modifier.padding(start = 16.dp))
             }
         }
-        if (state.content == Content.MOVIES) Wall(model, state, onMovie) else {
+        if (state.content == Content.MOVIES) Wall(state, onMovie) else {
             Notice(state.content, state.problem, onCheckLogin.takeIf { Feature.SETTINGS in features })
         }
     }
@@ -145,7 +149,7 @@ private fun Notice(content: Content, problem: SyncProblem?, onCheckLogin: (() ->
 }
 
 @Composable
-private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) -> Unit) {
+private fun Wall(state: MoviesState, onMovie: (MovieId) -> Unit) {
     val grid = rememberLazyGridState()
     // The language of the list that was on the screen last, also before the page of a movie.
     var shown by rememberSaveable { mutableStateOf(state.language) }
@@ -161,7 +165,6 @@ private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) 
     // Before the grid is measured for the first time, which would lose the place that was saved.
     remember { grid.keepPlace(hadRail, hasRail) }
     LaunchedEffect(hasRail) { hadRail = hasRail }
-    LoadMore(grid, state, model)
     LazyVerticalGrid(
         columns = GridCells.FixedSize(PosterWidth),
         modifier = Modifier.testTag("list:movies").padding(top = 9.dp).fillMaxSize(),
@@ -175,9 +178,9 @@ private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) 
             item(key = "wall:continue", span = { GridItemSpan(maxLineSpan) }) { ContinueRow(state.continueWatching, onMovie) }
         }
         item(key = "wall:recent", span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
+            Text(genreName(state.rows.first().genre), color = AppColors.Text, style = AppText.Heading)
         }
-        itemsIndexed(state.movies, key = { _, card -> card.movie.value }) { index, card ->
+        itemsIndexed(state.rows.first().movies, key = { _, card -> card.movie.value }) { index, card ->
             Poster(
                 card,
                 Modifier.padding(bottom = GAP - ROW_GAP).testTag("movie_${index + 1}").width(PosterWidth)
@@ -211,20 +214,6 @@ private fun ContinueRow(movies: List<MovieInProgress>, onMovie: (MovieId) -> Uni
                 }
             }
         }
-    }
-}
-
-/** Asks for the next page when fewer than two screens of cards are left below the ones on the screen. */
-@Composable
-private fun LoadMore(grid: LazyGridState, state: MoviesState, model: MoviesViewModel) {
-    LaunchedEffect(state.language, state.movies.size, state.hasMore) {
-        if (!state.hasMore) return@LaunchedEffect
-        snapshotFlow {
-            val visible = grid.layoutInfo.visibleItemsInfo
-            val headers = if (state.continueWatching.isEmpty()) 1 else 2
-            visible.isNotEmpty() && state.movies.size - 1 + headers - visible.last().index < 2 * visible.size
-        }.first { it }
-        model.showMore()
     }
 }
 

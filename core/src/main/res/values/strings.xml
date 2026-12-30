@@ -260,6 +260,9 @@
     <string name="movies_failed">Your movies could not be loaded. The app tries again by itself.</string>
     <string name="movies_none">Your provider has no movies.</string>
 
+    <!-- movie list -->
+    <string name="movie_list_title">%1$s: %2$s</string>
+
     <!-- movie page -->
     <string name="movie_page_cast">With %1$s</string>
     <string name="movie_page_failed">The description could not be loaded.</string>

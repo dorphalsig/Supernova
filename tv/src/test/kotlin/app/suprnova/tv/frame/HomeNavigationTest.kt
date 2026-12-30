@@ -67,7 +67,7 @@ class HomeNavigationTest : ScreenChecks() {
             }
             when (row.screen) {
                 "player" -> fromHome = { it.onPlayer() }
-                "movie_page" -> fromHome = { it.onMovie(models.moviesModel.state.value.movies.first().movie) }
+                "movie_page" -> fromHome = { it.onMovie(models.moviesModel.state.value.rows.first().movies.first().movie) }
             }
             hand.compose.waitForIdle()
             when {

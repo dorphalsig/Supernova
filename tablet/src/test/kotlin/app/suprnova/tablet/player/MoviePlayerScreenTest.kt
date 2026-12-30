@@ -384,7 +384,7 @@ private class AppOnMoviePlayer : AppUnderTest {
                 models,
                 Screens(
                     liveTv = { _, _, _ -> },
-                    movies = { _, _, onMovie, _, _, _ -> LaunchedEffect(Unit) { onMovie(movie.card.movie) } },
+                    movies = { _, _, onMovie, _, _, _, _ -> LaunchedEffect(Unit) { onMovie(movie.card.movie) } },
                     // Only the first time, so that Back ends on the page of the movie.
                     moviePage = { _, onPlayer, _ ->
                         LaunchedEffect(Unit) {

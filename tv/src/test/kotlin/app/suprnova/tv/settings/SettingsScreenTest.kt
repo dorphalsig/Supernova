@@ -168,7 +168,7 @@ class SettingsScreenTest : ScreenChecks() {
             },
             ScreenState("movies refused", "movies", longNames = null) {
                 val models = FakeViewModels(BUILT).also { it.moviesModel.state.value = ExampleStates.moviesRefused }
-                Themed { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}) }
+                Themed { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}, {}) }
             },
         )
         val expected = Regex("`section_[234]` is missing")

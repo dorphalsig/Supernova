@@ -1,6 +1,7 @@
 package app.suprnova.core.screens
 
 import app.suprnova.core.R
+import app.suprnova.core.catalog.Genre
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AccountStatus
 import app.suprnova.core.common.LogoSource
@@ -226,7 +227,7 @@ object ExampleStates {
 
     /** Movies without movies. */
     val moviesRefused: MoviesState get() =
-        movieWall.copy(content = MoviesState.Content.FAILED, movies = emptyList(), problem = SyncProblem.WRONG_LOGIN)
+        movieWall.copy(content = MoviesState.Content.FAILED, rows = emptyList(), problem = SyncProblem.WRONG_LOGIN)
 
     /** The player that the provider refused. */
     val playerRefused: PlayerScreenState get() =
@@ -242,9 +243,21 @@ object ExampleStates {
     }
 
     private val movieWall = MoviesState(
-        MoviesState.Content.MOVIES, emptyList(), movies, hasMore = false,
+        MoviesState.Content.MOVIES, emptyList(),
         language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"), problem = null,
+        rows = listOf(MovieRow(null, movies, hasMore = false)),
     )
+
+    /** The rows of frame 10b: "Recently added" and some genres, the first of them with more movies. */
+    private val movieRows = movieWall.copy(
+        rows = listOf(
+            MovieRow(null, movies, hasMore = true), MovieRow(Genre.THRILLER, movies.drop(2), hasMore = false),
+            MovieRow(Genre.SPORTS, movies.take(3), hasMore = false),
+        ),
+    )
+
+    /** The movie list of the thrillers. */
+    private val movieList = MovieListState(Genre.THRILLER, "en", movies, hasMore = false, reading = false)
 
     /** The movies of the row "Continue watching" of frames 10 and T9, without pictures. */
     val inProgress: List<MovieInProgress> = listOf(
@@ -303,6 +316,7 @@ object ExampleStates {
     ) = MoviePlayerScreenState(player, Progress(1_492_000, 2_580_000, canSeek, soundNotSupported), controlsVisible)
 
     private fun setMoviePlayer(m: FakeViewModels, state: MoviePlayerScreenState) { m.moviePlayerModel.state.value = state }
+    private fun setMovieList(m: FakeViewModels, state: MovieListState) { m.movieListModel.state.value = state }
     private fun setMoviePage(m: FakeViewModels, state: MoviePageState) { m.moviePageModel.state.value = state }
     private fun setHome(m: FakeViewModels, state: HomeState) { m.homeModel.state.value = state }
     private fun setMovies(m: FakeViewModels, state: MoviesState) { m.moviesModel.state.value = state }
@@ -356,6 +370,10 @@ object ExampleStates {
         // Movies
         FrameExample("10", "movies") { setMovies(it, movieWall.copy(continueWatching = inProgress)) },
         FrameExample("T9", "movies") { setMovies(it, movieWall.copy(continueWatching = inProgress)) },
+        FrameExample("10b", "movies") { setMovies(it, movieRows) },
+        // Movie list
+        FrameExample("13b", "movie_list") { setMovieList(it, movieList) },
+        FrameExample("T11b", "movie_list") { setMovieList(it, movieList) },
         // Movie page
         FrameExample("04", "movie_page") { setMoviePage(it, moviePage(LONG_PLOT).copy(place = place)) },
         FrameExample("T3", "movie_page") { setMoviePage(it, moviePage().copy(place = place)) },

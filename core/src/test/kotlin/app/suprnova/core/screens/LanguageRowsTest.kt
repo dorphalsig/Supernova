@@ -15,7 +15,7 @@ class LanguageRowsTest {
 
     private fun rows(languages: List<String>, own: List<String>): List<LanguageRow> {
         val state = MoviesState(
-            MoviesState.Content.MOVIES, emptyList(), emptyList(), hasMore = false, language = null, languages = languages, own = own,
+            MoviesState.Content.MOVIES, emptyList(), language = null, languages = languages, own = own,
             problem = null,
         )
         var rows = emptyList<LanguageRow>()

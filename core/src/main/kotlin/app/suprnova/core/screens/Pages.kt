@@ -17,6 +17,7 @@ object Page {
     const val PIN = "pin"
     const val SETTINGS = "settings"
     const val MOVIES = "movies"
+    const val MOVIE_LIST = "movie_list"
     const val MOVIE_PAGE = "movie_page"
     const val MOVIE_PLAYER = "movie_player"
 }

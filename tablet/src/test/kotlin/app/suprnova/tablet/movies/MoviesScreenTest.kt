@@ -38,6 +38,7 @@ import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeVideoArea
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LocalVideoArea
+import app.suprnova.core.screens.MovieRow
 import app.suprnova.core.screens.MoviesState
 import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.core.screens.StartScreen
@@ -50,10 +51,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** [count] movies, numbered from 1, built from the first of the example. */
-private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
+private fun wall(count: Int): MoviesState {
     val first = ExampleStates.movies.first()
     val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
-    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList(), problem = null)
+    return MoviesState(
+        Content.MOVIES, emptyList(), language = null, languages = emptyList(), own = emptyList(), problem = null, rows = listOf(MovieRow(null, movies, hasMore = false)),
+    )
 }
 
 /** Two movies of "Continue watching", numbered from 201. */
@@ -67,7 +70,7 @@ private fun inProgress() = (1..2).map {
 private fun Screen(models: FakeViewModels) = AppTheme {
     // The frame of the app paints the background.
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        MainNavigation(Page.MOVIES, withSettings = true, {}, {}, {}, {}) { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}) }
+        MainNavigation(Page.MOVIES, withSettings = true, {}, {}, {}, {}) { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}, {}) }
     }
 }
 
@@ -241,19 +244,8 @@ class MoviesScreenTest : ScreenChecks() {
     @Test
     fun fiveColumnsUpright() = columns(800, 1252, 5, 24)
 
-    @Test
-    fun theNextPageIsAskedForNearTheEndOnly() = runAndroidComposeUiTest<ComponentActivity> {
-        val models = models(wall(120, hasMore = true))
-        setContent { Screen(models) }
-        waitForIdle()
-        assertEquals(emptyList<String>(), models.moviesModel.calls)
-        onNodeWithTag("list:movies").performScrollToIndex(100)
-        waitForIdle()
-        assertEquals(listOf("showMore()"), models.moviesModel.calls)
-    }
-
     private fun says(content: Content, message: String?) = runAndroidComposeUiTest<ComponentActivity> {
-        val models = models(MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null))
+        val models = models(MoviesState(content, emptyList(), language = null, languages = emptyList(), own = emptyList(), problem = null))
         setContent { Screen(models) }
         waitForIdle()
         onNodeWithTag("title").assertIsDisplayed()

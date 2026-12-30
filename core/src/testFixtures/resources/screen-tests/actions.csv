@@ -535,3 +535,14 @@ N533,tv,pin,back,,Opened from Movies,cancel,,movies,,S54
 N534,tablet,pin,back,,Opened from Movies,cancel,,movies,,S54
 N535,tv,home,choose,continue_1,,MoviePageViewModel.open,,movie_page,,S08
 N536,tablet,home,choose,continue_1,,MoviePageViewModel.open,,movie_page,,S08
+N537,tv,movies,choose,genre_movie_1,,MoviePageViewModel.open,,movie_page,,S10
+N538,tablet,movies,choose,genre_movie_1,,MoviePageViewModel.open,,movie_page,,S10
+N539,tv,movies,choose,show_all,A row with more than MOVIE_ROW_MAX movies,MovieListViewModel.open,,movie_list,,S10
+N540,tablet,movies,choose,show_all,A row with more than MOVIE_ROW_MAX movies,MovieListViewModel.open,,movie_list,,S10
+N541,tv,movie_list,choose,movie_1,,MoviePageViewModel.open,,movie_page,,S10
+N542,tablet,movie_list,choose,movie_1,,MoviePageViewModel.open,,movie_page,,S10
+N543,tv,movie_list,back,,,,,movies,,S10
+N544,tablet,movie_list,back,,,,,movies,,S10
+N545,tablet,movie_list,choose,back,,,,movies,,S10
+N546,tv,movie_page,back,,Opened from the movie list,,,movie_list,,S10
+N547,tablet,movie_page,back,,Opened from the movie list,,,movie_list,,S10

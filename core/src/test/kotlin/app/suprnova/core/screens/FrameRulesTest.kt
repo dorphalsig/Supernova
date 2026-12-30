@@ -1,5 +1,6 @@
 package app.suprnova.core.screens
 
+import app.suprnova.core.catalog.Genre
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.LogoSource
@@ -144,6 +145,26 @@ class FrameRulesTest {
         rules().openTopic(liveTv, list.list)
         assertEquals(listOf("open(${list.list})"), liveTv.calls)
         assertStack(Page.HOME, Page.LIVE_TV)
+    }
+
+    @Test
+    fun showAllOpensTheMovieListOfItsRowAndReadsItOnce() {
+        val rules = rules()
+        val list = FakeMovieListViewModel()
+        rules.openHome(liveTv)
+        rules.openMovies(null)
+        rules.openMovieList(Genre.THRILLER, "de")
+        assertStack(Page.HOME, Page.MOVIES, Page.MOVIE_LIST)
+        rules.loadMovieList(list)
+        rules.openMovie(MovieId(1))
+        assertStack(Page.HOME, Page.MOVIES, Page.MOVIE_LIST, Page.MOVIE_PAGE)
+        stack.back()
+        // Back from the movie, the list is not read again.
+        rules.loadMovieList(list)
+        assertEquals(listOf("open(THRILLER, de)"), list.calls)
+        rules.leaveMovieList()
+        rules.leaveMovieList()
+        assertStack(Page.HOME, Page.MOVIES)
     }
 
     @Test

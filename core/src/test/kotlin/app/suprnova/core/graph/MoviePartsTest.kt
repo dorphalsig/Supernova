@@ -10,6 +10,7 @@ import app.suprnova.core.images.RealBackdrop
 import app.suprnova.core.images.RealPoster
 import app.suprnova.core.screens.RealMoviePageViewModel
 import app.suprnova.core.screens.RealMoviePlayerViewModel
+import app.suprnova.core.screens.RealMovieListViewModel
 import app.suprnova.core.screens.RealMoviesViewModel
 import app.suprnova.core.storage.RealDetailsStore
 import app.suprnova.core.storage.RealHistoryStore
@@ -39,6 +40,7 @@ class MoviePartsTest {
         assertTrue(graph.movieGenres is RealMovieGenres)
         assertTrue(graph.movieStore is RealMovieStore)
         assertTrue(graph.moviesViewModel() is RealMoviesViewModel)
+        assertTrue(graph.movieListViewModel() is RealMovieListViewModel)
         assertTrue(graph.moviePageViewModel() is RealMoviePageViewModel)
         assertTrue(graph.moviePlayerViewModel() is RealMoviePlayerViewModel)
         assertTrue(graph.poster is RealPoster)

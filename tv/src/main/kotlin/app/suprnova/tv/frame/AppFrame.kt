@@ -29,8 +29,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
+import app.suprnova.core.catalog.Genre
+import app.suprnova.core.screens.MovieListViewModel
 import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.tv.movies.MoviePageScreen
+import app.suprnova.tv.movies.MovieListScreen
 import app.suprnova.tv.movies.MoviesScreen
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.playback.TitleState
@@ -73,8 +76,10 @@ internal class Screens(
         )
     },
     val movies: @Composable (
-        MoviesViewModel, Set<Feature>, onMovie: (MovieId) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit, onBack: () -> Unit,
-    ) -> Unit = { model, features, movie, check, menu, back -> MoviesScreen(model, features, movie, check, menu, back) },
+        MoviesViewModel, Set<Feature>, onMovie: (MovieId) -> Unit, onList: (Genre?) -> Unit, onCheckLogin: () -> Unit, onMenu: () -> Unit, onBack: () -> Unit,
+    ) -> Unit = { model, features, movie, list, check, menu, back -> MoviesScreen(model, features, movie, list, check, menu, back) },
+    val movieList: @Composable (MovieListViewModel, onMovie: (MovieId) -> Unit, onBack: () -> Unit) -> Unit =
+        { model, movie, back -> MovieListScreen(model, movie, back) },
     val moviePage: @Composable (MoviePageViewModel, onPlayer: () -> Unit, onBack: () -> Unit) -> Unit =
         { model, player, back -> MoviePageScreen(model, player, back) },
     val moviePlayer: @Composable (MoviePlayerViewModel, Set<Feature>, onCheckLogin: () -> Unit, onBack: () -> Unit) -> Unit =
@@ -216,9 +221,17 @@ internal fun AppFrame(models: ViewModels, screens: Screens) {
                             LaunchedEffect(model) { rules.loadMovies(model) }
                             PageBox(Page.MOVIES) {
                                 screens.movies(
-                                    model, models.features, { rules.openMovie(it) }, { rules.checkLogin(null) },
+                                    model, models.features, { rules.openMovie(it) },
+                                    { rules.openMovieList(it, model.state.value.language) }, { rules.checkLogin(null) },
                                     { menuOpen = true }, { rules.openHome(null) },
                                 )
+                            }
+                        }
+                        composable(Page.MOVIE_LIST) {
+                            val model = models.movieList()
+                            LaunchedEffect(model) { rules.loadMovieList(model) }
+                            PageBox(Page.MOVIE_LIST) {
+                                screens.movieList(model, { rules.openMovie(it) }, { rules.leaveMovieList() })
                             }
                         }
                         composable(Page.MOVIE_PAGE) {

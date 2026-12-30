@@ -22,6 +22,7 @@ import app.suprnova.core.checks.ScreenChecks
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeViewModels
+import app.suprnova.core.screens.MovieRow
 import app.suprnova.core.screens.MoviesState
 import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.tv.frame.AppTheme
@@ -49,31 +50,22 @@ private const val PAGE = 60
 @OptIn(ExperimentalTestApi::class)
 class WallFocusTest : ScreenChecks() {
     /** Movies on a TV with six columns, used one frame after another. */
-    private class Remote(val ui: AndroidComposeUiTest<ComponentActivity>, val models: FakeViewModels, private val pageAfter: Int?) {
+    private class Remote(val ui: AndroidComposeUiTest<ComponentActivity>, val models: FakeViewModels) {
         var menus = 0
         val opened = mutableListOf<Long>()
-        private var asked = 0
-        private var due = -1
 
         var state
             get() = models.moviesModel.state.value
             set(value) { models.moviesModel.state.value = value }
 
-        /** One frame. A page that was asked for arrives [pageAfter] frames later. */
         fun frame() {
             ui.mainClock.advanceTimeByFrame()
             ui.waitForIdle()
-            val calls = models.moviesModel.calls.count { it == "showMore()" }
-            if (pageAfter != null && calls > asked && due < 0) {
-                asked = calls
-                due = pageAfter
-            }
-            if (due == 0) nextPage()
-            if (due >= 0) due--
         }
 
-        fun nextPage() {
-            state = state.copy(movies = movies(state.movies.size + PAGE))
+        /** The list grows, as during the first load. */
+        fun grow() {
+            state = state.copy(rows = listOf(state.rows.first().copy(movies = movies(state.rows.first().movies.size + PAGE))))
         }
 
         fun press(key: Int, times: Int = 1, gap: Int) = repeat(times) {
@@ -100,15 +92,15 @@ class WallFocusTest : ScreenChecks() {
         }
     }
 
-    private fun onWall(state: MoviesState, pageAfter: Int? = null, test: Remote.() -> Unit) = runAndroidComposeUiTest<ComponentActivity> {
+    private fun onWall(state: MoviesState, test: Remote.() -> Unit) = runAndroidComposeUiTest<ComponentActivity> {
         // As on a TV, where the focused card is scrolled towards the upper third.
         shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
         val models = FakeViewModels().also { it.moviesModel.state.value = state }
-        val remote = Remote(this, models, pageAfter)
+        val remote = Remote(this, models)
         setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.WindowSize(DpSize(960.dp, 540.dp))) {
                 AppTheme {
-                    MoviesScreen(models.moviesModel, models.features, { remote.opened += it.value }, {}, { remote.menus++ }, {})
+                    MoviesScreen(models.moviesModel, models.features, { remote.opened += it.value }, {}, {}, { remote.menus++ }, {})
                 }
             }
         }
@@ -133,27 +125,6 @@ class WallFocusTest : ScreenChecks() {
     @Test
     @Config(sdk = [35])
     fun quickPressesOfDownStayInTheColumnOnAndroid15() = quickPressesOfDownStayInTheColumn()
-
-    /** Down from "Continue watching" at once, and pages that come at any moment, some later than the presses. */
-    private fun quickPressesOfDownWhilePagesArrive() {
-        for (gap in GAPS) for (rail in listOf(false, true)) for (late in listOf(0, 1, 2, 7, 30)) {
-            onWall(state(PAGE, rail, hasMore = true), pageAfter = late) {
-                press(RIGHT, 2, gap)
-                press(DOWN, 25, gap)
-                // From "Continue watching" the first press leads into the first row, at its first card.
-                val expected = if (rail) 24 * 6 + 1 else 25 * 6 + 3
-                assertFocus("movie_$expected", "$gap frames, row above: $rail, pages after $late frames")
-            }
-        }
-    }
-
-    @Test
-    @Config(sdk = [26])
-    fun quickPressesOfDownWhilePagesArriveOnAndroid8() = quickPressesOfDownWhilePagesArrive()
-
-    @Test
-    @Config(sdk = [35])
-    fun quickPressesOfDownWhilePagesArriveOnAndroid15() = quickPressesOfDownWhilePagesArrive()
 
     private fun downAndUpAgainEndsWhereItBegan() {
         for (gap in GAPS) for (rail in listOf(false, true)) onWall(state(400, rail, languages = listOf("de", "en"))) {
@@ -201,23 +172,13 @@ class WallFocusTest : ScreenChecks() {
     @Config(sdk = [35])
     fun theLastRowWithAGapTakesItsLastCardOnAndroid15() = theLastRowWithAGapTakesItsLastCard()
 
-    /** While more is to come, a short last row is not the end: the press waits for the card below. */
-    @Test
-    fun aGapThatTheNextPageFillsKeepsTheColumn() = onWall(state(58, hasMore = true)) {
-        press(RIGHT, 5, gap = 1)
-        press(DOWN, 10, gap = 1)
-        assertFocus("movie_54", "before the page")
-        nextPage()
-        assertFocus("movie_66", "after the page")
-    }
-
     /** On Android 16 Back is no key press, only a call of the dispatcher (#289). */
     private fun nothingIsCarriedOutAfterBack() {
-        for (rail in listOf(false, true)) for (frames in 0..3) onWall(state(PAGE, rail, hasMore = true)) {
+        for (rail in listOf(false, true)) for (frames in 0..3) onWall(state(PAGE, rail)) {
             press(DOWN, 12 + if (rail) 1 else 0, gap = 1)
             back()
             repeat(frames) { frame() }
-            nextPage()
+            grow()
             assertFocus(if (rail) "continue_1" else "movie_1", "$frames frames, row above: $rail")
         }
     }
@@ -268,7 +229,8 @@ private fun movies(count: Int) = ExampleStates.movies.first().let { first ->
     (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
 }
 
-private fun state(count: Int, withRail: Boolean = false, hasMore: Boolean = false, languages: List<String> = emptyList()) = MoviesState(
-    Content.MOVIES, if (withRail) ExampleStates.inProgress else emptyList(), movies(count), hasMore,
+private fun state(count: Int, withRail: Boolean = false, languages: List<String> = emptyList()) = MoviesState(
+    Content.MOVIES, if (withRail) ExampleStates.inProgress else emptyList(),
     language = languages.firstOrNull(), languages = languages, own = languages.take(1), problem = null,
+    rows = listOf(MovieRow(null, movies(count), hasMore = false)),
 )

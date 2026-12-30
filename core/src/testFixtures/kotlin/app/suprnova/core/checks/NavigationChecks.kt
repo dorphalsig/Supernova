@@ -113,7 +113,7 @@ private val UNLISTED = listOf("back", "key_up", "key_down", "key_left", "key_rig
 
 /** Calls that need no row: moving the focus, typing, scrolling, and what the frame or an answer of Android calls. */
 private val NO_ACTION = setOf(
-    "setAddress", "setUsername", "setPassword", "setAccountName", "showMore", "focus", "firstContentShown", "saveLogTo", "chooseGuide",
+    "setAddress", "setUsername", "setPassword", "setAccountName", "showMore", "userMoved", "focus", "firstContentShown", "saveLogTo", "chooseGuide",
 )
 
 private class OutOfReach(message: String?, val withFakes: Boolean) : Exception(message)

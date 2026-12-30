@@ -106,7 +106,7 @@ class RealMoviesViewModelTest {
 
         override suspend fun newestOf(
             filter: Filter, account: AccountId, language: String?, genre: Genre, after: MovieKey?, limit: Int,
-        ): MovieRows = error("The wall has no genres yet")
+        ): MovieRows = MovieRows(emptyList(), null)
 
         override suspend fun languages(filter: Filter, account: AccountId) = (1L..count).map(languageOf).distinct()
 
@@ -154,6 +154,8 @@ class RealMoviesViewModelTest {
         return model.state.value
     }
 
+    private val MoviesState.movies get() = rows.firstOrNull()?.movies.orEmpty()
+
     private fun RealMoviesViewModel.ids() = state.value.movies.map { it.movie.value }
 
     @Test fun beforeTheFirstReadOnlyTheTitleShows() = model {
@@ -167,7 +169,7 @@ class RealMoviesViewModelTest {
         assertEquals(Content.MOVIES, state.content)
         assertEquals(listOf(3L, 2L, 1L), it.ids())
         assertEquals(emptyList<Any>(), state.continueWatching)
-        assertEquals(false, state.hasMore)
+        assertEquals(false, state.rows.single().hasMore)
         assertEquals("listState" to listOf(AccountId(5), ListType.MOVIE), calls.made.first { made -> made.first == "listState" })
     }
 
@@ -246,28 +248,30 @@ class RealMoviesViewModelTest {
         assertEquals(listOf(4L, 3L, 2L, 1L), it.ids())
     }
 
-    @Test fun showMoreAddsPagesAndTheListThenStandsStill() = model {
-        movies.count = 150
+    @Test fun aReadThatIsOnItsWayWhenTheUserMovesChangesNothing() = model {
+        movies.count = 2
+        status.value = status(PartState.Loading(2))
         opened(it)
-        assertEquals(60, it.state.value.movies.size)
-        assertEquals(true, it.state.value.hasMore)
-        it.showMore()
-        it.showMore()
+        val held = CompletableDeferred<Unit>()
+        movies.gate = held
+        movies.count = 3
+        status.value = status(PartState.Loading(3))
         testScheduler.advanceUntilIdle()
-        assertEquals((150L downTo 31L).toList(), it.ids())
-        // Still being read, but the user moved down.
-        movies.count = 160
-        status.value = status(PartState.Loading(160))
+        it.userMoved()
+        held.complete(Unit)
         testScheduler.advanceUntilIdle()
-        assertEquals((150L downTo 31L).toList(), it.ids())
-        it.showMore()
+        assertEquals(listOf(2L, 1L), it.ids())
+    }
+
+    @Test fun aMoveBeforeTheFirstRowsDoesNotKeepThePageEmpty() = model {
+        val held = CompletableDeferred<Unit>()
+        movies.gate = held
+        movies.count = 2
+        opened(it)
+        it.userMoved()
+        held.complete(Unit)
         testScheduler.advanceUntilIdle()
-        assertEquals((150L downTo 1L).toList(), it.ids())
-        assertEquals(false, it.state.value.hasMore)
-        val reads = movies.reads
-        it.showMore()
-        testScheduler.advanceUntilIdle()
-        assertEquals(reads, movies.reads)
+        assertEquals(listOf(2L, 1L), it.ids())
     }
 
     @Test fun theFirstOpenShowsTheMoviesOfTheDevicesLanguage() = model {
@@ -371,27 +375,6 @@ class RealMoviesViewModelTest {
         testScheduler.advanceUntilIdle()
         assertEquals(null, it.state.value.language)
         assertEquals(10, it.state.value.movies.size)
-    }
-
-    @Test fun furtherPagesAreOfTheChosenLanguage() = model {
-        movies.count = 300
-        movies.languageOf = { id -> if (id % 2 == 0L) "de" else "fr" }
-        listIsRead(true)
-        opened(it)
-        chosen(it, "fr")
-        it.showMore()
-        testScheduler.advanceUntilIdle()
-        assertEquals((299L downTo 61L step 2).toList(), it.ids())
-    }
-
-    @Test fun aNewOpenStartsAtTheFirstPageAgain() = model {
-        movies.count = 100
-        listIsRead(true)
-        opened(it)
-        it.showMore()
-        testScheduler.advanceUntilIdle()
-        assertEquals(100, it.state.value.movies.size)
-        assertEquals(60, opened(it).movies.size)
     }
 
     @Test fun continueWatchingIsThereBeforeTheMoviesAndFollowsThePlaces() = model { model ->

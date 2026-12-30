@@ -141,9 +141,10 @@ internal class WallFocus(
 
     /** Notes the lists while they are composed, so that a key or a focus change from now on is seen with them. */
     fun compose(state: MoviesState) {
-        movies = state.movies.map { it.movie.value }
+        // The first row has no further pages. They come with the movie list, which then sets [hasMore].
+        movies = state.rows.firstOrNull()?.movies.orEmpty().map { it.movie.value }
         inProgress = state.continueWatching.map { it.card.movie.value }
-        hasMore = state.hasMore
+        hasMore = false
         hasButton = hasLanguageButton(state)
     }
 

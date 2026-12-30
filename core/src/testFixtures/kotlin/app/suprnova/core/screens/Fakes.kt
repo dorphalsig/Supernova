@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import app.suprnova.core.catalog.Genre
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.Scope
@@ -90,14 +91,20 @@ class FakeHomeViewModel(initial: HomeState = HomeState(
 }
 
 class FakeMoviesViewModel(initial: MoviesState = MoviesState(
-    MoviesState.Content.READING, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(),
-    problem = null,
+    MoviesState.Content.READING, emptyList(), language = null, languages = emptyList(), own = emptyList(), problem = null,
 )) :
     MoviesViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)
     override fun open() = call("open()")
-    override fun showMore() = call("showMore()")
     override fun chooseLanguage(language: String?) = call("chooseLanguage($language)")
+    override fun userMoved() = call("userMoved()")
+}
+
+class FakeMovieListViewModel(initial: MovieListState = MovieListState(null, null, emptyList(), hasMore = false, reading = true)) :
+    MovieListViewModel, CallRecorder() {
+    override val state = MutableStateFlow(initial)
+    override fun open(genre: Genre?, language: String?) = call("open($genre, $language)")
+    override fun showMore() = call("showMore()")
 }
 
 class FakeMoviePageViewModel(initial: MoviePageState = MoviePageState(null, null, reading = true, problem = null)) :
@@ -203,6 +210,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     val homeModel = FakeHomeViewModel()
     val liveTvModel = FakeLiveTvViewModel(ExampleStates.placeholderLiveTv)
     val moviesModel = FakeMoviesViewModel()
+    val movieListModel = FakeMovieListViewModel()
     val moviePageModel = FakeMoviePageViewModel()
     val moviePlayerModel = FakeMoviePlayerViewModel()
     val scheduleModel = FakeScheduleViewModel()
@@ -216,6 +224,7 @@ class FakeViewModels(override var features: Set<Feature> = Feature.entries.toSet
     @Composable override fun home(): HomeViewModel = homeModel
     @Composable override fun liveTv(): LiveTvViewModel = liveTvModel
     @Composable override fun movies(): MoviesViewModel = moviesModel
+    @Composable override fun movieList(): MovieListViewModel = movieListModel
     @Composable override fun moviePage(): MoviePageViewModel = moviePageModel
     @Composable override fun moviePlayer(): MoviePlayerViewModel = moviePlayerModel
     @Composable override fun schedule(): ScheduleViewModel = scheduleModel

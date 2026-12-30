@@ -78,6 +78,8 @@ object Tunables {
     /** Movies in "Continue watching". */
     const val CONTINUE_MAX = 20
     const val HOME_ROW_MAX = 20
+    /** Movies in one row of Movies. */
+    const val MOVIE_ROW_MAX = 20
     const val EVENTS_MAX = 50
     const val PLAIN_LIST_SHARE = 0.20
     const val STATE_CHIPS_FROM = 40

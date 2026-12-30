@@ -75,9 +75,12 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
     private val settings = model<SettingsViewModel>("settings", "getState" to settingsState, "getSaveDialogOpens" to MutableSharedFlow<Unit>())
 
     private val movies = model<MoviesViewModel>(
-        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), emptyList(), false, null, emptyList(), emptyList(), null)),
+        "movies", "getState" to MutableStateFlow(MoviesState(MoviesState.Content.READING, emptyList(), null, emptyList(), emptyList(), null)),
     )
 
+    private val movieList = model<MovieListViewModel>(
+        "movieList", "getState" to MutableStateFlow(MovieListState(null, null, emptyList(), hasMore = false, reading = true)),
+    )
     private val moviePage = model<MoviePageViewModel>(
         "moviePage", "getState" to MutableStateFlow(MoviePageState(null, null, reading = true, problem = null)),
     )
@@ -88,6 +91,7 @@ class FakeModels(override val features: Set<Feature> = Feature.entries.toSet(), 
     @Composable override fun app() = app
     @Composable override fun moviePlayer() = moviePlayer
     @Composable override fun moviePage() = moviePage
+    @Composable override fun movieList() = movieList
     @Composable override fun movies() = movies
     @Composable override fun setup() = setup
     @Composable override fun loading() = loading

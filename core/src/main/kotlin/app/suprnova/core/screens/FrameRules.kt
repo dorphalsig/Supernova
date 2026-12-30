@@ -3,6 +3,7 @@ package app.suprnova.core.screens
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.suprnova.core.catalog.Genre
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.TitleId
@@ -40,6 +41,9 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
     private var moviesChosen = false
 
     private var movieChosen: MovieId? = null
+
+    /** The row and the language of "Show all", until the model of the movie list has read them. */
+    private var listChosen: Pair<Genre?, String?>? = null
 
     /** Whether Settings or its PIN prompt was asked for on the loading screen. Settings then stays on it, not on Home. */
     private var onLoadingScreen = false
@@ -115,7 +119,23 @@ class FrameRules(private val pages: Pages, private val features: Set<Feature>) {
         model.open()
     }
 
-    /** A movie was chosen on the wall: its page. */
+    /** "Show all" at the end of a row of Movies: the movie list of that row. */
+    fun openMovieList(genre: Genre?, language: String?) {
+        listChosen = genre to language
+        pages.open(Page.MOVIE_LIST)
+    }
+
+    /** Lets the model of the movie list read, once for each [openMovieList], so not on the way back from a movie. */
+    fun loadMovieList(model: MovieListViewModel) {
+        val (genre, language) = listChosen ?: return
+        listChosen = null
+        model.open(genre, language)
+    }
+
+    /** Back from the movie list. */
+    fun leaveMovieList() = close(Page.MOVIE_LIST)
+
+    /** A movie was chosen on Home, on Movies or in the movie list: its page. */
     fun openMovie(movie: MovieId) {
         movieChosen = movie
         pages.open(Page.MOVIE_PAGE)

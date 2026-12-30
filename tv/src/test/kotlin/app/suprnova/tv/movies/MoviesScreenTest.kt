@@ -29,8 +29,6 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runAndroidComposeUiTest
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleRegistry
 import app.suprnova.core.screens.Page
 import app.suprnova.core.checks.ActionRow
 import app.suprnova.core.checks.AppUnderTest
@@ -45,6 +43,7 @@ import android.content.pm.PackageManager
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import app.suprnova.core.checks.LONG_NAME
+import app.suprnova.core.storage.MovieCard
 import app.suprnova.core.storage.MovieInProgress
 import app.suprnova.core.storage.Place
 import androidx.compose.ui.test.assertIsDisplayed
@@ -52,6 +51,7 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LocalVideoArea
+import app.suprnova.core.screens.MovieRow
 import app.suprnova.core.screens.MoviesState
 import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.core.screens.StartScreen
@@ -66,13 +66,19 @@ import org.junit.Test
 import org.robolectric.annotation.Config
 
 /** [count] movies, numbered from 1, built from the first of the example. */
-private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
+private fun wall(count: Int): MoviesState {
     val first = ExampleStates.movies.first()
     val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
-    return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList(), problem = null)
+    return MoviesState(
+        Content.MOVIES, emptyList(), language = null, languages = emptyList(), own = emptyList(), problem = null, rows = listOf(MovieRow(null, movies, hasMore = false)),
+    )
 }
 
-private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null)
+private val MoviesState.movies get() = rows.first().movies
+
+private fun MoviesState.withMovies(movies: List<MovieCard>) = copy(rows = listOf(rows.first().copy(movies = movies)))
+
+private fun nothing(content: Content) = MoviesState(content, emptyList(), language = null, languages = emptyList(), own = emptyList(), problem = null)
 
 /** [count] movies of "Continue watching", numbered from 201, half watched. */
 private fun inProgress(vararg numbers: Int = intArrayOf(1, 2, 3)): List<MovieInProgress> {
@@ -84,7 +90,6 @@ private fun inProgress(vararg numbers: Int = intArrayOf(1, 2, 3)): List<MovieInP
 }
 
 /** The presses before which a page arrives: some rows late, one row late, and two pages at once. */
-private val PAGE_AT = setOf(14, 21, 35, 36)
 
 /** The size of the TV frames, also for the tests that no check gives a size. */
 @OptIn(ExperimentalTestApi::class)
@@ -96,7 +101,7 @@ private fun AtTvSize(content: @Composable () -> Unit) =
 @Composable
 private fun Screen(models: FakeViewModels, onMovie: (MovieId) -> Unit = {}, onMenu: () -> Unit = {}) = AtTvSize {
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        MoviesScreen(models.moviesModel, models.features, onMovie, {}, onMenu, {})
+        MoviesScreen(models.moviesModel, models.features, onMovie, {}, {}, onMenu, {})
         SideMenu(open = false, withSettings = true, page = Page.MOVIES, {}, {}, {}, {}, {})
     }
 }
@@ -176,7 +181,7 @@ class MoviesScreenTest : ScreenChecks() {
         var menus = 0
         var left = 0
         setContent {
-            AtTvSize { MoviesScreen(models.moviesModel, models.features, {}, {}, { menus++ }, { left++ }) }
+            AtTvSize { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, { menus++ }, { left++ }) }
         }
         waitForIdle()
         onRail(1)
@@ -352,7 +357,7 @@ class MoviesScreenTest : ScreenChecks() {
     }
 
     /** Other movies than those of [wall], as another language or a further read of the first page brings them. */
-    private fun MoviesState.withOtherMovies() = copy(movies = movies.map { it.copy(movie = MovieId(it.movie.value + 1_000)) })
+    private fun MoviesState.withOtherMovies() = withMovies(movies.map { it.copy(movie = MovieId(it.movie.value + 1_000)) })
 
     /** Below Android 9 the system gives the focus to the button when the card with the focus goes. */
     private fun afterAChoiceTheFocusIsOnTheFirstCardWheneverTheListArrives() {
@@ -510,187 +515,20 @@ class MoviesScreenTest : ScreenChecks() {
         onNodeWithTag("page:home").assertExists()
     }
 
+    /** The page of the movie opens while presses are the list grows meanwhile. */
     @Test
-    fun theNextPageIsAskedForNearTheEndOnly() = runComposeUiTest {
-        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-        setContent { Screen(models) }
-        waitForIdle()
-        assertEquals(emptyList<String>(), models.moviesModel.calls)
-        press(Key.DirectionDown, 1)
-        repeat(8) { press(Key.DirectionDown) }
-        assertEquals(listOf("showMore()"), models.moviesModel.calls)
-    }
-
-    /** A fast remote can reach the last row while the next page is still being read. */
-    @Test
-    fun downInTheLastRowGoesOnWhenTheNextPageArrives() = runComposeUiTest {
-        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-        setContent { Screen(models) }
-        waitForIdle()
-        // Row 10 is the last one, so two of the presses have no row yet.
-        press(Key.DirectionDown, 11)
-        focusedOn(55)
-        models.moviesModel.state.value = wall(120, hasMore = true)
-        waitForIdle()
-        focusedOn(67)
-    }
-
-    /** The next page may arrive at any moment while Down is pressed again and again. */
-    @Test
-    fun noPressOfDownIsLostWhilePagesArrive() = runComposeUiTest {
-        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-        val state = models.moviesModel.state
-        setContent { Screen(models) }
-        waitForIdle()
-        mainClock.autoAdvance = false
-        for (n in 1..40) {
-            if (n in PAGE_AT) state.value = wall(state.value.movies.size + 60, hasMore = true)
-            mainClock.advanceTimeByFrame()
-            onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
-        }
-        mainClock.autoAdvance = true
-        waitForIdle()
-        focusedOn(241)
-    }
-
-    /** The second page arrives while the focus is still on its way to the first one. */
-    @Test
-    fun downWorksAfterTwoPagesInQuickSuccession() {
-        for (between in 0..5) for (after in 0..5) runComposeUiTest {
-            val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-            setContent { Screen(models) }
-            waitForIdle()
-            press(Key.DirectionDown, 12)
-            focusedOn(55)
-            mainClock.autoAdvance = false
-            models.moviesModel.state.value = wall(120, hasMore = true)
-            repeat(between) { mainClock.advanceTimeByFrame() }
-            models.moviesModel.state.value = wall(180, hasMore = true)
-            repeat(after) { mainClock.advanceTimeByFrame() }
-            onNode(isFocused()).performKeyInput { pressKey(Key.DirectionDown) }
-            mainClock.autoAdvance = true
-            waitForIdle()
-            press(Key.DirectionDown, 3)
-            assertEquals("$between frames between the pages, $after after them", listOf("movie_97"), focusedTags())
-        }
-    }
-
-    /** Runs [then] at each moment while the focus catches up with the 3 presses that were made before the page came. */
-    private fun whileCatchingUp(then: ComposeUiTest.(FakeViewModels) -> Unit) {
-        for (frames in 0..6) runComposeUiTest {
-            val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-            setContent { Screen(models) }
-            waitForIdle()
-            press(Key.DirectionDown, 12)
-            mainClock.autoAdvance = false
-            models.moviesModel.state.value = wall(120, hasMore = true)
-            repeat(frames) { mainClock.advanceTimeByFrame() }
-            then(models)
-        }
-    }
-
-    private fun ComposeUiTest.row() = (checkNotNull(focusedTags().single()).removePrefix("movie_").toInt() - 1) / 6 + 1
-
-    /** Any other key ends the way down: it starts at the card that has the focus, and nothing moves the focus after it. */
-    @Test
-    fun upWhileTheFocusCatchesUpEndsTheWayDown() = whileCatchingUp {
-        val before = row()
-        onNode(isFocused()).performKeyInput { pressKey(Key.DirectionUp) }
-        mainClock.autoAdvance = true
-        waitForIdle()
-        assertEquals(before - 1, row())
-        it.moviesModel.state.value = wall(180, hasMore = true)
-        waitForIdle()
-        assertEquals(before - 1, row())
-        press(Key.DirectionDown)
-        assertEquals(before, row())
-    }
-
-    @Test
-    fun rememberedPressesEndAtTheEndOfTheList() = runComposeUiTest {
-        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-        setContent { Screen(models) }
-        waitForIdle()
-        press(Key.DirectionDown, 14)
-        focusedOn(55)
-        // Two rows of the five that were asked for, and the list is at its end.
-        models.moviesModel.state.value = wall(72)
-        waitForIdle()
-        focusedOn(67)
-        press(Key.DirectionDown, 3)
-        focusedOn(67)
-        press(Key.DirectionUp)
-        focusedOn(61)
-        press(Key.DirectionDown)
-        focusedOn(67)
-        models.moviesModel.state.value = wall(132)
-        waitForIdle()
-        focusedOn(67)
-    }
-
-    /** The last page can bring nothing new: then only [MoviesState.hasMore] changes. */
-    @Test
-    fun anEmptyLastPageEndsTheWait() = runComposeUiTest {
-        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-        setContent { Screen(models) }
-        waitForIdle()
-        press(Key.DirectionDown, 12)
-        models.moviesModel.state.value = wall(60)
-        waitForIdle()
-        models.moviesModel.state.value = wall(120)
-        waitForIdle()
-        focusedOn(55)
-    }
-
-    /** The app was left with the Home key of the remote, which no app sees, and the page came meanwhile. */
-    @Test
-    fun pressesAreForgottenWhenTheAppIsLeft() = runAndroidComposeUiTest<ComponentActivity> {
-        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-        setContent { Screen(models) }
-        waitForIdle()
-        press(Key.DirectionDown, 12)
-        val lifecycle = checkNotNull(activity).lifecycle as LifecycleRegistry
-        runOnUiThread { lifecycle.currentState = Lifecycle.State.CREATED }
-        models.moviesModel.state.value = wall(120, hasMore = true)
-        waitForIdle()
-        runOnUiThread { lifecycle.currentState = Lifecycle.State.RESUMED }
-        waitForIdle()
-        focusedOn(55)
-        press(Key.DirectionDown)
-        focusedOn(61)
-    }
-
-    /** The page of the movie opens while presses are remembered, and the next page of the wall comes meanwhile. */
-    @Test
-    fun theFocusComesBackToTheOpenedCardIfAPageCameMeanwhile() = runAndroidComposeUiTest<ComponentActivity> {
-        val models = models(wall(60, hasMore = true))
+    fun theFocusComesBackToTheOpenedCardIfTheListGrewMeanwhile() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(wall(60))
         setContent { Frame(models) }
         waitForIdle()
         openMovies()
         press(Key.DirectionDown, 12)
         press(Key.DirectionCenter)
         onNodeWithTag("page:movie_page").assertExists()
-        models.moviesModel.state.value = wall(120, hasMore = true)
+        models.moviesModel.state.value = wall(120)
         waitForIdle()
         back()
         focusedOn(55)
-    }
-
-    @Test
-    fun aPageThatArrivesDoesNotMoveTheFocusAfterAnotherKeyOrWithoutDown() = runComposeUiTest {
-        val models = FakeViewModels().also { it.moviesModel.state.value = wall(60, hasMore = true) }
-        setContent { Screen(models) }
-        waitForIdle()
-        press(Key.DirectionDown, 9)
-        models.moviesModel.state.value = wall(120, hasMore = true)
-        waitForIdle()
-        focusedOn(55)
-        press(Key.DirectionDown, 11)
-        press(Key.DirectionRight)
-        focusedOn(116)
-        models.moviesModel.state.value = wall(180, hasMore = true)
-        waitForIdle()
-        focusedOn(116)
     }
 
     private fun ComposeUiTest.assertFocus(tag: String, message: String) {
@@ -699,36 +537,6 @@ class MoviesScreenTest : ScreenChecks() {
         // Below the title of the page, and not cut by it.
         assertTrue("$message: $tag is cut", onNodeWithTag(tag).getUnclippedBoundsInRoot().top >= 76.dp)
     }
-
-    /** "Continue watching" above the wall is one more row, which can come or go at each moment of the way down. */
-    private fun noPressOfDownIsLostBelowContinueWatching() {
-        for (before in listOf(true, false)) for (after in listOf(true, false)) for (frames in 0..6) runComposeUiTest {
-            asOnTv()
-            fun state(count: Int, withRail: Boolean) =
-                wall(count, hasMore = true).copy(continueWatching = if (withRail) inProgress() else emptyList())
-            val models = FakeViewModels().also { it.moviesModel.state.value = state(60, before) }
-            setContent { Screen(models) }
-            waitForIdle()
-            if (before) press(Key.DirectionDown)
-            press(Key.DirectionDown, 12)
-            focusedOn(55)
-            mainClock.autoAdvance = false
-            models.moviesModel.state.value = state(120, before)
-            repeat(frames) { mainClock.advanceTimeByFrame() }
-            models.moviesModel.state.value = state(120, after)
-            mainClock.autoAdvance = true
-            assertFocus("movie_73", "row before: $before, after: $after, $frames frames")
-            press(Key.DirectionDown)
-            assertFocus("movie_79", "row before: $before, after: $after, $frames frames, and one more")
-        }
-    }
-
-    @Test
-    @Config(sdk = [26])
-    fun noPressOfDownIsLostBelowContinueWatchingOnAndroid8() = noPressOfDownIsLostBelowContinueWatching()
-
-    @Test
-    fun noPressOfDownIsLostBelowContinueWatchingOnAndroid15() = noPressOfDownIsLostBelowContinueWatching()
 
     private fun afterAChoiceTheFocusIsOnContinueWatchingWheneverTheListArrives() {
         for (frames in 0..10) runAndroidComposeUiTest<ComponentActivity> {
@@ -872,24 +680,24 @@ class MoviesScreenTest : ScreenChecks() {
     @Test
     fun changesLeaveTheFocusInTheMenuOpenedFromContinueWatchingOnAndroid15() = changesLeaveTheFocusInTheMenuOpenedFromContinueWatching()
 
-    /** The only started movie is watched to its end from its card on the wall, and a further page has come meanwhile. */
+    /** The only started movie is watched to its end from its card on the wall, and the list has grown meanwhile. */
     private fun backFromAPageWhileContinueWatchingAndTheWallChanged() = runAndroidComposeUiTest<ComponentActivity> {
         asOnTv()
-        val state = wall(60, hasMore = true).copy(continueWatching = inProgress(1))
+        val state = wall(60).copy(continueWatching = inProgress(1))
         val models = models(state)
         setContent { Frame(models) }
         waitForIdle()
         openMovies()
         press(Key.DirectionDown)
         press(Key.DirectionCenter)
-        set(models, wall(120, hasMore = true))
+        set(models, wall(120))
         back()
         assertFocus("movie_1", "gone meanwhile")
-        // From far down, with presses that wait for the next page, and the movie is the first in progress now.
+        // From far down, and the movie is the first in progress now.
         press(Key.DirectionDown, 22)
         focusedOn(115)
         press(Key.DirectionCenter)
-        set(models, wall(180, hasMore = true).copy(continueWatching = inProgress(1, 2)))
+        set(models, wall(180).copy(continueWatching = inProgress(1, 2)))
         back()
         assertFocus("movie_115", "there meanwhile")
         press(Key.DirectionDown)
@@ -917,7 +725,7 @@ class MoviesScreenTest : ScreenChecks() {
         val list = inLanguages(60, language = null)
         set(models, list)
         assertFocus("movie_1", "the new list")
-        set(models, list.copy(movies = list.movies.drop(1)))
+        set(models, list.withMovies(list.movies.drop(1)))
         assertFocus("movie_1", "its first movie gone")
         press(Key.DirectionRight)
         focusedOn(2)
