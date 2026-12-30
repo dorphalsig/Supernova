@@ -26,6 +26,13 @@ import app.suprnova.core.xc.LoginSource
 import app.suprnova.core.xc.Servers
 import app.suprnova.core.xc.XcApi
 import java.time.ZoneId
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
+import java.io.OutputStream
+import java.io.IOException
+import app.suprnova.core.log.LogFile
+import app.suprnova.core.common.Tunables
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -42,12 +49,14 @@ import org.slf4j.LoggerFactory
 private val log = LoggerFactory.getLogger("screens")
 
 /**
- * The logic of Settings, so far of the section Account. The functions of the other sections have no effect.
+ * The logic of Settings, so far of the section Account and of "Save log". The functions of the other sections have no
+ * effect.
  *
  * A command works only while the pass of the PIN is valid, and asks for the PIN again otherwise. The saved password is
  * never read. Everything runs on main.
  *
  * @param passes holds the pass that the PIN prompt got
+ * @param openTarget the file that Android's dialog made. null or an error if it cannot be written
  */
 class RealSettingsViewModel(
     private val gate: Gate,
@@ -63,6 +72,9 @@ class RealSettingsViewModel(
     private val addresses: TypedAddress,
     private val device: DeviceFacts,
     private val zone: () -> ZoneId,
+    private val logFile: LogFile,
+    private val openTarget: (Uri) -> OutputStream?,
+    private val io: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel(), SettingsViewModel {
     private val saver = LoginSaver(servers, connections, xcApi, catalog, accounts, vault, sync)
 
@@ -75,7 +87,14 @@ class RealSettingsViewModel(
         ),
     )
     override val state: StateFlow<SettingsState> get() = shown
-    override val saveDialogOpens: SharedFlow<Unit> = MutableSharedFlow<Unit>().asSharedFlow()
+    private val dialog = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    override val saveDialogOpens: SharedFlow<Unit> = dialog.asSharedFlow()
+
+    /** The running copying of the log. */
+    private var saving: Job? = null
+
+    /** Takes the line about the saved log away again. */
+    private var messageEnds: Job? = null
 
     private var pass: Pass? = null
 
@@ -120,7 +139,7 @@ class RealSettingsViewModel(
         pass?.takeIf { it !== storing }?.let(gate::close)
         pass = null
         passes.pass = null
-        shown.update { it.copy(needsPin = true, username = null, form = null, message = null) }
+        shown.update { it.copy(needsPin = true, username = null, form = null, logPath = null, message = null) }
     }
 
     /** The valid pass, or null. Without one, the state asks for the PIN. */
@@ -272,7 +291,55 @@ class RealSettingsViewModel(
     override fun setProviderPictures(on: Boolean) = Unit
     override fun setChannelReference(on: Boolean) = Unit
     override fun setDebugLog(on: Boolean) = Unit
-    override fun saveLog() = Unit
-    override fun saveLogTo(target: Uri) = Unit
-    override fun saveLogToStorage() = Unit
+
+    // Saving the log
+
+    override fun saveLog() {
+        openPass() ?: return
+        if (saving?.isActive == true) return
+        messageEnds?.cancel()
+        shown.update { it.copy(logPath = null, message = null) }
+        saving = viewModelScope.launch {
+            if (logFile.prepare()) dialog.tryEmit(Unit) else say(R.string.settings_log_not_saved)
+        }
+    }
+
+    // The log holds no login, so no pass is asked for: the dialog hid the app, and that ended it.
+    override fun saveLogTo(target: Uri?) {
+        viewModelScope.launch {
+            val saved = target != null && write(target)
+            log.info("The log was saved to a file: {}", saved)
+            say(if (saved) R.string.settings_log_saved else R.string.settings_log_not_saved)
+        }
+    }
+
+    private suspend fun write(target: Uri): Boolean = withContext(io) {
+        try {
+            openTarget(target)?.use { logFile.writeTo(it) } == true
+        } catch (e: IOException) {
+            log.warn("The file for the log cannot be written", e)
+            false
+        } catch (e: SecurityException) {
+            log.warn("The file for the log cannot be written", e)
+            false
+        }
+    }
+
+    override fun saveLogToStorage() {
+        viewModelScope.launch {
+            val path = logFile.writeToSharedStorage()
+            if (path == null) say(R.string.settings_log_not_saved) else shown.update { it.copy(logPath = path) }
+        }
+    }
+
+    /** Shows [text] for [Tunables.MESSAGE_TIME], counted from when no PIN prompt lies over it. */
+    private fun say(text: Int) {
+        messageEnds?.cancel()
+        shown.update { it.copy(message = Message(text)) }
+        messageEnds = viewModelScope.launch {
+            shown.first { !it.needsPin }
+            delay(Tunables.MESSAGE_TIME)
+            shown.update { it.copy(message = null) }
+        }
+    }
 }

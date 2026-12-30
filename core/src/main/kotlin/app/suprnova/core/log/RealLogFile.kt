@@ -21,6 +21,7 @@ private const val LOGCAT_TAG = "Suprnova"
  * @param cache of the prepared copy
  * @param shared the app's folder on the shared storage, null if the device has none
  * @param testBuild always logs debug, and also writes every line to logcat
+ * @param header what the saved copy begins with: the app and the device
  */
 internal class RealLogFile(
     folder: File,
@@ -29,6 +30,7 @@ internal class RealLogFile(
     private val testBuild: Boolean,
     private val sizeLimit: Long = Tunables.LOG_FILE_SIZE,
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    private val header: () -> String = { "" },
 ) : LogFile {
     private val current = File(folder, "log.txt")
     private val older = File(folder, "log-old.txt")
@@ -85,6 +87,7 @@ internal class RealLogFile(
     @Synchronized private fun copyToCache(): Boolean = try {
         prepared.parentFile?.mkdirs()
         prepared.outputStream().use { target ->
+            target.write(header().toByteArray())
             listOf(older, current).filter { it.exists() }.forEach { file -> file.inputStream().use { it.copyTo(target) } }
         }
         true

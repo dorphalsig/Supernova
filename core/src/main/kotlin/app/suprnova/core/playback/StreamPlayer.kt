@@ -53,6 +53,9 @@ internal class StreamPlayer(
     private val exo: ExoPlayer by lazy { create().also { holder.player = it } }
     private var running: OpenStream? = null
 
+    /** Writes what the player does with the picture, for every stream of the player. */
+    private val videoLog = VideoLog()
+
     /** The player, which is created now if there is none. */
     val player: Player get() = exo
 
@@ -60,9 +63,12 @@ internal class StreamPlayer(
      * Ends the running stream and opens the next one. Every request goes through a new sender of [permit].
      *
      * @param startAtMs the place where a movie starts. null: a channel
+     * @param number names the stream in the log
      */
-    fun open(address: StreamAddress, client: OkHttpClient, permit: Permit, startAtMs: Long? = null): OpenStream {
+    fun open(address: StreamAddress, client: OkHttpClient, permit: Permit, startAtMs: Long? = null, number: Long = 0): OpenStream {
         stop()
+        holder.stream = number
+        videoLog.opens(number, context.resources.configuration.orientation)
         val stream = OpenStream(exo, isMovie = startAtMs != null)
         val observed = client.newBuilder().addNetworkInterceptor { chain ->
             stream.connected = true
@@ -81,6 +87,7 @@ internal class StreamPlayer(
     /** Ends the running stream, if there is one. The player stays for the next one. */
     fun stop() {
         val stream = running ?: return
+        videoLog.stops()
         // Before the player forgets its counters.
         stream.smoothness.end()
         exo.removeAnalyticsListener(stream)
@@ -111,6 +118,7 @@ internal class StreamPlayer(
             .setHandleAudioBecomingNoisy(true)
             .setAudioAttributes(sound, /* handleAudioFocus = */ true)
             .build()
+            .apply { addAnalyticsListener(videoLog) }
     }
 }
 
