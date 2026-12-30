@@ -1,5 +1,7 @@
 package app.suprnova.core.playback
 
+import android.os.Handler
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.MovieDetails
 import app.suprnova.core.common.MovieId
@@ -20,6 +22,11 @@ import org.junit.runner.RunWith
 /** Does a movie start, pause, jump and end as it should, always with one connection? With the real player and the fake provider. */
 @RunWith(AndroidJUnit4::class)
 class MoviePlayTest {
+    private companion object {
+        /** The distance between the pictures of the provider's movie at which a player can begin. */
+        const val KEY_FRAMES_MS = 2_000L
+    }
+
     private val rig = TunerRig()
     private val movies = rig.movies
     private val state get() = movies.state.value
@@ -248,7 +255,9 @@ class MoviePlayTest {
         untilPlaying()
         assertPlace(dropped)
         assertMovesOn()
-        assertTrue("not from the beginning", requests().last() > 0)
+        // The requests can't show this. If the place is near the beginning, one request from byte 0 can be enough.
+        val first = rig.renderers.firstPictureMs
+        assertTrue("the first picture is from $first, not from $dropped", first in dropped - KEY_FRAMES_MS..dropped)
         assertEquals("the permit stays", 0, rig.connections.calls.names().count { it == "playbackEnded" })
     }
 
@@ -268,6 +277,20 @@ class MoviePlayTest {
         assertTrue("the buffer was played first: $place", place > 15_000)
         assertGoesOnHere()
         assertEquals(listOf(1), attempts())
+    }
+
+    /**
+     * The player first reads the file from its beginning. If the thread of the player is late, the pictures at the place
+     * have arrived by then. It goes on with them and never asks for that part of the file.
+     */
+    @Test fun aDropGoesOnAtItsPlaceAlsoWithoutARequestForIt() {
+        rig.provider.fail(Fault.Stall, Endpoint.STREAM, times = 1)
+        play()
+        val player = Handler((rig.holder.player as ExoPlayer).playbackLooper)
+        rig.beforeRequest = { player.post { Thread.sleep(500) } }
+        untilReconnecting()
+        assertGoesOnHere()
+        assertEquals("one request for each start", listOf(0L, 0L), requests())
     }
 
     @Test fun aDropAfterAJumpGoesOnBehindTheJump() {
