@@ -25,7 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -84,27 +86,49 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel, besideTopics:
     // The channel with the focus, and its place in [rows].
     var here by remember { mutableStateOf<TitleId?>(null) }
     var place by remember { mutableIntStateOf(0) }
-    // The channel that is to get the focus, until its row has taken it.
+    // The channel that the effect below sends the focus to, until a row has the focus.
     var goTo by remember { mutableStateOf<TitleId?>(null) }
     val wanted = state.focused ?: state.playing
 
-    // The focus follows the model, and stays at its place if its channel leaves the list.
+    // The rows as they are composed now. A row that leaves the list still runs its callback with the rows that it was in.
+    val current by rememberUpdatedState(rows)
+    /** Takes the channel at [index] as the one with the focus. */
+    fun take(index: Int) {
+        here = current[index].channel.title
+        place = index
+        model.focus(current[index].channel.title, state.now)
+        if (index < ROWS_LEFT_FOR_MORE && state.firstRow > 0) model.showMore(forward = false)
+        if (current.lastIndex - index < ROWS_LEFT_FOR_MORE) model.showMore(forward = true)
+    }
+
+    // The focus follows the model, and stays at its place if its channel leaves the list. While [here] is not in the list, no row
+    // takes the focus: below Android 9 the system gives it to some row while the list is laid out, which is no move of the owner.
+    // This effect ends that one frame later and names the channel itself. Nothing waits for a certain row: any row that gets the
+    // focus ends [goTo], and each new list starts the effect again, which then picks a row of that list.
     LaunchedEffect(rows, wanted, besideTopics) {
         if (besideTopics) {
             // The next visit begins where the model says, or at the first row.
             here = null
             place = 0
+            goTo = null
         }
         if (rows.isEmpty()) return@LaunchedEffect
         val at = { title: TitleId? -> rows.indexOfFirst { it.channel.title == title } }
+        val isGone = here != null && at(here) < 0
+        // The list may be laid out only after this effect has started. One frame later it is, and only then is it known which rows
+        // are on the screen and which row the system gave the focus to.
+        if (isGone || goTo != null) withFrameNanos {}
         val index = when {
             wanted != here && at(wanted) >= 0 -> at(wanted)
-            at(here) >= 0 -> return@LaunchedEffect
+            // The focus may still be on its way, and its row may have scrolled off the screen with this list.
+            at(here) >= 0 -> if (goTo == null) return@LaunchedEffect else at(here)
             else -> place.coerceAtMost(rows.lastIndex)
         }
         // One row above stays in sight.
         if (list.layoutInfo.visibleItemsInfo.none { it.index == index }) list.scrollToItem((index - 1).coerceAtLeast(0))
         goTo = if (besideTopics) null else rows[index].channel.title
+        // The row may have the focus already, and then it reports nothing.
+        if (isGone) take(index)
     }
 
     if (!besideTopics) BackHandler { onTopics() }
@@ -122,8 +146,7 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel, besideTopics:
                 val focus = remember { FocusRequester() }
                 if (goTo == title) {
                     LaunchedEffect(Unit) {
-                        focus.requestFocus()
-                        goTo = null
+                        if (focus.requestFocus()) goTo = null
                     }
                 }
                 if (state.list.hasStates && (index == 0 || rows[index - 1].state != row.state)) {
@@ -134,18 +157,11 @@ internal fun PlainList(state: LiveTvState, model: LiveTvViewModel, besideTopics:
                     onClick = { model.watch(title) },
                     isNarrow = besideTopics,
                     Modifier.testTag("row_${index + 1}").focusRequester(focus).onFocusChanged {
-                        if (!it.isFocused) return@onFocusChanged
-                        // Below Android 9 the system gives the focus to the first row when the row that has it leaves the list.
-                        // That is no move of the owner, so only the row that the effect above goes to may take the focus then.
-                        if (here != null && rows.none { row -> row.channel.title == here }) {
-                            val next = rows.find { row -> row.channel.title == wanted } ?: rows[place.coerceAtMost(rows.lastIndex)]
-                            if (title != next.channel.title) return@onFocusChanged
-                        }
-                        here = title
-                        place = index
-                        model.focus(title, state.now)
-                        if (index < ROWS_LEFT_FOR_MORE && state.firstRow > 0) model.showMore(forward = false)
-                        if (rows.lastIndex - index < ROWS_LEFT_FOR_MORE) model.showMore(forward = true)
+                        if (!it.isFocused || here != null && current.none { row -> row.channel.title == here }) return@onFocusChanged
+                        val at = current.indexOfFirst { row -> row.channel.title == title }
+                        if (at < 0) return@onFocusChanged
+                        goTo = null
+                        take(at)
                     },
                 )
             }
