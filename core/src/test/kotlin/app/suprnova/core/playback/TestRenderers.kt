@@ -20,6 +20,7 @@ import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.metadata.MetadataOutput
 import androidx.media3.exoplayer.text.TextOutput
+import androidx.media3.exoplayer.text.TextRenderer
 import androidx.media3.exoplayer.video.VideoRendererEventListener
 
 /**
@@ -29,6 +30,9 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
 internal class TestRenderers : RenderersFactory {
     /** Track types that this device can't decode. */
     @Volatile var notSupported: Set<Int> = emptySet()
+
+    /** Single tracks that this device can't decode. */
+    @Volatile var cannotPlay: (Format) -> Boolean = { false }
 
     /** The decoder reads data, but never gives a picture. */
     @Volatile var noPicture = false
@@ -54,6 +58,8 @@ internal class TestRenderers : RenderersFactory {
         return arrayOf(
             TestRenderer(C.TRACK_TYPE_VIDEO, video) { if (!noPicture) video.renderedFirstFrame(Any()) },
             TestRenderer(C.TRACK_TYPE_AUDIO, null) { if (!noPicture) audio.positionAdvancing(0) },
+            // Text needs no decoder of the device, so this is the real one.
+            TextRenderer(textRendererOutput, eventHandler.looper),
         )
     }
 
@@ -78,7 +84,7 @@ internal class TestRenderers : RenderersFactory {
         override fun supportsFormat(format: Format) = RendererCapabilities.create(
             when {
                 MimeTypes.getTrackType(format.sampleMimeType) != trackType -> C.FORMAT_UNSUPPORTED_TYPE
-                trackType in notSupported -> C.FORMAT_UNSUPPORTED_SUBTYPE
+                trackType in notSupported || cannotPlay(format) -> C.FORMAT_UNSUPPORTED_SUBTYPE
                 else -> C.FORMAT_HANDLED
             },
         )

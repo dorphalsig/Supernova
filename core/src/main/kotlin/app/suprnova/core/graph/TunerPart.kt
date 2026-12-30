@@ -17,7 +17,7 @@ internal fun tunerPart(graph: CoreGraph): Tuner {
         settings = graph.settings,
         holder = graph.playerHolder,
         parts = graph.playbackParts,
-        tracks = Tracks(),
+        tracks = Tracks(graph.context, graph.userStore),
         programLock = ProgramLock(),
         // The first question asks Android about every decoder, which takes too long for main.
         decodable = { withContext(Dispatchers.Default) { decodable } },

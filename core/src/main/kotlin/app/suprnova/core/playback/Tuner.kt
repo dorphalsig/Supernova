@@ -56,7 +56,8 @@ data class StreamFacts(val audio: List<TrackChoice>, val subtitles: List<TrackCh
                        val current: ListingId, val soundNotSupported: Boolean, val hasVideo: Boolean,
                        val pictureNotSupported: Boolean = false)
 
-data class TrackChoice(val id: String, val label: String, val selected: Boolean, val supported: Boolean)
+/** One sound or subtitle track of a stream. @param detail such as 5.1, if the stream says it */
+data class TrackChoice(val id: String, val label: String, val selected: Boolean, val supported: Boolean, val detail: String? = null)
 
 /** One in CoreGraph, only on main. Tuner fills it, VideoArea and the media service read it. */
 class PlayerHolder {

@@ -591,10 +591,10 @@ class FakeProvider(
         private const val JSON = "application/json"
         private const val HEAD_START = 2L
         private val HALF_MOVIE = Media.file("movie.mp4").size / 2
-        private const val MOVIE_HEAD_START = 300_000
+        private const val MOVIE_HEAD_START = 440_000
 
         /** The index at the front of the movie ends here. */
-        private const val MOVIE_INDEX = 170_000
+        private const val MOVIE_INDEX = 283_000
 
         /** Their paths hold the login: `/live/{user}/{password}/{id}.{extension}`. */
         private val STREAM_PATHS = setOf("live", "movie")

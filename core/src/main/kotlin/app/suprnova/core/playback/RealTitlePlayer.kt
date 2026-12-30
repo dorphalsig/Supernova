@@ -1,6 +1,8 @@
 package app.suprnova.core.playback
 
+import androidx.media3.common.Player
 import app.suprnova.core.common.MovieId
+import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.common.Written
@@ -32,6 +34,7 @@ private val PROGRESS_STEP = 500.milliseconds
 /** A jump stays this far before the end, so that the user still sees where he is. */
 private const val BEFORE_END_MS = 5_000L
 private val NOTHING = Progress(0, 0, canSeek = false, soundNotSupported = false)
+private val NO_TRACKS = MovieTracks(emptyList(), emptyList())
 
 /**
  * Plays a movie on the one player of the app. It holds the permit, the states and the place. Creating it reads nothing
@@ -50,7 +53,7 @@ internal class RealTitlePlayer(
     private val movies: MovieStore,
     private val details: DetailsStore,
     private val history: HistoryStore,
-    private val tracks: Tracks,
+    private val trackChoice: Tracks,
     private val scope: CoroutineScope,
 ) : TitlePlayer {
     /** What the user asked for. */
@@ -58,6 +61,7 @@ internal class RealTitlePlayer(
 
     override val state = MutableStateFlow<TitleState>(TitleState.Idle)
     override val progress = MutableStateFlow(NOTHING)
+    override val tracks = MutableStateFlow(NO_TRACKS)
 
     /** null: no movie is open. */
     private var wish: Wish? = null
@@ -128,6 +132,17 @@ internal class RealTitlePlayer(
         }
     }
 
+    override fun selectAudio(id: String) = withStream { player, profile -> trackChoice.selectAudio(player, profile, id) }
+
+    override fun selectSubtitles(id: String?) = withStream { player, profile -> trackChoice.selectSubtitles(player, profile, id) }
+
+    /** Without a stream of the movie there is nothing to choose, and the player can belong to a channel. */
+    private fun withStream(change: suspend (Player, ProfileId) -> Unit) {
+        val profile = wish?.filter?.profile ?: return
+        if (!started) return
+        scope.launch { change(parts.streams.player, profile) }
+    }
+
     override fun retry() {
         (state.value as? TitleState.Stopped)?.let { read(it.movie) }
     }
@@ -170,7 +185,7 @@ internal class RealTitlePlayer(
         val account = parts.accounts.account(movie.account).first() ?: return@coroutineScope showGone()
         val stored = details.details(movie.card.movie)?.details
         if (progress.value.durationMs == 0L) progress.value = progress.value.copy(durationMs = (stored?.seconds ?: 0) * 1000L)
-        wish?.let { tracks.prepare(parts.streams.player, it.filter.profile) }
+        wish?.let { trackChoice.prepare(parts.streams.player, it.filter.profile) }
         launch { followPlace() }
         val source = MovieSource(movie, stored?.extension ?: movie.extension)
         val cause = Viewing(parts, account, listOf(source), parts.openPermit(account).also { permit = it }).run()
@@ -211,6 +226,7 @@ internal class RealTitlePlayer(
             // From here on the player no longer knows the place, because its stream is gone.
             if (started) savePlace()
             started = false
+            tracks.value = NO_TRACKS
             show(if (reconnect == null) TitleState.Loading(movie) else TitleState.Reconnecting(movie, reconnect))
         }
 
@@ -267,12 +283,14 @@ internal class RealTitlePlayer(
         if (!started) return
         val player = parts.streams.player
         val now = progress.value
+        val found = trackChoice.read(player)
+        tracks.value = MovieTracks(found.audio, found.subtitles)
         progress.value = Progress(
             positionMs = if (jump == null) player.currentPosition else now.positionMs,
             // Unknown lengths are negative.
             durationMs = player.duration.takeIf { it > 0 } ?: now.durationMs,
             canSeek = player.isCurrentMediaItemSeekable,
-            soundNotSupported = tracks.read(player).soundNotSupported,
+            soundNotSupported = found.soundNotSupported,
             pictureNotSupported = player.currentTracks.pictureNotSupported,
         )
     }
@@ -310,6 +328,7 @@ internal class RealTitlePlayer(
         pauseLimit?.cancel()
         cancelJump()
         started = false
+        tracks.value = NO_TRACKS
         // Without a permit, the player can belong to a channel by now.
         if (permit != null) parts.streams.stop()
         permit?.close()

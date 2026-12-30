@@ -120,7 +120,7 @@ internal class LoadRig : AutoCloseable {
             graph.accountStore, connections, graph.servers, graph.xcApi, graph.deviceFacts, { graph.clients.client(ClientPurpose.STREAM) },
             StreamPlayer(graph.context, graph.playerHolder, TestRenderers()), { SystemClock.elapsedRealtime() / 1000 },
         ),
-        Tracks(), ProgramLock(), { setOf(Quality.NONE, Quality.SD, Quality.HD, Quality.FHD) }, graph.scope + Dispatchers.Main.immediate,
+        Tracks(graph.context, graph.userStore), ProgramLock(), { setOf(Quality.NONE, Quality.SD, Quality.HD, Quality.FHD) }, graph.scope + Dispatchers.Main.immediate,
     )
 
     private fun replacePart(name: String, part: Any) = replace("$name\$delegate", lazyOf(part))

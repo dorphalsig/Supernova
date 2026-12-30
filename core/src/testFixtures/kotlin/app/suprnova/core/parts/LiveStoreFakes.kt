@@ -5,6 +5,7 @@ import app.suprnova.core.catalog.RawChannel
 import app.suprnova.core.catalog.SortedChannel
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ProfileId
+import app.suprnova.core.common.ProfileType
 import app.suprnova.core.common.Scope
 import app.suprnova.core.common.SeriesTitle
 import app.suprnova.core.common.SettingName
@@ -104,3 +105,7 @@ class FakeUserStore(val calls: Calls = Calls()) : UserStore {
         calls.answer("savePlayerLanguages", profile, audio, subtitles)
     override suspend fun countriesInUse(): List<CountryInUse> = calls.answer("countriesInUse")
 }
+
+/** The owner's profile with the languages that the player keeps. */
+fun profileWithLanguages(audio: String? = null, subtitles: String? = null) =
+    Profile(ProfileId(1), ProfileType.OWNER, "", 0, false, null, null, null, audio, subtitles, null, emptyList())

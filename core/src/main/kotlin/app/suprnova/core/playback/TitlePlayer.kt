@@ -31,9 +31,19 @@ interface TitlePlayer {
     /** Does nothing if no movie is open, so it never stops a channel. */
     fun stop()
 
+    /** Plays the movie with the sound [id] of [tracks], and keeps its language for the profile. */
+    fun selectAudio(id: String)
+
+    /** Shows the subtitles [id] of [tracks], null: none. It keeps the choice for the profile. */
+    fun selectSubtitles(id: String?)
+
     val state: StateFlow<TitleState>
     val progress: StateFlow<Progress>
+    val tracks: StateFlow<MovieTracks>
 }
+
+/** The sound and the subtitles of the movie. Both are empty until its stream plays. */
+data class MovieTracks(val audio: List<TrackChoice>, val subtitles: List<TrackChoice>)
 
 /** What the movie does now. */
 sealed interface TitleState {

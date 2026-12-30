@@ -55,6 +55,13 @@
     <!-- The time that is left of a movie, such as 48 min left. -->
     <string name="common_time_left">%1$s left</string>
     <string name="common_continue_watching">Continue watching</string>
+    <!-- common: sound and subtitles of a stream -->
+    <string name="common_track_number">Track %1$s</string>
+    <string name="common_sound_stereo">Stereo</string>
+    <!-- The number of speakers, such as 5.1. -->
+    <string name="common_sound_speakers">%1$s.%2$s</string>
+    <string name="common_sound_audio_description">Audio description</string>
+    <string name="common_subtitles_with_sounds">With sounds</string>
 
     <!-- common: problems with the provider and the login -->
     <string name="common_provider_not_answering">Your provider isn’t answering</string>

@@ -397,9 +397,9 @@ class MoviePlayTest {
 
     @Test fun aCleanEndThatComesTooEarlyIsTriedOnceMore() {
         rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
-        play(270_000)
+        play(260_000)
         untilReconnecting()
-        assertEquals("the place of the cut", 280_000.0, place.toDouble(), 1_500.0)
+        assertEquals("the place of the cut", 273_000.0, place.toDouble(), 1_500.0)
         rig.provider.reset()
         assertGoesOnHere()
         assertEquals(listOf(1), attempts())
@@ -407,9 +407,9 @@ class MoviePlayTest {
 
     @Test fun aSecondCleanEndAtTheSamePlaceIsTheEnd() {
         rig.provider.fail(Fault.Truncated, Endpoint.STREAM)
-        play(270_000)
+        play(260_000)
         rig.until("the movie ends") { state is TitleState.Ended }
-        assertEquals(280_000.0, place.toDouble(), 1_500.0)
+        assertEquals(273_000.0, place.toDouble(), 1_500.0)
         assertEquals("tried once more", listOf(1), attempts())
         assertFalse(rig.connections.permit!!.isOpen)
     }

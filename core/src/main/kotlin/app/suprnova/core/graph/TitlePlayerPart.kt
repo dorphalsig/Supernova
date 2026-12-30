@@ -13,7 +13,7 @@ internal fun titlePlayerPart(graph: CoreGraph): TitlePlayer = RealTitlePlayer(
     movies = graph.movieStore,
     details = graph.detailsStore,
     history = graph.historyStore,
-    tracks = Tracks(),
+    trackChoice = Tracks(graph.context, graph.userStore),
     // immediate: a command takes effect before it returns, as far as it needs no other thread.
     scope = graph.scope + Dispatchers.Main.immediate,
 )

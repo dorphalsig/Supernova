@@ -31,6 +31,7 @@ import app.suprnova.core.parts.FakeMovieStore
 import app.suprnova.core.parts.FakeSettings
 import app.suprnova.core.parts.FakeUserStore
 import app.suprnova.core.parts.FakeXcApi
+import app.suprnova.core.parts.profileWithLanguages
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.Account
 import app.suprnova.core.storage.ChannelCard
@@ -43,6 +44,7 @@ import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.PlayableChannel
 import app.suprnova.core.storage.PlayableListing
 import app.suprnova.core.storage.PlayableMovie
+import app.suprnova.core.storage.UserStore
 import app.suprnova.core.xc.StreamAddress
 import app.suprnova.core.xc.XcApi
 import app.suprnova.fakeprovider.FakeProvider
@@ -169,13 +171,24 @@ internal class TunerRig(
         StreamPlayer(context, holder, renderers), { android.os.SystemClock.elapsedRealtime() / 1000 },
     )
 
+    /** The profile with the languages that the player keeps in it. */
+    var profile = profileWithLanguages()
+
+    private val profiles = object : UserStore by FakeUserStore(users) {
+        override fun profile(id: ProfileId) = flowOf(profile)
+        override suspend fun savePlayerLanguages(profile: ProfileId, audio: String?, subtitles: String?): Written<Unit> {
+            this@TunerRig.profile = this@TunerRig.profile.copy(audioLanguage = audio, subtitleLanguage = subtitles)
+            return Written.Ok(Unit)
+        }
+    }
+
     val tuner = RealTuner(
-        live, FakeUserStore(users), FakeSettings(Calls().apply { set("get", "1") }), holder, parts,
-        Tracks(), programLock, { setOf(Quality.NONE, Quality.SD, Quality.HD, Quality.FHD) }, scope,
+        live, profiles, FakeSettings(Calls().apply { set("get", "1") }), holder, parts,
+        Tracks(context, profiles), programLock, { setOf(Quality.NONE, Quality.SD, Quality.HD, Quality.FHD) }, scope,
     )
 
     /** Plays movies on the same player as [tuner]. */
-    val movies = RealTitlePlayer(holder, parts, tuner::stop, FakeMovieStore(movieStore), FakeDetailsStore(details), places, Tracks(), scope)
+    val movies = RealTitlePlayer(holder, parts, tuner::stop, FakeMovieStore(movieStore), FakeDetailsStore(details), places, Tracks(context, profiles), scope)
 
     init {
         movieStore.set("movieToPlay", movie(MOVIE))

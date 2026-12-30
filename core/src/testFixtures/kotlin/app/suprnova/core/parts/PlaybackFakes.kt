@@ -9,6 +9,7 @@ import app.suprnova.core.common.TitleId
 import app.suprnova.core.images.ChannelLogo
 import app.suprnova.core.playback.LeaveAction
 import app.suprnova.core.playback.Leaving
+import app.suprnova.core.playback.MovieTracks
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.StreamFacts
@@ -42,8 +43,11 @@ class FakeTitlePlayer(val calls: Calls = Calls()) : TitlePlayer {
     override fun retry() = calls.done("retry")
     override fun stopTrying() = calls.done("stopTrying")
     override fun stop() = calls.done("stop")
+    override fun selectAudio(id: String) = calls.done("selectAudio", id)
+    override fun selectSubtitles(id: String?) = calls.done("selectSubtitles", id)
     override val state: StateFlow<TitleState> get() = calls.answer("state")
     override val progress: StateFlow<Progress> get() = calls.answer("progress")
+    override val tracks: StateFlow<MovieTracks> get() = calls.answer("tracks")
 }
 
 class FakeLeaving(val calls: Calls = Calls()) : Leaving {

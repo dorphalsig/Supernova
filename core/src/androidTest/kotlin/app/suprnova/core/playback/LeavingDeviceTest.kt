@@ -43,6 +43,7 @@ import app.suprnova.core.parts.FakeServers
 import app.suprnova.core.parts.FakeSettings
 import app.suprnova.core.parts.FakeTitlePlayer
 import app.suprnova.core.parts.FakeUserStore
+import app.suprnova.core.parts.profileWithLanguages
 import app.suprnova.core.parts.FakeXcApi
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.Account
@@ -215,16 +216,17 @@ class LeavingDeviceTest {
         val card = ChannelCard(TitleId(channel), null, "Sample", LogoSource(account, null, null, ""), Quality.NONE, "", false, false, null, listOf(listing))
         val address = "${provider.address}/live/${FakeProvider.USER}/${FakeProvider.PASSWORD}/$channel.ts".toHttpUrl()
         val client = OkHttpClient()
+        val users = FakeUserStore(answers("watched" to Written.Ok(Unit), "profile" to flowOf(profileWithLanguages())))
         return RealTuner(
             FakeLiveStore(answers("channelToPlay" to PlayableChannel(card, account, StreamFormat.TS, null, lockedNow = false, isRadio))),
-            FakeUserStore(answers("watched" to Written.Ok(Unit))), FakeSettings(), holder,
+            users, FakeSettings(), holder,
             PlaybackParts(
                 FakeAccountStore(answers("account" to flowOf(Account(account, "", 0, AccountStatus.ACTIVE, null, 1, true, true, true, null, listOf(server))))),
                 RealConnections(), FakeServers(answers("ready" to Ready.Go(server))),
                 FakeXcApi(answers("liveAddress" to StreamAddress(address, false))), FakeDeviceFacts(), { client },
                 StreamPlayer(context, holder), { System.currentTimeMillis() / 1000 },
             ),
-            Tracks(), ProgramLock(), { decodableQualities() }, scope,
+            Tracks(context, users), ProgramLock(), { decodableQualities() }, scope,
         )
     }
 

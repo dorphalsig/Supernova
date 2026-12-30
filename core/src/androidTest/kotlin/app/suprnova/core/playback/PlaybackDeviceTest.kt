@@ -34,6 +34,7 @@ import app.suprnova.core.parts.FakePermit
 import app.suprnova.core.parts.FakeServers
 import app.suprnova.core.parts.FakeSettings
 import app.suprnova.core.parts.FakeUserStore
+import app.suprnova.core.parts.profileWithLanguages
 import app.suprnova.core.parts.FakeXcApi
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.Account
@@ -133,16 +134,17 @@ class PlaybackDeviceTest {
             set("requests", client)
         }
         fun answers(vararg values: Pair<String, Any?>) = Calls().apply { values.forEach { (name, value) -> set(name, value) } }
+        val users = FakeUserStore(answers("watched" to Written.Ok(Unit), "profile" to flowOf(profileWithLanguages())))
         return RealTuner(
             FakeLiveStore(answers("channelToPlay" to PlayableChannel(card, account, format, null, lockedNow = false, isRadio = false))),
-            FakeUserStore(answers("watched" to Written.Ok(Unit))), FakeSettings(), holder,
+            users, FakeSettings(), holder,
             PlaybackParts(
                 FakeAccountStore(answers("account" to flowOf(Account(account, "", 0, AccountStatus.ACTIVE, null, 1, true, true, true, null, listOf(server))))),
                 FakeConnections(answers("openForPlayback" to FakePermit(permit))), FakeServers(answers("ready" to Ready.Go(server))),
                 FakeXcApi(answers("liveAddress" to StreamAddress(address, format == StreamFormat.HLS))), FakeDeviceFacts(), { client },
                 streams, { System.currentTimeMillis() / 1000 },
             ),
-            Tracks(), ProgramLock(), { decodableQualities() }, main,
+            Tracks(ApplicationProvider.getApplicationContext(), users), ProgramLock(), { decodableQualities() }, main,
         )
     }
 

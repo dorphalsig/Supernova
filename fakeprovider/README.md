@@ -73,5 +73,6 @@ Channels 1 to 40 play as MPEG-TS and HLS without end: a generated picture with t
 (German, English). Channel 40 is radio. `make-media.sh` makes the files again.
 
 Every movie plays the same MP4 file of 10 minutes, whatever its extension: `/movie/testuser/testpass/1000.mp4`.
+It has two audio tracks and two subtitle tracks (German, English).
 It takes `Range: bytes=<first>-`, and a running request uses one connection, as for a channel. The faults
 `stall`, `breakoff` and `truncated` do not change it yet. Episodes have no streams yet.
