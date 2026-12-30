@@ -27,6 +27,11 @@ import androidx.media3.exoplayer.video.VideoRendererEventListener
  * reading of MPEG-TS and HLS, track choice and buffer. The first sample counts as the first picture or sound.
  */
 internal class TestRenderers : RenderersFactory {
+    private companion object {
+        /** The name of the decoder that the video renderer says it starts. */
+        const val DECODER = "c2.test.avc.decoder"
+    }
+
     /** Track types that this device can't decode. */
     @Volatile var notSupported: Set<Int> = emptySet()
 
@@ -92,6 +97,9 @@ internal class TestRenderers : RenderersFactory {
         }
 
         override fun onDisabled() {
+            // Only the video renderer has a dispatcher.
+            if (format != null) video?.decoderReleased(DECODER)
+            format = null
             video?.disabled(counters)
         }
 
@@ -106,7 +114,11 @@ internal class TestRenderers : RenderersFactory {
             while (readUntilUs <= positionUs) {
                 sample.clear()
                 when (readSource(holder, sample, 0)) {
-                    C.RESULT_FORMAT_READ -> format = holder.format
+                    C.RESULT_FORMAT_READ -> {
+                        if (format == null) video?.decoderInitialized(DECODER, 0, 0)
+                        format = holder.format
+                        video?.inputFormatChanged(checkNotNull(format), null)
+                    }
                     C.RESULT_BUFFER_READ -> if (sample.isEndOfStream) return else take()
                     else -> {
                         starved = true

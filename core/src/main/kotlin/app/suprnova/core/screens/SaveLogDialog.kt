@@ -1,22 +1,15 @@
 package app.suprnova.core.screens
 
 import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
+import app.suprnova.core.log.LOG_TYPE
+import app.suprnova.core.log.dialogOnlyStandsIn
+import app.suprnova.core.log.logFileName
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.util.Locale
-
-private const val TYPE = "text/plain"
-
-/** The name that the dialog offers for the log. */
-fun logFileName(now: LocalDateTime): String =
-    "suprnova-log-" + DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm", Locale.ROOT).format(now) + ".txt"
 
 /**
  * Opens Android's dialog for saving the log when [model] says that the log is ready, and gives it the answer. Without an
@@ -25,20 +18,14 @@ fun logFileName(now: LocalDateTime): String =
 @Composable
 fun SaveLogDialog(model: SettingsViewModel) {
     val context = LocalContext.current
-    val dialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(TYPE), model::saveLogTo)
+    val dialog = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(LOG_TYPE), model::saveLogTo)
     LaunchedEffect(model) {
         model.saveDialogOpens.collect {
             try {
-                if (onlyStandsIn(context)) model.saveLogToStorage() else dialog.launch(logFileName(LocalDateTime.now()))
+                if (dialogOnlyStandsIn(context)) model.saveLogToStorage() else dialog.launch(logFileName(LocalDateTime.now()))
             } catch (_: ActivityNotFoundException) {
                 model.saveLogToStorage()
             }
         }
     }
-}
-
-/** Some TVs answer the request with a part of Android that only says no app can do it, and makes no file. */
-private fun onlyStandsIn(context: Context): Boolean {
-    val request = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(TYPE)
-    return request.resolveActivity(context.packageManager)?.packageName?.endsWith(".frameworkpackagestubs") == true
 }

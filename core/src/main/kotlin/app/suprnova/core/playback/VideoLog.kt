@@ -81,6 +81,8 @@ internal class VideoLog : AnalyticsListener {
     }
 
     override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: PlayerTracks) {
+        // Empty while the stream is not read yet.
+        if (tracks.isEmpty) return
         val video = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }
         val chosen = video.firstNotNullOfOrNull { group ->
             (0 until group.length).firstOrNull(group::isTrackSelected)?.let(group::getTrackFormat)

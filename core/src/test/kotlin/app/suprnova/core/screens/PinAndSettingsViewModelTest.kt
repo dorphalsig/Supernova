@@ -1,5 +1,14 @@
 package app.suprnova.core.screens
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.toList
+import app.suprnova.core.common.Tunables
+import app.suprnova.core.common.Message
+import java.io.OutputStream
+import java.io.FileNotFoundException
+import java.io.ByteArrayOutputStream
+import app.suprnova.core.log.LogFile
+import android.net.Uri
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.R
@@ -94,7 +103,24 @@ class PinAndSettingsViewModelTest {
     private fun settingsModel() = RealSettingsViewModel(
         gate, passes, preferences, FakeAccountStore(calls), FakeVault(calls), FakeSyncQueue(calls), FakeServers(calls),
         FakeConnections(calls), FakeXcApi(calls), FakeCatalogStore(calls), RealTypedAddress(), FakeDeviceFacts(calls), { ZoneOffset.UTC },
+        logFile, { targets[it]?.invoke() }, main,
     )
+
+    /** The files that the dialog of Android can make. */
+    private val targets = mutableMapOf<Uri, () -> OutputStream?>()
+
+    private var prepared = true
+    private var shared: String? = "/storage/app/suprnova-log.txt"
+
+    private val logFile = object : LogFile {
+        override fun setDebug(on: Boolean) = Unit
+        override suspend fun prepare() = prepared
+        override suspend fun writeTo(target: OutputStream): Boolean {
+            target.write("the log".toByteArray())
+            return true
+        }
+        override suspend fun writeToSharedStorage() = shared
+    }
 
     private class Models(val pin: RealPinViewModel, val settings: RealSettingsViewModel)
 
@@ -351,5 +377,66 @@ class PinAndSettingsViewModelTest {
         assertFalse(log.contains(NEW_PASSWORD))
         assertFalse(log.contains(SAVED_USER))
         assertFalse(models.settings.state.value.toString().contains(NEW_PASSWORD))
+    }
+
+    // Save log
+
+    @Test fun theDialogOpensWithThePinAndTheFileIsWrittenAfterThePinHasEnded() = test { models ->
+        var dialogs = 0
+        val following = backgroundScope.launch { models.settings.saveDialogOpens.collect { dialogs++ } }
+        models.settings.saveLog()
+        runCurrent()
+        assertEquals("not without the PIN", 0, dialogs)
+        openSettings(models)
+        models.settings.saveLog()
+        runCurrent()
+        assertEquals(1, dialogs)
+        gate.hidden()
+        runCurrent()
+        assertTrue(models.settings.state.value.needsPin)
+        val file = ByteArrayOutputStream()
+        val target = Uri.parse("content://documents/1")
+        targets[target] = { file }
+        models.settings.saveLogTo(target)
+        runCurrent()
+        assertEquals("the log", file.toString())
+        assertEquals(R.string.settings_log_saved, models.settings.state.value.message?.id)
+        // The line waits below the PIN prompt, and goes a while after it.
+        advanceTimeBy(Tunables.MESSAGE_TIME * 2)
+        assertEquals(R.string.settings_log_saved, models.settings.state.value.message?.id)
+        openSettings(models)
+        advanceTimeBy(Tunables.MESSAGE_TIME * 2)
+        assertNull(models.settings.state.value.message)
+        following.cancel()
+    }
+
+    @Test fun aLogThatIsNotSavedIsSaid() = test { models ->
+        val notSaved = R.string.settings_log_not_saved
+        openSettings(models)
+        val refused = Uri.parse("content://documents/2")
+        targets[refused] = { throw FileNotFoundException("refused") }
+        for (target in listOf(refused, null)) {
+            models.settings.saveLogTo(target)
+            runCurrent()
+            assertEquals(notSaved, models.settings.state.value.message?.id)
+            advanceTimeBy(Tunables.MESSAGE_TIME * 2)
+        }
+        prepared = false
+        models.settings.saveLog()
+        runCurrent()
+        assertEquals(notSaved, models.settings.state.value.message?.id)
+    }
+
+    @Test fun withoutAnAppForTheDialogThePathShows() = test { models ->
+        openSettings(models)
+        models.settings.saveLogToStorage()
+        runCurrent()
+        assertEquals(shared, models.settings.state.value.logPath)
+        shared = null
+        models.settings.saveLog()
+        models.settings.saveLogToStorage()
+        runCurrent()
+        assertNull(models.settings.state.value.logPath)
+        assertEquals(R.string.settings_log_not_saved, models.settings.state.value.message?.id)
     }
 }
