@@ -6,6 +6,12 @@ import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.catalog.sortedChannel
 import app.suprnova.core.common.ListType
+import app.suprnova.core.storage.RealHistoryStore
+import app.suprnova.core.storage.Place
+import app.suprnova.core.storage.MovieInProgress
+import app.suprnova.core.storage.HistoryStore
+import app.suprnova.core.common.MovieId
+import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Scope
 import app.suprnova.core.common.SettingName
@@ -35,6 +41,7 @@ import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.CatalogStatus
 import app.suprnova.core.sync.PartState
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.cancelAndJoin
@@ -72,12 +79,16 @@ class RealHomeViewModelTest {
     private val catalog = RealCatalogStore(data.database, FakeCleanup(calls), RealMovieTitles(), RealMovieLanguages(), Dispatchers.Default) { 1 }
     private val movies = RealMovieStore(data.database, RealMovieTitles(), Dispatchers.Default)
     private val settings = SettingsInMemory(calls)
+    private val places = RealHistoryStore(data.database, FakeCleanup(Calls().apply { set("freeSpace", false) }), RealMovieTitles(), Dispatchers.Default)
+
+    /** What Home reads the places from. */
+    private var history: HistoryStore = places
     private val status = MutableStateFlow(status())
     private val player = MutableStateFlow<PlayerState>(PlayerState.Idle)
     private val main = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
     private val model by lazy {
         RealHomeViewModel(
-            FakeGate(calls), settings, live, movies, catalog, FakeSyncQueue(calls), users, RealMovieLanguages(),
+            FakeGate(calls), settings, live, movies, history, catalog, FakeSyncQueue(calls), users, RealMovieLanguages(),
             FakeDeviceFacts(calls), FakeTuner(calls), { ChannelData.NOW },
         )
     }
@@ -345,6 +356,54 @@ class RealHomeViewModelTest {
         read(ListType.MOVIE, ListType.SERIES)
         status.value = status(movies = PartState.Loading(3))
         shows("no progress") { it.progress == null && it.content != Content.READING }
+    }
+
+    // Continue watching
+
+    private suspend fun watched(id: Long, minutes: Int, at: Long) =
+        places.savePlace(profile, MovieId(1000 + id), Place(minutes * 60_000L, 100 * 60_000L), at)
+
+    private fun HomeState.inProgressIds() = continueWatching.map { it.card.movie.value - 1000 }
+
+    @Test
+    fun continueWatchingHasTheMovieWatchedLastFirstAndFollowsThePlacesWithoutOpen() = runBlocking<Unit> {
+        movie(1)
+        movie(2)
+        watched(1, minutes = 10, at = 1)
+        assertEquals(listOf(1L), opened().inProgressIds())
+        watched(2, minutes = 20, at = 2)
+        shows("the second movie first") { it.inProgressIds() == listOf(2L, 1L) }
+        watched(1, minutes = 30, at = 3)
+        val state = shows("the new place") { it.inProgressIds() == listOf(1L, 2L) }
+        assertEquals(30 * 60_000L, state.continueWatching.first().place.positionMs)
+        // Watched to its end.
+        watched(1, minutes = 95, at = 4)
+        shows("only the second movie") { it.inProgressIds() == listOf(2L) }
+    }
+
+    @Test
+    fun aMovieThatTheProfileMayNotSeeNeverShows() = runBlocking<Unit> {
+        movie(1)
+        movie(2)
+        watched(1, minutes = 10, at = 1)
+        data.execute("UPDATE listing SET provider_adult = 1 WHERE id = 1001")
+        assertEquals(emptyList<Long>(), opened().inProgressIds())
+        watched(2, minutes = 10, at = 2)
+        shows("the other movie alone") { it.inProgressIds() == listOf(2L) }
+    }
+
+    @Test
+    fun noRowShowsBeforeThePlacesWereRead() = runBlocking<Unit> {
+        movie(1)
+        val answer = MutableSharedFlow<List<MovieInProgress>>(replay = 1)
+        history = object : HistoryStore by places {
+            override fun continueWatching(filter: Filter, account: AccountId) = answer
+        }
+        open()
+        shows("the movies") { it.movies.isNotEmpty() }
+        assertEquals(Content.READING, model.state.value.content)
+        answer.emit(emptyList())
+        shows("its rows") { it.content == Content.ROWS }
     }
 
     // Player

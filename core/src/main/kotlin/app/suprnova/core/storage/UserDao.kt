@@ -50,6 +50,10 @@ interface UserDao {
     @Update
     suspend fun updateSaved(entry: SavedEntryRow)
 
+    /** Its favorites and its history go with it. */
+    @Query("DELETE FROM saved_entry WHERE id = :id")
+    suspend fun deleteSaved(id: Long)
+
     // Favorites.
 
     /** In the order of the list. */
@@ -99,3 +103,11 @@ data class SavedFavorite(
 )
 
 data class UsedCountry(val country: String, @ColumnInfo(name = "has_local") val hasLocal: Boolean)
+
+/** Stores [listing] as last seen and returns the ID of its saved entry. */
+internal suspend fun UserDao.save(listing: ListingRow): Long {
+    val old = savedEntry(listing.accountId, listing.type, listing.providerId) ?: return insertSaved(listing.asSavedEntry())
+    val standIn = old.standInId.takeIf { old.titleId == listing.titleId }
+    updateSaved(listing.asSavedEntry(old.id).copy(standInId = standIn))
+    return old.id
+}

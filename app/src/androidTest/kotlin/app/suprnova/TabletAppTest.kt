@@ -83,14 +83,35 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
         listOf(app.filesDir, app.noBackupFilesDir).flatMap { it.listFiles().orEmpty().toList() }
             // The database of WorkManager may be open, from another test.
             .filterNot { "workdb" in it.name }.forEach { it.deleteRecursively() }
+        useNewGraph()
+    }
+
+    private fun useNewGraph() {
         val graph = CoreGraph(app, publicHosts(app.assets)).also { it.logFile }
         SuprnovaApp::class.java.getDeclaredField("parts\$delegate").apply { isAccessible = true }.set(app, lazyOf(graph))
     }
 
     @After
     fun end() {
-        activity?.close()
+        closeApp()
         automation.setRotation(UiAutomation.ROTATION_UNFREEZE)
+        endParts()
+    }
+
+    /** Closes the activity. The parts of the app live on, as its process does. */
+    protected fun closeApp() {
+        activity?.close()
+        activity = null
+    }
+
+    /** What the end of the process and a new start of the app do, on the stored files. Call [closeApp] before. */
+    protected fun startAgain() {
+        endParts()
+        useNewGraph()
+        open()
+    }
+
+    private fun endParts() {
         instrumentation.runOnMainSync {
             graph.tuner.stop()
             graph.playerHolder.player?.release()
@@ -189,6 +210,28 @@ abstract class TabletAppTest(private val installedPort: Int? = null) {
         val middle = Rect(screen.width / 4, screen.height / 4, screen.width * 3 / 4, screen.height * 3 / 4)
         val points = (0 until 400).map { screen.getPixel(middle.left + it % 20 * middle.width() / 20, middle.top + it / 20 * middle.height() / 20) }
         return points.count { maxOf(Color.red(it), Color.green(it), Color.blue(it)) > 60 } > points.size / 4
+    }
+
+    /** Shows the controls of a player anew, so that there is time to use them. The tap keeps clear of the button in the middle. */
+    protected fun showControls() {
+        waitForNoControls()
+        tapThePicture(down = 0.25f)
+        waitFor("the controls and the system bars") { button(R.string.common_back)() != null && visibleBars() == 2 }
+    }
+
+    /** Shows the controls of a player and taps the one with the name [id]. */
+    protected fun tapControl(id: Int) {
+        showControls()
+        tapAtOnce(button(id))
+    }
+
+    /** The finger takes the bar of the movie player and leaves it in the middle of the movie. */
+    protected fun dragToTheMiddle() {
+        showControls()
+        var bar: AccessibilityNodeInfo? = null
+        waitFor("the bar") { nodes().firstOrNull { text(R.string.movie_player_time_bar) in it.ownTexts() }.also { bar = it } != null }
+        val bounds = checkNotNull(bar).bounds()
+        move(bounds.left + bounds.width() * 0.2f, bounds.exactCenterY(), bounds.exactCenterX(), bounds.exactCenterY())
     }
 
     protected fun standsUpright(): Boolean = window { view -> view.height > view.width }

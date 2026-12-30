@@ -198,10 +198,15 @@ abstract class TvAppTest {
         activity = ActivityScenario.launch(TvActivity::class.java)
     }
 
-    /** Leaves the app and ends what its process would end. */
-    protected fun end() {
+    /** Closes the activity. The parts of the app live on, as its process does. */
+    protected fun closeApp() {
         activity?.moveToState(Lifecycle.State.DESTROYED)
         activity = null
+    }
+
+    /** Leaves the app and ends what its process would end. */
+    protected fun end() {
+        closeApp()
         onMain {
             graph.tuner.stop()
             graph.playerHolder.player?.release()

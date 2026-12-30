@@ -68,6 +68,10 @@ import app.suprnova.core.screens.movieFacts
 import app.suprnova.core.screens.moviePoster
 import app.suprnova.core.screens.textOf
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.Place
+import app.suprnova.core.screens.lengthLeft
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import app.suprnova.tv.frame.AppButton
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppIcons
@@ -89,7 +93,7 @@ fun MoviePageScreen(model: MoviePageViewModel, onPlayer: () -> Unit, onBack: () 
     Box(Modifier.testTag("screen:movie_page").fillMaxSize()) {
         val card = state.card
         if (card != null) {
-            Page(card, state, onPlay = { model.play(); onPlayer() })
+            Page(card, state, onPlay = { model.play(); onPlayer() }, onFromStart = { model.playFromStart(); onPlayer() })
         } else if (!state.reading) {
             Text(
                 stringResource(R.string.movie_page_gone), Modifier.align(Alignment.Center).testTag("message"),
@@ -100,7 +104,7 @@ fun MoviePageScreen(model: MoviePageViewModel, onPlayer: () -> Unit, onBack: () 
 }
 
 @Composable
-private fun Page(card: MovieCard, state: MoviePageState, onPlay: () -> Unit) {
+private fun Page(card: MovieCard, state: MoviePageState, onPlay: () -> Unit, onFromStart: () -> Unit) {
     val details = state.details
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
@@ -140,18 +144,29 @@ private fun Page(card: MovieCard, state: MoviePageState, onPlay: () -> Unit) {
                     color = AppColors.SecondText, style = AppText.Body, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
             }
-            PlayButton(onPlay)
+            Buttons(state.place, onPlay, onFromStart)
         }
     }
 }
 
+/**
+ * "Play", or with a [place] "Resume" and "Start from the beginning". The first button has the focus, also after the buttons
+ * changed, because the last place of a movie can arrive after the page.
+ */
 @Composable
-private fun PlayButton(onPlay: () -> Unit) {
+private fun Buttons(place: Place?, onPlay: () -> Unit, onFromStart: () -> Unit) {
     val focus = remember { FocusRequester() }
-    AppButton(
-        stringResource(R.string.common_play), onPlay, Modifier.padding(top = 18.dp).testTag("play").focusRequester(focus), AppIcons.Play,
-    )
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        val playTag = if (place == null) Modifier.testTag("play") else Modifier.testTag("resume")
+        val text = when {
+            place == null -> stringResource(R.string.common_play)
+            else -> lengthLeft(place)?.let { stringResource(R.string.movie_page_resume, it) }
+                ?: stringResource(R.string.movie_page_resume_alone)
+        }
+        AppButton(text, onPlay, playTag.focusRequester(focus), AppIcons.Play)
+        if (place != null) AppButton(stringResource(R.string.movie_page_from_start), onFromStart, Modifier.testTag("from_start"))
+    }
+    LaunchedEffect(place == null) { focus.requestFocus() }
 }
 
 /** Darkens the backdrop towards the texts, as in the frame. */

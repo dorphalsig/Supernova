@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -54,11 +55,14 @@ import androidx.tv.material3.IconButtonDefaults
 import androidx.tv.material3.Text
 import app.suprnova.core.R
 import app.suprnova.core.common.Feature
+import app.suprnova.core.common.Tunables
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.TitleState
 import app.suprnova.core.screens.MoviePlayerViewModel
 import app.suprnova.core.screens.PlayerProblem
+import app.suprnova.core.screens.jumpIcon
 import app.suprnova.core.screens.movie
+import app.suprnova.core.screens.numberText
 import app.suprnova.core.screens.placeText
 import app.suprnova.core.screens.problemOf
 import app.suprnova.core.storage.MovieCard
@@ -108,6 +112,14 @@ fun MoviePlayerScreen(model: MoviePlayerViewModel, features: Set<Feature>, onChe
         if (controls) {
             Shades()
             Controls(state.progress, player is TitleState.Paused, model, focus, onFocus = { keys.focus = it })
+        }
+        // The picture is black, so the line stays when the controls hide.
+        if (isOpen && state.progress.pictureNotSupported) {
+            Text(
+                stringResource(R.string.movie_player_no_picture),
+                Modifier.align(Alignment.BottomStart).padding(start = 48.dp, bottom = 160.dp).testTag("no_picture"),
+                style = AppText.Body, color = AppColors.Text,
+            )
         }
         if (controls || player is TitleState.Loading) player.movie?.let { MovieTitle(it.card) }
         if (player is TitleState.Loading || (player as? TitleState.Playing)?.waiting == true) {
@@ -252,10 +264,12 @@ private fun BoxScope.Controls(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val up = Modifier.focusProperties { up = toBar }
+        val seconds = Tunables.SEEK_STEP.inWholeSeconds.toInt()
         if (progress.canSeek) {
             ControlButton(
-                AppIcons.Rewind, stringResource(R.string.movie_player_jump_back), { model.jump(forward = false, held = false) },
-                Modifier.testTag("jump_back").then(part(Control.JUMP_BACK)).then(up),
+                remember { jumpIcon(seconds.toLong(), forward = false) }, stringResource(R.string.movie_player_jump_back),
+                { model.jump(forward = false, held = false) }, Modifier.testTag("jump_back").then(part(Control.JUMP_BACK)).then(up),
+                pluralStringResource(R.plurals.movie_player_jump_back_seconds, seconds, numberText(seconds)),
             )
         }
         ControlButton(
@@ -265,8 +279,9 @@ private fun BoxScope.Controls(
         )
         if (progress.canSeek) {
             ControlButton(
-                AppIcons.Forward, stringResource(R.string.movie_player_jump_forward), { model.jump(forward = true, held = false) },
-                Modifier.testTag("jump_forward").then(part(Control.JUMP_FORWARD)).then(up),
+                remember { jumpIcon(seconds.toLong(), forward = true) }, stringResource(R.string.movie_player_jump_forward),
+                { model.jump(forward = true, held = false) }, Modifier.testTag("jump_forward").then(part(Control.JUMP_FORWARD)).then(up),
+                pluralStringResource(R.plurals.movie_player_jump_forward_seconds, seconds, numberText(seconds)),
             )
         }
     }
@@ -296,9 +311,9 @@ private fun TimeBar(progress: Progress, modifier: Modifier) {
     )
 }
 
-/** A round button. With the focus its name shows below it. */
+/** A round button. With the focus its name shows below it. A screen reader says [description]. */
 @Composable
-private fun ControlButton(icon: ImageVector, name: String, onClick: () -> Unit, modifier: Modifier) {
+private fun ControlButton(icon: ImageVector, name: String, onClick: () -> Unit, modifier: Modifier, description: String = name) {
     var focused by remember { mutableStateOf(false) }
     Box(Modifier.size(40.dp)) {
         IconButton(
@@ -309,7 +324,7 @@ private fun ControlButton(icon: ImageVector, name: String, onClick: () -> Unit, 
                 focusedContainerColor = AppColors.Focus, focusedContentColor = AppColors.OnFocus,
             ),
         ) {
-            Icon(icon, contentDescription = name, Modifier.size(20.dp))
+            Icon(icon, contentDescription = description, Modifier.size(20.dp))
         }
         if (focused) {
             Text(

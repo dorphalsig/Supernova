@@ -52,6 +52,9 @@
     <string name="common_minutes">%1$s min</string>
     <string name="common_hours">%1$s h</string>
     <string name="common_hours_minutes">%1$s h %2$s min</string>
+    <!-- The time that is left of a movie, such as 48 min left. -->
+    <string name="common_time_left">%1$s left</string>
+    <string name="common_continue_watching">Continue watching</string>
 
     <!-- common: problems with the provider and the login -->
     <string name="common_provider_not_answering">Your provider isn’t answering</string>
@@ -261,15 +264,29 @@
     <string name="movie_page_cast">With %1$s</string>
     <string name="movie_page_failed">The description could not be loaded.</string>
     <string name="movie_page_gone">This movie is no longer available.</string>
+    <!-- The time that is left, such as 48 min or 1 h 10 min. -->
+    <string name="movie_page_resume">"Resume  ·  %1$s left"</string>
+    <!-- The button of a movie without a length. -->
+    <string name="movie_page_resume_alone">Resume</string>
+    <string name="movie_page_from_start">Start from the beginning</string>
 
     <!-- movie player -->
     <string name="movie_player_jump_back">Jump back</string>
     <string name="movie_player_jump_forward">Jump forward</string>
+    <plurals name="movie_player_jump_back_seconds">
+        <item quantity="one">Jump back %1$s second</item>
+        <item quantity="other">Jump back %1$s seconds</item>
+    </plurals>
+    <plurals name="movie_player_jump_forward_seconds">
+        <item quantity="one">Jump forward %1$s second</item>
+        <item quantity="other">Jump forward %1$s seconds</item>
+    </plurals>
     <!-- For the screen reader: the bar that shows how far the movie is. -->
     <string name="movie_player_time_bar">Place in the movie</string>
     <!-- The place in the movie and its length: 24:52 / 43:00 -->
     <string name="movie_player_place">"%1$s  /  %2$s"</string>
     <string name="movie_player_no_sound">This device can’t play the sound of this movie.</string>
+    <string name="movie_player_no_picture">This device can’t show the picture of this movie.</string>
     <string name="movie_player_not_responding_text">The app kept trying, but the stream didn’t come back. The provider may have a problem with this movie.</string>
     <string name="movie_player_format_title">This device can’t play this movie</string>
     <string name="movie_player_gone_title">This movie is no longer available</string>
@@ -349,6 +366,7 @@
     <string name="player_now_playing">Now playing</string>
     <string name="player_unknown_number">No channel with this number</string>
     <string name="player_no_sound">This device can’t play the sound of this channel.</string>
+    <string name="player_no_picture">This device can’t show the picture of this channel.</string>
     <string name="player_interrupted_title">Stream interrupted</string>
     <string name="player_interrupted_text">Reconnecting to %1$s. This can take a moment.</string>
     <string name="player_stop_trying">Stop trying</string>

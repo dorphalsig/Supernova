@@ -22,6 +22,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,12 @@ import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.core.screens.MoviesViewModel
 import app.suprnova.core.screens.languageRows
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieInProgress
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.key
 import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppIcons
@@ -62,6 +69,9 @@ import kotlinx.coroutines.flow.first
 internal val PosterWidth = 124.dp
 private val PICTURE_HEIGHT = 186.dp
 private val GAP = 20.dp
+
+/** The gap below the titles and "Continue watching". Rows of posters are [GAP] apart, with the rest below each card. */
+private val ROW_GAP = 16.dp
 private val MARGIN = 24.dp
 
 /** The movies on the tablet, frame T9: the title and the wall of posters. The tablet has no side menu, so [onMenu] is not used. */
@@ -145,19 +155,60 @@ private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) 
         // Another language is another list.
         grid.scrollToItem(0)
     }
+    // "Continue watching" came or went while another page lay over this one: the wall stays where it was.
+    val hasRail = state.continueWatching.isNotEmpty()
+    var hadRail by rememberSaveable { mutableStateOf(hasRail) }
+    // Before the grid is measured for the first time, which would lose the place that was saved.
+    remember { grid.keepPlace(hadRail, hasRail) }
+    LaunchedEffect(hasRail) { hadRail = hasRail }
     LoadMore(grid, state, model)
-    Column(Modifier.padding(top = 9.dp)) {
-        Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
-        LazyVerticalGrid(
-            columns = GridCells.FixedSize(PosterWidth),
-            modifier = Modifier.testTag("list:movies").padding(top = 16.dp).fillMaxSize(),
-            state = grid,
-            contentPadding = PaddingValues(bottom = 24.dp),
+    LazyVerticalGrid(
+        columns = GridCells.FixedSize(PosterWidth),
+        modifier = Modifier.testTag("list:movies").padding(top = 9.dp).fillMaxSize(),
+        state = grid,
+        contentPadding = PaddingValues(bottom = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(GAP),
+        verticalArrangement = Arrangement.spacedBy(ROW_GAP),
+    ) {
+        // Its own item with its own key: one that comes later does not push the wall down, it waits above it.
+        if (hasRail) {
+            item(key = "wall:continue", span = { GridItemSpan(maxLineSpan) }) { ContinueRow(state.continueWatching, onMovie) }
+        }
+        item(key = "wall:recent", span = { GridItemSpan(maxLineSpan) }) {
+            Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
+        }
+        itemsIndexed(state.movies, key = { _, card -> card.movie.value }) { index, card ->
+            Poster(
+                card,
+                Modifier.padding(bottom = GAP - ROW_GAP).testTag("movie_${index + 1}").width(PosterWidth)
+                    .clickable { onMovie(card.movie) },
+            )
+        }
+    }
+}
+
+/** Keeps the wall where it is when the item of "Continue watching" above it came or went and the page was scrolled. */
+private fun LazyGridState.keepPlace(had: Boolean, has: Boolean) = Snapshot.withoutReadObservation {
+    if (had == has || firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0) return@withoutReadObservation
+    requestScrollToItem((firstVisibleItemIndex + if (has) 1 else -1).coerceAtLeast(0), firstVisibleItemScrollOffset)
+}
+
+/** The row "Continue watching", the movie watched last first. */
+@Composable
+private fun ContinueRow(movies: List<MovieInProgress>, onMovie: (MovieId) -> Unit) {
+    Column {
+        Text(
+            stringResource(R.string.common_continue_watching), Modifier.testTag("continue_title"),
+            color = AppColors.Text, style = AppText.Heading,
+        )
+        Row(
+            Modifier.padding(top = 8.dp).fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(GAP),
-            verticalArrangement = Arrangement.spacedBy(GAP),
         ) {
-            itemsIndexed(state.movies, key = { _, card -> card.movie.value }) { index, card ->
-                Poster(card, Modifier.testTag("movie_${index + 1}").width(PosterWidth).clickable { onMovie(card.movie) })
+            movies.forEachIndexed { index, movie ->
+                key(movie.card.movie.value) {
+                    ContinueCard(movie, Modifier.testTag("continue_${index + 1}").clickable { onMovie(movie.card.movie) })
+                }
             }
         }
     }
@@ -170,7 +221,8 @@ private fun LoadMore(grid: LazyGridState, state: MoviesState, model: MoviesViewM
         if (!state.hasMore) return@LaunchedEffect
         snapshotFlow {
             val visible = grid.layoutInfo.visibleItemsInfo
-            visible.isNotEmpty() && state.movies.size - 1 - visible.last().index < 2 * visible.size
+            val headers = if (state.continueWatching.isEmpty()) 1 else 2
+            visible.isNotEmpty() && state.movies.size - 1 + headers - visible.last().index < 2 * visible.size
         }.first { it }
         model.showMore()
     }

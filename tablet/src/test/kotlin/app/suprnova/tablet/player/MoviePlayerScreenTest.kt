@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -89,6 +90,30 @@ class MoviePlayerScreenTest : ScreenChecks() {
     private fun ComposeUiTest.choose(tag: String) {
         onNodeWithTag(tag).performClick()
         waitForIdle()
+    }
+
+    @Test
+    fun aPictureThatCannotBePlayedIsSaidAlsoWithoutTheControls() = runComposeUiTest {
+        val models = models()
+        setContent { Player(models) }
+        val text = "This device can’t show the picture of this movie."
+        onNodeWithText(text).assertDoesNotExist()
+        models.moviePlayerModel.state.value = models.moviePlayerModel.state.value.let { it.copy(progress = it.progress.copy(pictureNotSupported = true)) }
+        waitForIdle()
+        onNodeWithText(text).assertExists()
+        models.controls(false)
+        waitForIdle()
+        onNodeWithText(text).assertExists()
+        onNodeWithTag("time_bar").assertDoesNotExist()
+    }
+
+    @Test
+    fun aJumpButtonSaysDirectionAndSeconds() = runComposeUiTest {
+        val models = models()
+        setContent { Player(models) }
+        waitForIdle()
+        onNodeWithTag("jump_back").assertContentDescriptionEquals("Jump back 10 seconds")
+        onNodeWithTag("jump_forward").assertContentDescriptionEquals("Jump forward 10 seconds")
     }
 
     @Test

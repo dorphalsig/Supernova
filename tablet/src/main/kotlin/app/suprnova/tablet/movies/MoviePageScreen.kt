@@ -49,6 +49,10 @@ import app.suprnova.core.screens.movieFacts
 import app.suprnova.core.screens.moviePoster
 import app.suprnova.core.screens.textOf
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.Place
+import app.suprnova.core.screens.lengthLeft
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.FlowRow
 import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppIcons
@@ -84,7 +88,7 @@ fun MoviePageScreen(model: MoviePageViewModel, onPlayer: () -> Unit, onBack: () 
                 Icon(AppIcons.Back, contentDescription = null, Modifier.size(24.dp), tint = AppColors.Text)
             }
             if (card != null) {
-                Page(card, state, onPlay = { model.play(); onPlayer() })
+                Page(card, state, onPlay = { model.play(); onPlayer() }, onFromStart = { model.playFromStart(); onPlayer() })
             } else if (!state.reading) {
                 Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text(
@@ -113,7 +117,7 @@ private fun Backdrop(card: MovieCard, state: MoviePageState) {
 
 /** Sideways the texts stand beside the poster, upright below it. */
 @Composable
-private fun Page(card: MovieCard, state: MoviePageState, onPlay: () -> Unit) {
+private fun Page(card: MovieCard, state: MoviePageState, onPlay: () -> Unit, onFromStart: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sideways = maxWidth > maxHeight
         val scroll = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -121,13 +125,13 @@ private fun Page(card: MovieCard, state: MoviePageState, onPlay: () -> Unit) {
             Row(scroll.padding(start = 72.dp, top = 76.dp, end = 24.dp, bottom = 24.dp)) {
                 Poster(card, state, POSTER_SIDEWAYS)
                 Spacer(Modifier.width(40.dp))
-                Texts(card, state, TEXT_WIDTH_SIDEWAYS, onPlay, Modifier.weight(1f))
+                Texts(card, state, TEXT_WIDTH_SIDEWAYS, Modifier.weight(1f)) { Buttons(state.place, onPlay, onFromStart) }
             }
         } else {
             Column(scroll.padding(start = 24.dp, top = 28.dp, end = 24.dp, bottom = 24.dp)) {
                 Poster(card, state, POSTER_UPRIGHT)
                 Spacer(Modifier.height(24.dp))
-                Texts(card, state, TEXT_WIDTH_UPRIGHT, onPlay, Modifier.fillMaxWidth())
+                Texts(card, state, TEXT_WIDTH_UPRIGHT, Modifier.fillMaxWidth()) { Buttons(state.place, onPlay, onFromStart) }
             }
         }
     }
@@ -142,9 +146,9 @@ private fun Poster(card: MovieCard, state: MoviePageState, width: Dp) {
     }
 }
 
-/** Title, facts, plot, cast and the button. A missing text leaves no gap. */
+/** Title, facts, plot, cast and the [buttons]. A missing text leaves no gap. */
 @Composable
-private fun Texts(card: MovieCard, state: MoviePageState, textWidth: Dp, onPlay: () -> Unit, modifier: Modifier) {
+private fun Texts(card: MovieCard, state: MoviePageState, textWidth: Dp, modifier: Modifier, buttons: @Composable () -> Unit) {
     val details = state.details
     Column(modifier) {
         Text(
@@ -172,9 +176,25 @@ private fun Texts(card: MovieCard, state: MoviePageState, textWidth: Dp, onPlay:
                 color = AppColors.SecondText, style = AppText.Body, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
-        AppButton(
-            stringResource(R.string.common_play), onPlay, Modifier.padding(top = 36.dp).testTag("play"), AppIcons.Play, primary = true,
-        )
+        buttons()
+    }
+}
+
+/** "Play", or with a [place] "Resume" and "Start from the beginning". They wrap where one line is too short. */
+@Composable
+private fun Buttons(place: Place?, onPlay: () -> Unit, onFromStart: () -> Unit) {
+    FlowRow(
+        Modifier.padding(top = 36.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val playTag = if (place == null) Modifier.testTag("play") else Modifier.testTag("resume")
+        val text = when {
+            place == null -> stringResource(R.string.common_play)
+            else -> lengthLeft(place)?.let { stringResource(R.string.movie_page_resume, it) }
+                ?: stringResource(R.string.movie_page_resume_alone)
+        }
+        AppButton(text, onPlay, playTag, AppIcons.Play, primary = true)
+        if (place != null) AppButton(stringResource(R.string.movie_page_from_start), onFromStart, Modifier.testTag("from_start"))
     }
 }
 

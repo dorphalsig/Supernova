@@ -5,6 +5,7 @@ import app.suprnova.core.common.TitleId
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieInProgress
 import app.suprnova.core.storage.TopicRow
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.PartState
@@ -26,13 +27,13 @@ interface HomeViewModel {
 }
 
 /**
- * What Home shows. A row that is empty does not show. [topics] has rows only while [recent] and [favorites] are empty, and each
+ * What Home shows. A row that is empty does not show. [continueWatching] has the movie watched last first. [topics] has rows only while [recent] and [favorites] are empty, and each
  * is a [ChannelList.InTopic] with its number of channels. [profile] is the one of the rows, for the lists of [watch].
  *
  * With [Content.NONE] there is nothing to show: [progress] then tells apart "still loading" from "the provider has nothing".
  */
 data class HomeState(
-    val content: Content, val recent: List<ChannelCard>, val favorites: List<ChannelCard>, val topics: List<TopicRow>,
+    val content: Content, val continueWatching: List<MovieInProgress>, val recent: List<ChannelCard>, val favorites: List<ChannelCard>, val topics: List<TopicRow>,
     val movies: List<MovieCard>, val profile: ProfileId?, val progress: HomeProgress?,
 ) {
     enum class Content { READING, ROWS, NONE }   // READING: only the title and the menu show

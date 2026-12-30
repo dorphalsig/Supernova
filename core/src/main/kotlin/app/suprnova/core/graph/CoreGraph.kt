@@ -55,6 +55,7 @@ import app.suprnova.core.storage.Cleanup
 import app.suprnova.core.storage.DetailsStore
 import app.suprnova.core.storage.GuideChoiceStore
 import app.suprnova.core.storage.GuideStore
+import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.HostStore
 import app.suprnova.core.storage.JobStore
 import app.suprnova.core.storage.LiveStore
@@ -157,6 +158,7 @@ class CoreGraph(context: Context, val publicHosts: Set<String>) : AppParts {
     val catalogStore: CatalogStore by lazy { catalogStorePart(this) }
     val movieStore: MovieStore by lazy { movieStorePart(this) }
     val detailsStore: DetailsStore by lazy { detailsStorePart(this) }
+    val historyStore: HistoryStore by lazy { historyStorePart(this) }
     val titleStore: TitleStore by lazy { titleStorePart(this) }
     val guideStore: GuideStore by lazy { guideStorePart(this) }
     val guideChoiceStore: GuideChoiceStore by lazy { guideChoiceStorePart(this) }

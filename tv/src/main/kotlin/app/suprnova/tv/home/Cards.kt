@@ -33,11 +33,14 @@ import app.suprnova.core.screens.listName
 import app.suprnova.core.screens.numberText
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieInProgress
 import app.suprnova.core.storage.TopicRow
 import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppText
+import app.suprnova.tv.movies.ContinueCard
 import app.suprnova.tv.movies.Poster
 import app.suprnova.tv.movies.PosterWidth
+import app.suprnova.tv.movies.WideWidth
 
 /** A channel card and a topic card have the same size, frames 01c and 01d. */
 private val CARD_WIDTH = 196.dp
@@ -93,6 +96,15 @@ internal fun MovieTile(card: MovieCard, modifier: Modifier, onClick: () -> Unit)
     var focused by remember { mutableStateOf(false) }
     FocusCard(modifier.width(PosterWidth).onFocusChanged { focused = it.isFocused }, onClick, color = Color.Transparent) {
         Poster(card, focused, withFacts = false)
+    }
+}
+
+/** The wide card of "Continue watching", as on Movies. */
+@Composable
+internal fun ContinueTile(movie: MovieInProgress, modifier: Modifier, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    FocusCard(modifier.width(WideWidth).onFocusChanged { focused = it.isFocused }, onClick, color = Color.Transparent) {
+        ContinueCard(movie, focused)
     }
 }
 

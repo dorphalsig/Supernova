@@ -32,6 +32,8 @@ import app.suprnova.core.checks.ScreenState
 import app.suprnova.core.checks.checkLayout
 import app.suprnova.core.checks.checkNavigation
 import app.suprnova.core.common.MovieId
+import app.suprnova.core.checks.LONG_NAME
+import app.suprnova.core.storage.Place
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeVideoArea
 import app.suprnova.core.screens.FakeViewModels
@@ -52,6 +54,12 @@ private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
     val first = ExampleStates.movies.first()
     val movies = (1..count).map { first.copy(movie = MovieId(it.toLong()), name = first.name.copy(title = "Movie $it")) }
     return MoviesState(Content.MOVIES, emptyList(), movies, hasMore, language = null, languages = emptyList(), own = emptyList(), problem = null)
+}
+
+/** Two movies of "Continue watching", numbered from 201. */
+private fun inProgress() = (1..2).map {
+    val first = ExampleStates.inProgress.first()
+    first.copy(card = first.card.copy(movie = MovieId(200L + it), name = first.card.name.copy(title = "Started $it")))
 }
 
 /** The screen inside the rail or the bar, as the frame shows it. */
@@ -101,6 +109,64 @@ class MoviesScreenTest : ScreenChecks() {
         // N396 starts on the sections of Settings, which the tablet does not draw yet.
         checkNavigation(Device.TABLET, "S05", only = { it.id != "N396" }) { AppOnMovies() }
         checkNavigation(Device.TABLET, "S09") { AppOnMovies() }
+    }
+
+    @Test
+    fun continueWatchingIsThatOfTheFrameAlsoWithLongTitlesAndWithoutALength() {
+        val models = FakeViewModels().also { ExampleStates.frames.getValue("T9").setUp(it) }
+        val long = FakeViewModels().also { ExampleStates.frames.getValue("T9").setUp(it) }
+        val state = long.moviesModel.state.value
+        long.moviesModel.state.value = state.copy(
+            continueWatching = state.continueWatching.map {
+                it.copy(card = it.card.copy(name = it.card.name.copy(title = LONG_NAME)), place = Place(60_000, 0))
+            },
+        )
+        val wall = ScreenState("T9", "movies", longNames = { Screen(long) }) { Screen(models) }
+        checkLayout(Device.TABLET, "S08", screens = setOf("movies"), states = listOf(wall))
+        checkNavigation(Device.TABLET, "S08", screens = setOf("movies")) { AppOnMovies() }
+    }
+
+    @Test
+    fun continueWatchingShowsAboveTheWallAndGoesWithoutAMovie() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(wall(12).copy(continueWatching = inProgress()))
+        setContent { Screen(models) }
+        waitForIdle()
+        onNodeWithTag("continue_1").assertIsDisplayed()
+        onNodeWithText("Started 1").assertIsDisplayed()
+        assertTrue(onNodeWithTag("continue_2").getBoundsInRoot().bottom < onNodeWithTag("movie_1").getBoundsInRoot().top)
+        models.moviesModel.state.value = wall(12)
+        waitForIdle()
+        onNodeWithTag("continue_title").assertDoesNotExist()
+        onNodeWithTag("movie_1").assertIsDisplayed()
+    }
+
+    @Test
+    fun continueWatchingThatComesLaterDoesNotPushTheWallDown() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(wall(60))
+        setContent { Screen(models) }
+        waitForIdle()
+        val before = onNodeWithTag("movie_1").getBoundsInRoot()
+        models.moviesModel.state.value = wall(60).copy(continueWatching = inProgress())
+        waitForIdle()
+        assertEquals(before, onNodeWithTag("movie_1").getBoundsInRoot())
+        onNodeWithTag("list:movies").performScrollToIndex(0)
+        onNodeWithTag("continue_1").assertIsDisplayed()
+    }
+
+    @Test
+    fun backFromAPageTheScrolledWallStaysAlsoWhenContinueWatchingCame() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(wall(300))
+        setContent { Frame(models) }
+        toLiveTv()
+        tap("menu_movies")
+        // The title of the wall is the item before the movies.
+        onNodeWithTag("list:movies").performScrollToIndex(201)
+        waitForIdle()
+        val before = onNodeWithTag("movie_201").getBoundsInRoot()
+        tap("movie_201")
+        models.moviesModel.state.value = wall(300).copy(continueWatching = inProgress())
+        back()
+        assertEquals(before, onNodeWithTag("movie_201").getBoundsInRoot())
     }
 
     @Test

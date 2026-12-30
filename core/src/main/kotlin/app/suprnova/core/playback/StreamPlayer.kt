@@ -145,7 +145,10 @@ internal class OpenStream(private val player: ExoPlayer, private val isMovie: Bo
     val hasVideo: Boolean get() = player.currentTracks.isTypeSelected(C.TRACK_TYPE_VIDEO)
 
     /** Whether the stream has a picture, but only its sound can play. */
-    val pictureNotSupported: Boolean get() = player.currentTracks.containsType(C.TRACK_TYPE_VIDEO) && !hasVideo
+    val pictureNotSupported: Boolean get() = player.currentTracks.pictureNotSupported
+
+    /** Called on each change of the tracks, also when none of them can play. */
+    var onFormat: (PlayerTracks) -> Unit = {}
 
     /** null: no data before the stream failed. */
     private val firstData = CompletableDeferred<TimeSource.Monotonic.ValueTimeMark?>()
@@ -169,6 +172,7 @@ internal class OpenStream(private val player: ExoPlayer, private val isMovie: Bo
     override fun onTracksChanged(eventTime: AnalyticsListener.EventTime, tracks: PlayerTracks) {
         if (tracks.isEmpty) return
         tracksKnown = true
+        onFormat(tracks)
         if (tracks.isTypeSelected(C.TRACK_TYPE_VIDEO) || tracks.isTypeSelected(C.TRACK_TYPE_AUDIO)) onTracks() else fail(Failure.NOT_SUPPORTED)
     }
 
