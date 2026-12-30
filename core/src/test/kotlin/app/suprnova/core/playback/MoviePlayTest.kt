@@ -363,7 +363,8 @@ class MoviePlayTest {
         rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)
         play()
         rig.provider.fail(Fault.Status(404), Endpoint.STREAM)
-        untilReconnecting()
+        // The first attempt is over and the second one waits. So no request is on its way that the provider counts later.
+        rig.until("the second attempt waits") { attempts().lastOrNull() == 2 }
         movies.stopTrying()
         assertEquals(StopCause.UserStopped, (state as TitleState.Stopped).cause)
         val before = requests().size
