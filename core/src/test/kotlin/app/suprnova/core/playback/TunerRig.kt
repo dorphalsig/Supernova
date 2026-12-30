@@ -86,6 +86,9 @@ internal class TunerRig(
     /** No server can be reached. */
     @Volatile var offline = false
 
+    /** Runs before each request of a stream, on the thread that loads. */
+    @Volatile var beforeRequest: () -> Unit = {}
+
     /** The channels by title. A title that is missing is gone. */
     val channels = sortedMapOf<Long, PlayableChannel>()
 
@@ -117,6 +120,7 @@ internal class TunerRig(
         .connectTimeout(READ_LIMIT_MILLIS, TimeUnit.MILLISECONDS).readTimeout(READ_LIMIT_MILLIS, TimeUnit.MILLISECONDS)
         .addInterceptor { chain ->
             if (offline) throw ConnectException("offline")
+            beforeRequest()
             chain.proceed(chain.request()).also {
                 if (refuseRedirects && it.priorResponse != null) throw HostRefusedException(HostRefusedException.Reason.HOME_NETWORK)
             }
