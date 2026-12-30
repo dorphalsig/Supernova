@@ -171,6 +171,9 @@ class RealPlayerViewModel(
         val wasIdle = player == PlayerState.Idle
         player = state
         val channel = state.channel?.card?.title
+        // The options belong to one channel that loads or plays.
+        val hasProblem = state is PlayerState.Reconnecting || state is PlayerState.Stopped || state is PlayerState.Locked
+        if (channel != title || hasProblem) closeOptionsPanel()
         if (channel != title) {
             title = channel
             favorite = null
@@ -267,6 +270,10 @@ class RealPlayerViewModel(
     }
 
     override fun closePanel() = openPanel(PlayerScreenState.Panel.NONE)
+
+    private fun closeOptionsPanel() {
+        if (shown.value.panel == PlayerScreenState.Panel.OPTIONS) closePanel()
+    }
 
     override fun showOptions() {
         openPanel(PlayerScreenState.Panel.OPTIONS)
@@ -374,6 +381,7 @@ class RealPlayerViewModel(
 
     override fun step(up: Boolean) {
         useHint()
+        closeOptionsPanel()
         tuner.step(up)
     }
 
@@ -444,7 +452,7 @@ private fun emptyPlayerState() = PlayerScreenState(
 )
 
 /** The channel of a state. Null when Idle, and for a channel that is gone. */
-private val PlayerState.channel: PlayableChannel? get() = when (this) {
+internal val PlayerState.channel: PlayableChannel? get() = when (this) {
     PlayerState.Idle -> null
     is PlayerState.Loading -> channel
     is PlayerState.Playing -> channel

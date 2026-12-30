@@ -189,7 +189,7 @@ N187,tv,player,key_digit,,,digit,,stays,,T39
 N188,tv,player,back,,,,,live_tv,,T39
 N189,tv,player,choose,picture,,showChannelList,CHANNELS,player_channels,,T65
 N190,tv,player,key_left,,,touch,infoVisible,player_info,,T65
-N191,tv,player,key_right,,,showOptions,OPTIONS,player_options,,T65
+N191,tv,player,key_right,,,showOptions,OPTIONS,player_options,,S12
 N192,tablet,player,swipe_up,,,step(true),,stays,,T50
 N193,tablet,player,swipe_down,,,step(false),,stays,,T50
 N194,tablet,player,back,,,,,live_tv,,T50
@@ -197,9 +197,9 @@ N195,tablet,player,choose,picture,,touch,infoVisible,player_info,,S53
 N196,tablet,player_info,choose,picture,,touch,,player,,S53
 N197,tablet,player_info,choose,back,,,,live_tv,,S53
 N198,tablet,player_info,choose,channel_list,,showChannelList,CHANNELS,player_channels,,T66
-N199,tablet,player_info,choose,audio,,showOptions,OPTIONS,player_options,,T66
-N200,tablet,player_info,choose,subtitles,,showOptions,OPTIONS,player_options,,T66
-N201,tablet,player_info,choose,quality,,showOptions,OPTIONS,player_options,,T66
+N199,tablet,player_info,choose,audio,,showOptions,OPTIONS,player_options,,S12
+N200,tablet,player_info,choose,subtitles,,showOptions,OPTIONS,player_options,,S12
+N201,tablet,player_info,choose,quality,,showOptions,OPTIONS,player_options,,S12
 N202,tablet,player_info,choose,favorite,,toggleFavorite,Filled heart,stays,,T66
 N203,tablet,player_info,back,,,,,live_tv,,S53
 N204,tv,player_channels,choose,row_2,,watch,NONE,player,,T65
@@ -222,16 +222,16 @@ N220,tv,player_regions,choose,region_1,,chooseScope,,player_lists,,T65
 N221,tablet,player_regions,choose,region_1,,chooseScope,,player_lists,,T66
 N222,tv,player_regions,back,,,,,player_lists,,T65
 N223,tablet,player_regions,back,,,,,player_lists,,T66
-N224,tv,player_options,choose,quality_1,,chooseQuality,,stays,,T65
-N225,tablet,player_options,choose,quality_1,,chooseQuality,,stays,,T66
-N226,tv,player_options,choose,audio_1,,chooseAudio,,stays,,T65
-N227,tablet,player_options,choose,audio_1,,chooseAudio,,stays,,T66
-N228,tv,player_options,choose,subtitles_1,,chooseSubtitles,,stays,,T65
-N229,tablet,player_options,choose,subtitles_1,,chooseSubtitles,,stays,,T66
-N230,tv,player_options,back,,,closePanel,NONE,player,,T65
-N231,tablet,player_options,back,,,closePanel,NONE,player,,T66
-N232,tv,player_options,choose,favorite,,toggleFavorite,Filled heart,stays,,T65
-N233,tablet,player_options,choose,picture,,closePanel,NONE,player,,T66
+N224,tv,player_options,choose,quality_1,,chooseQuality,,stays,,S12
+N225,tablet,player_options,choose,quality_1,,chooseQuality,,stays,,S12
+N226,tv,player_options,choose,audio_1,,chooseAudio,,stays,,S12
+N227,tablet,player_options,choose,audio_1,,chooseAudio,,stays,,S12
+N228,tv,player_options,choose,subtitles_1,,chooseSubtitles,,stays,,S12
+N229,tablet,player_options,choose,subtitles_1,,chooseSubtitles,,stays,,S12
+N230,tv,player_options,back,,,closePanel,NONE,player,,S12
+N231,tablet,player_options,back,,,closePanel,NONE,player,,S12
+N232,tv,player_options,choose,favorite,,toggleFavorite,Filled heart,stays,,S12
+N233,tablet,player_options,choose,picture,,closePanel,NONE,player,,S12
 N234,tv,player_reconnecting,choose,stop_trying,,stopTrying,Stopped(UserStopped),player_problem,,T65
 N235,tablet,player_reconnecting,choose,stop_trying,,stopTrying,Stopped(UserStopped),player_problem,,T66
 N236,tv,player_reconnecting,back,,,stopTrying,Stopped(UserStopped),player_problem,,T65
@@ -535,3 +535,16 @@ N533,tv,pin,back,,Opened from Movies,cancel,,movies,,S54
 N534,tablet,pin,back,,Opened from Movies,cancel,,movies,,S54
 N535,tv,home,choose,continue_1,,MoviePageViewModel.open,,movie_page,,S08
 N536,tablet,home,choose,continue_1,,MoviePageViewModel.open,,movie_page,,S08
+N548,tv,player_options,key_left,,,closePanel,NONE,player,,S12
+N549,tv,movie_player,choose,audio,Controls visible,showOptions,optionsOpen,movie_player_options,,S12
+N550,tablet,movie_player,choose,audio,Controls visible,showOptions,optionsOpen,movie_player_options,,S12
+N551,tv,movie_player,choose,subtitles,Controls visible,showOptions,optionsOpen,movie_player_options,,S12
+N552,tablet,movie_player,choose,subtitles,Controls visible,showOptions,optionsOpen,movie_player_options,,S12
+N553,tv,movie_player_options,choose,audio_1,,chooseAudio,,stays,,S12
+N554,tablet,movie_player_options,choose,audio_1,,chooseAudio,,stays,,S12
+N555,tv,movie_player_options,choose,subtitles_1,,chooseSubtitles,,stays,,S12
+N556,tablet,movie_player_options,choose,subtitles_1,,chooseSubtitles,,stays,,S12
+N557,tv,movie_player_options,back,,,closeOptions,,movie_player,,S12
+N558,tablet,movie_player_options,back,,,closeOptions,,movie_player,,S12
+N559,tv,movie_player_options,key_left,,,closeOptions,,movie_player,,S12
+N560,tablet,movie_player_options,choose,picture,,closeOptions,,movie_player,,S12

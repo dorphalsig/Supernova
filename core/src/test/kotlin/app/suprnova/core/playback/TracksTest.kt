@@ -2,7 +2,12 @@
 
 package app.suprnova.core.playback
 
+import android.content.Context
+import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
@@ -23,6 +28,7 @@ import app.suprnova.core.playback.TunerRig.Companion.MOVIE
 import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.Fault
 import java.lang.reflect.Proxy
+import java.util.Base64
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -78,7 +84,7 @@ class TracksTest {
         playMovie()
         assertEquals(listOf("German", "English"), sound.map { it.label })
         assertEquals("the language of the device", listOf("English"), selected(sound))
-        assertEquals(listOf("1.0", "1.0"), sound.map { it.detail })
+        assertEquals(listOf("Mono", "Mono"), sound.map { it.detail })
         assertEquals(listOf("German", "English"), subtitles.map { it.label })
         assertEquals(emptyList<String>(), selected(subtitles))
         assertTrue((sound + subtitles).all { it.supported })
@@ -139,6 +145,37 @@ class TracksTest {
         rig.letRun(1_000)
         assertEquals("", line())
         assertEquals(null, rig.profile.subtitleLanguage)
+    }
+
+    /** The movie of the fake provider marks no subtitle, so one that is marked as default is added to it. */
+    private fun addSubtitleMarkedAsDefault() {
+        val exo = player as ExoPlayer
+        val words = Base64.getEncoder().encodeToString("1\n00:00:00,000 --> 00:09:00,000\nMarked\n".toByteArray())
+        val marked = MediaItem.SubtitleConfiguration.Builder(Uri.parse("data:${MimeTypes.APPLICATION_SUBRIP};base64,$words"))
+            .setMimeType(MimeTypes.APPLICATION_SUBRIP).setLanguage("es").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+        val item = exo.currentMediaItem!!.buildUpon().setSubtitleConfigurations(listOf(marked)).build()
+        exo.setMediaSource(DefaultMediaSourceFactory(ApplicationProvider.getApplicationContext<Context>()).createMediaSource(item))
+        exo.prepare()
+        rig.until("the added subtitles are listed") { subtitles.any { it.label == "Spanish" } }
+        untilMoviePlays()
+        val flags = exo.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }.map { it.getTrackFormat(0).selectionFlags }
+        assertTrue("$flags", flags.any { it and C.SELECTION_FLAG_DEFAULT != 0 })
+        rig.letRun(1_000)
+    }
+
+    @Test fun aSubtitleTrackMarkedAsDefaultStaysOffWithoutASavedLanguage() {
+        playMovie()
+        addSubtitleMarkedAsDefault()
+        assertEquals(emptyList<String>(), selected(subtitles))
+        assertEquals("", line())
+    }
+
+    @Test fun aSubtitleTrackMarkedAsDefaultStaysOffIfTheSavedLanguageIsMissing() {
+        rig.profile = profileWithLanguages(subtitles = "fr")
+        playMovie()
+        addSubtitleMarkedAsDefault()
+        assertEquals(emptyList<String>(), selected(subtitles))
+        assertEquals("", line())
     }
 
     @Test fun anIdThatTheStreamDoesNotHaveDoesNothing() {
@@ -279,10 +316,10 @@ class TracksTest {
     @Test fun soundTracksHaveNamesAndDetails() {
         val found = read(
             audio("de", channels = 2), audio("de", channels = 6), audio(label = "Commentary", channels = 8),
-            audio("und", channels = 2, roles = C.ROLE_FLAG_DESCRIBES_VIDEO), audio(),
+            audio("und", channels = 2, roles = C.ROLE_FLAG_DESCRIBES_VIDEO), audio(), audio(channels = 1),
         )
-        assertEquals(listOf("German", "German", "Commentary", "Track 4", "Track 5"), found.audio.map { it.label })
-        assertEquals(listOf("Stereo", "5.1", "7.1", "Stereo  ·  Audio description", null), found.audio.map { it.detail })
+        assertEquals(listOf("German", "German", "Commentary", "Track 4", "Track 5", "Track 6"), found.audio.map { it.label })
+        assertEquals(listOf("Stereo", "5.1", "7.1", "Stereo  ·  Audio description", null, "Mono"), found.audio.map { it.detail })
         assertTrue("none of them is selected", found.soundNotSupported)
     }
 }

@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.Tunables
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeTitlePlayer
+import app.suprnova.core.playback.MovieTracks
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.StopCause
 import app.suprnova.core.playback.TitleState
@@ -37,6 +38,7 @@ class RealMoviePlayerViewModelTest {
     private val calls = Calls()
     private val player = MutableStateFlow<TitleState>(TitleState.Idle)
     private val progress = MutableStateFlow(Progress(600_000, 6_000_000, canSeek = true, soundNotSupported = false))
+    private val tracks = MutableStateFlow(MovieTracks(emptyList(), emptyList()))
     private val main = StandardTestDispatcher()
     private val almost = Tunables.CONTROLS_TIME - 1.milliseconds
 
@@ -44,6 +46,7 @@ class RealMoviePlayerViewModelTest {
         Dispatchers.setMain(main)
         calls.set("state", player)
         calls.set("progress", progress)
+        calls.set("tracks", tracks)
     }
 
     @After fun end() = Dispatchers.resetMain()
@@ -68,7 +71,7 @@ class RealMoviePlayerViewModelTest {
     }
 
     /** The calls that change something, without the reads of the state. */
-    private fun told() = calls.made.filter { it.first != "state" && it.first != "progress" }
+    private fun told() = calls.made.filter { it.first != "state" && it.first != "progress" && it.first != "tracks" }
 
     private fun RealMoviePlayerViewModel.controls() = state.value.controlsVisible
 
@@ -135,6 +138,61 @@ class RealMoviePlayerViewModelTest {
         show(TitleState.Reconnecting(movie, 1))
         show(playing)
         assertFalse(model.controls())
+    }
+
+    @Test
+    fun theControlsStayWhileTheOptionsAreOpen() = modelTest { model ->
+        show(playing)
+        model.showOptions()
+        assertTrue(model.state.value.optionsOpen)
+        pass(Tunables.CONTROLS_TIME * 3)
+        assertTrue(model.controls())
+        model.hideControls()
+        model.touch()
+        model.jump(forward = true, held = false)
+        pass(Tunables.CONTROLS_TIME * 3)
+        assertTrue(model.controls())
+        // A pause and its end keep them too.
+        show(TitleState.Paused(movie))
+        show(playing)
+        pass(Tunables.CONTROLS_TIME * 3)
+        assertTrue(model.controls())
+        assertTrue(model.state.value.optionsOpen)
+        model.closeOptions()
+        assertFalse(model.state.value.optionsOpen)
+        pass(almost)
+        assertTrue(model.controls())
+        pass(1.milliseconds)
+        assertFalse(model.controls())
+    }
+
+    @Test
+    fun aProblemAndTheEndCloseTheOptions() = modelTest { model ->
+        for (state in listOf(TitleState.Reconnecting(movie, 1), TitleState.Stopped(movie, StopCause.NoNetwork), TitleState.Ended(movie))) {
+            show(playing)
+            model.showOptions()
+            show(state)
+            assertFalse("$state", model.state.value.optionsOpen)
+        }
+        show(TitleState.Loading(movie))
+        model.showOptions()
+        assertFalse(model.state.value.optionsOpen)
+    }
+
+    @Test
+    fun theTracksAreInTheStateAndAChoiceGoesToThePlayer() = modelTest { model ->
+        show(playing)
+        val found = ExampleStates.movieTracks
+        tracks.value = found
+        runCurrent()
+        assertEquals(found, model.state.value.tracks)
+        model.chooseAudio("1")
+        model.chooseSubtitles("2")
+        model.chooseSubtitles(null)
+        assertEquals(
+            listOf("selectAudio" to listOf("1"), "selectSubtitles" to listOf("2"), "selectSubtitles" to listOf(null)),
+            told().takeLast(3),
+        )
     }
 
     @Test

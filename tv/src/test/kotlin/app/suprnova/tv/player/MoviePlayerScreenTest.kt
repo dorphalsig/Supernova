@@ -37,6 +37,7 @@ import app.suprnova.core.checks.ScreenChecks
 import app.suprnova.core.checks.ScreenState
 import app.suprnova.core.checks.checkLayout
 import app.suprnova.core.checks.checkNavigation
+import app.suprnova.core.playback.MovieTracks
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.StopCause
 import app.suprnova.core.playback.TitleState
@@ -291,6 +292,74 @@ class MoviePlayerScreenTest : ScreenChecks() {
         onNodeWithTag("title").assertDoesNotExist()
     }
 
+    private fun withTracks(tracks: MovieTracks = ExampleStates.movieTracks) = ExampleStates.moviePlayer().copy(tracks = tracks)
+
+    private fun FakeViewModels.options(open: Boolean) {
+        moviePlayerModel.state.value = moviePlayerModel.state.value.copy(optionsOpen = open)
+    }
+
+    @Test
+    fun eachButtonForSoundAndSubtitlesShowsOnlyWithItsSection() = runComposeUiTest {
+        val models = models()
+        setContent { Player(models) }
+        waitForIdle()
+        onNodeWithTag("audio").assertDoesNotExist()
+        onNodeWithTag("subtitles").assertDoesNotExist()
+        models.moviePlayerModel.state.value = withTracks(ExampleStates.movieTracks.copy(subtitles = emptyList()))
+        waitForIdle()
+        onNodeWithTag("audio").assertExists()
+        onNodeWithTag("subtitles").assertDoesNotExist()
+        models.moviePlayerModel.state.value = withTracks(ExampleStates.movieTracks.copy(audio = emptyList()))
+        waitForIdle()
+        onNodeWithTag("audio").assertDoesNotExist()
+        onNodeWithTag("subtitles").assertExists()
+    }
+
+    @Test
+    fun theOptionsOpenAtTheSectionOfTheButtonAndTheFocusGoesBackToIt() = runComposeUiTest {
+        val models = models(withTracks())
+        setContent { Player(models) }
+        waitForIdle()
+        for (part in listOf("jump_forward", "audio", "subtitles")) {
+            press(Key.DirectionRight)
+            onNodeWithTag(part).assertIsFocused()
+        }
+        press(Key.DirectionCenter)
+        assertEquals("showOptions()", models.moviePlayerModel.calls.last())
+        models.options(true)
+        waitForIdle()
+        // "Off"
+        onNodeWithTag("subtitles_1").assertIsFocused()
+        press(Key.DirectionUp)
+        onNodeWithTag("audio_2").assertIsFocused()
+        press(Key.DirectionCenter)
+        assertEquals("chooseAudio(1)", models.moviePlayerModel.calls.last())
+        models.moviePlayerModel.calls.clear()
+        press(Key.MediaPlayPause)
+        press(Key.MediaRewind)
+        press(Key.DirectionLeft)
+        assertEquals(listOf("togglePause()", "jump(false)", "closeOptions()"), models.moviePlayerModel.calls.toList())
+        onNodeWithTag("panel").assertDoesNotExist()
+        onNodeWithTag("subtitles").assertIsFocused()
+    }
+
+    @Test
+    fun theOptionsHaveTheLayoutOfTheFrames() {
+        val long = ExampleStates.movieTracks.let { tracks -> tracks.copy(audio = tracks.audio.map { it.copy(label = LONG_NAME) }) }
+        val states = listOf(
+            ScreenState("12e", "movie_player", longNames = null) { Player(models(withTracks())) },
+            ScreenState("12f", "movie_player_options", longNames = { Player(models(withTracks(long).copy(optionsOpen = true))) }) {
+                Player(models(withTracks().copy(optionsOpen = true)))
+            },
+        )
+        checkLayout(Device.TV, "S12", setOf("movie_player", "movie_player_options"), states)
+    }
+
+    @Test
+    fun theActionsOfTheOptionsAreThoseOfTheTable() {
+        checkNavigation(Device.TV, "S12", setOf("movie_player", "movie_player_options")) { AppOnMoviePlayer() }
+    }
+
     @Test
     fun theLayoutIsThatOfTheFrame() {
         val long = PlayableMovie(movie.card.copy(name = movie.card.name.copy(title = LONG_NAME)), movie.account, 1, null)
@@ -401,6 +470,11 @@ private class AppOnMoviePlayer : AppUnderTest {
                 else -> playing
             },
         )
+        if (row.screen.startsWith("movie_player") && row.task == "S12") {
+            models.moviePlayerModel.state.value = models.moviePlayerModel.state.value.copy(
+                tracks = ExampleStates.movieTracks, optionsOpen = row.screen == "movie_player_options",
+            )
+        }
         if (row.condition == "Controls hidden") models.controls(false)
         hand.compose.waitForIdle()
         if (row.condition == "Focus on the bar") hand.focus("time_bar")
@@ -410,6 +484,7 @@ private class AppOnMoviePlayer : AppUnderTest {
         models.moviePlayerModel.calls.map { "MoviePlayerViewModel.$it" } + models.pinModel.calls.map { "PinViewModel.$it" }
 
     override fun answer(row: ActionRow) = when {
+        row.call == "showOptions" -> models.moviePlayerModel.state.value = models.moviePlayerModel.state.value.copy(optionsOpen = true)
         row.then == "Paused" -> models.show(TitleState.Paused(movie))
         row.then == "Loading" -> models.show(TitleState.Loading(movie))
         row.then.startsWith("Stopped") -> models.show(TitleState.Stopped(movie, StopCause.UserStopped))

@@ -139,6 +139,7 @@ internal class Tracks(private val context: Context, private val users: UserStore
     private fun soundDetail(format: Format): String? {
         val speakers = when (val count = format.channelCount) {
             Format.NO_VALUE -> null
+            1 -> context.getString(R.string.common_sound_mono)
             2 -> context.getString(R.string.common_sound_stereo)
             // From 6 channels on, one of them is the speaker for the deep tones: 5.1 and 7.1.
             else -> context.getString(

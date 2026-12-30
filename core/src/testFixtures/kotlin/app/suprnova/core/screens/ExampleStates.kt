@@ -25,6 +25,7 @@ import app.suprnova.core.common.CountryState
 import app.suprnova.core.common.ListingId
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.hosts.ProviderHost
+import app.suprnova.core.playback.MovieTracks
 import app.suprnova.core.playback.PlayerState
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.TitleState
@@ -158,7 +159,7 @@ object ExampleStates {
 
     private val streamFacts = StreamFacts(
         audio = listOf(TrackChoice("en", "English", selected = true, supported = true), TrackChoice("de", "German", selected = false, supported = true)),
-        subtitles = listOf(TrackChoice("off", "Off", selected = true, supported = true), TrackChoice("en", "English", selected = false, supported = true)),
+        subtitles = listOf(TrackChoice("en", "English", selected = false, supported = true)),
         listings = listOf(streamFhd, streamHd), current = ListingId(205), soundNotSupported = false, hasVideo = true,
     )
 
@@ -302,6 +303,17 @@ object ExampleStates {
         soundNotSupported: Boolean = false,
     ) = MoviePlayerScreenState(player, Progress(1_492_000, 2_580_000, canSeek, soundNotSupported), controlsVisible)
 
+    /** The sound and subtitles of the movie of frames 12e and 12f. */
+    val movieTracks = MovieTracks(
+        audio = listOf(
+            TrackChoice("0", "English", selected = true, supported = true, detail = "5.1"),
+            TrackChoice("1", "German", selected = false, supported = true, detail = "Stereo"),
+        ),
+        subtitles = listOf("English", "German", "Spanish").mapIndexed { place, name ->
+            TrackChoice((place + 2).toString(), name, selected = false, supported = true)
+        },
+    )
+
     private fun setMoviePlayer(m: FakeViewModels, state: MoviePlayerScreenState) { m.moviePlayerModel.state.value = state }
     private fun setMoviePage(m: FakeViewModels, state: MoviePageState) { m.moviePageModel.state.value = state }
     private fun setHome(m: FakeViewModels, state: HomeState) { m.homeModel.state.value = state }
@@ -362,6 +374,8 @@ object ExampleStates {
         FrameExample("P2", "movie_page") { setMoviePage(it, moviePage().copy(place = place)) },
         // Movie player. A drop and a problem have no frame of their own
         FrameExample("12", "movie_player") { setMoviePlayer(it, moviePlayer()) },
+        FrameExample("12e", "movie_player") { setMoviePlayer(it, moviePlayer().copy(tracks = movieTracks)) },
+        FrameExample("12f", "movie_player_options") { setMoviePlayer(it, moviePlayer().copy(tracks = movieTracks, optionsOpen = true)) },
         FrameExample("T4", "movie_player") { setMoviePlayer(it, moviePlayer()) },
         FrameExample("P3", "movie_player") { setMoviePlayer(it, moviePlayer()) },
         FrameExample("movie_drop", "movie_player_reconnecting") {
@@ -448,7 +462,10 @@ object ExampleStates {
         FrameExample("07b", "player_info") { setPlayer(it, player(nowNext = NowNext(null, null),
             state = PlayerState.Playing(channel(207, 207, "Arena Two", "A2"), streamFhd))) },
         FrameExample("07c", "player_channels") { setPlayer(it, player(panel = PlayerScreenState.Panel.CHANNELS)) },
-        FrameExample("07d", "player_options") { setPlayer(it, player(panel = PlayerScreenState.Panel.OPTIONS)) },
+        // A favorite whose HD listing plays.
+        FrameExample("07d", "player_options") { setPlayer(it, player(panel = PlayerScreenState.Panel.OPTIONS,
+            state = PlayerState.Playing(channel().let { one -> one.copy(card = one.card.copy(isFavorite = true)) }, streamHd))
+            .copy(stream = streamFacts.copy(current = streamHd.listing))) },
         FrameExample("07e", "player_lists") { setPlayer(it, player(panel = PlayerScreenState.Panel.LISTS)) },
         FrameExample("08", "player_reconnecting") { setPlayer(it, player(infoVisible = false,
             state = PlayerState.Reconnecting(channel(), attempt = 1))) },

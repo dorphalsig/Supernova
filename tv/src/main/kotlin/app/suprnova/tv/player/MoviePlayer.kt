@@ -59,6 +59,10 @@ import app.suprnova.core.common.Tunables
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.TitleState
 import app.suprnova.core.screens.MoviePlayerViewModel
+import app.suprnova.core.screens.OptionsPart
+import app.suprnova.core.screens.OptionsSection
+import app.suprnova.core.screens.movieOptions
+import app.suprnova.core.screens.optionsTitle
 import app.suprnova.core.screens.PlayerProblem
 import app.suprnova.core.screens.jumpIcon
 import app.suprnova.core.screens.movie
@@ -72,7 +76,7 @@ import app.suprnova.tv.frame.AppText
 import java.text.NumberFormat
 
 /** The parts of the controls that can have the focus. */
-private enum class Control { BAR, JUMP_BACK, PAUSE, JUMP_FORWARD }
+private enum class Control { BAR, JUMP_BACK, PAUSE, JUMP_FORWARD, AUDIO, SUBTITLES }
 
 /**
  * The movie player, frame 12. The frame of the app draws the picture below this screen, so this draws only what lies over it:
@@ -92,11 +96,21 @@ fun MoviePlayerScreen(model: MoviePlayerViewModel, features: Set<Feature>, onChe
     val keys = remember(model) { Keys(model) }
     keys.isOpen = isOpen
     keys.controlsVisible = controls
+    // Each button for sound or subtitles shows only if the movie has such a section.
+    val sections = movieOptions(state.tracks)
+    var asked by remember { mutableStateOf(OptionsPart.AUDIO) }
 
     // Without buttons the screen itself holds the focus, so that it gets the keys. A problem gives it to its first button.
-    LaunchedEffect(controls, canSeek, problem != null) {
+    // It runs again when the panel closes, so that the button which opened it has the focus.
+    LaunchedEffect(controls, canSeek, problem != null, state.optionsOpen) {
         if (controls) {
-            focus.getValue(if (canSeek) keys.focus else Control.PAUSE).requestFocus()
+            if (state.optionsOpen) return@LaunchedEffect
+            val isThere = when (keys.focus) {
+                Control.AUDIO -> sections.any { it.part == OptionsPart.AUDIO }
+                Control.SUBTITLES -> sections.any { it.part == OptionsPart.SUBTITLES }
+                else -> canSeek
+            }
+            focus.getValue(if (isThere) keys.focus else Control.PAUSE).requestFocus()
         } else {
             keys.focus = Control.PAUSE
             if (problem == null) screenFocus.requestFocus()
@@ -111,7 +125,13 @@ fun MoviePlayerScreen(model: MoviePlayerViewModel, features: Set<Feature>, onChe
     ) {
         if (controls) {
             Shades()
-            Controls(state.progress, player is TitleState.Paused, model, focus, onFocus = { keys.focus = it })
+            Controls(
+                state.progress, player is TitleState.Paused, sections, model, focus, onFocus = { keys.focus = it },
+                onOptions = { part ->
+                    asked = part
+                    model.showOptions()
+                },
+            )
         }
         // The picture is black, so the line stays when the controls hide.
         if (isOpen && state.progress.pictureNotSupported) {
@@ -126,8 +146,17 @@ fun MoviePlayerScreen(model: MoviePlayerViewModel, features: Set<Feature>, onChe
             ProgressRing(Modifier.align(Alignment.Center))
         }
         if (problem != null) Problem(problem, player, model, onCheckLogin.takeIf { Feature.SETTINGS in features }, onBack)
+        // The keys for pause and jumps work beside the panel too.
+        if (isOpen && state.optionsOpen) {
+            MovieOptions(model, sections, asked, Modifier.onPreviewKeyEvent { it.nativeKeyEvent.keyCode in MEDIA_KEYS && keys.onKey(it.nativeKeyEvent) })
+        }
     }
 }
+
+private val MEDIA_KEYS = setOf(
+    KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_REWIND,
+    KeyEvent.KEYCODE_MEDIA_FAST_FORWARD,
+)
 
 /**
  * The keys of the remote, by the table "Movie player" in the build spec.
@@ -230,7 +259,8 @@ private fun MovieTitle(card: MovieCard) {
 /** The bar with place and length, and below it the buttons. A stream that cannot jump has only Pause. */
 @Composable
 private fun BoxScope.Controls(
-    progress: Progress, isPaused: Boolean, model: MoviePlayerViewModel, focus: Map<Control, FocusRequester>, onFocus: (Control) -> Unit,
+    progress: Progress, isPaused: Boolean, sections: List<OptionsSection>, model: MoviePlayerViewModel, focus: Map<Control, FocusRequester>,
+    onFocus: (Control) -> Unit, onOptions: (OptionsPart) -> Unit,
 ) {
     fun part(control: Control) =
         Modifier.focusRequester(focus.getValue(control)).onFocusChanged { if (it.isFocused) onFocus(control) }
@@ -282,6 +312,23 @@ private fun BoxScope.Controls(
                 remember { jumpIcon(seconds.toLong(), forward = true) }, stringResource(R.string.movie_player_jump_forward),
                 { model.jump(forward = true, held = false) }, Modifier.testTag("jump_forward").then(part(Control.JUMP_FORWARD)).then(up),
                 pluralStringResource(R.plurals.movie_player_jump_forward_seconds, seconds, numberText(seconds)),
+            )
+        }
+    }
+    Row(
+        Modifier.align(Alignment.BottomEnd).padding(end = 48.dp, bottom = 68.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        for (section in sections) {
+            val isAudio = section.part == OptionsPart.AUDIO
+            val control = if (isAudio) Control.AUDIO else Control.SUBTITLES
+            ControlButton(
+                if (isAudio) AppIcons.Audio else AppIcons.Subtitles, optionsTitle(section.part),
+                {
+                    onFocus(control)
+                    onOptions(section.part)
+                },
+                (if (isAudio) Modifier.testTag("audio") else Modifier.testTag("subtitles")).then(part(control)).focusProperties { up = toBar },
             )
         }
     }

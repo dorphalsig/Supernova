@@ -69,7 +69,8 @@ import app.suprnova.tv.frame.AppText
 
 /**
  * The full screen player. The picture is drawn by the frame below this screen, so this draws only what lies over it: the progress
- * ring, and without the feature PLAYER_PANELS also a problem with its buttons. It takes the keys that change the channel.
+ * ring, the panel for sound, subtitles and quality, and without the feature PLAYER_PANELS also a problem with its buttons. It takes
+ * the keys that change the channel.
  */
 @Composable
 fun PlayerScreen(
@@ -100,6 +101,8 @@ fun PlayerScreen(
                     code == KeyEvent.KEYCODE_CHANNEL_UP || code == KeyEvent.KEYCODE_DPAD_UP && free -> ({ model.step(true) })
                     code == KeyEvent.KEYCODE_CHANNEL_DOWN || code == KeyEvent.KEYCODE_DPAD_DOWN && free -> ({ model.step(false) })
                     code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 -> ({ model.digit(code - KeyEvent.KEYCODE_0) })
+                    code == KeyEvent.KEYCODE_DPAD_RIGHT && free && (player is PlayerState.Loading || player is PlayerState.Playing) ->
+                        ({ if (event.nativeKeyEvent.repeatCount == 0) model.showOptions() })
                     else -> null
                 }
                 if (action != null && event.type == KeyEventType.KeyDown) action()
@@ -126,6 +129,8 @@ fun PlayerScreen(
             Problem(problem, player, model, onCheckLogin.takeIf { Feature.SETTINGS in features }, onBack)
         }
         if (panels) PlayerPanels(model, onSchedule, onCheckLogin, onBack)
+        // The screen draws the options itself, with and without the other panels.
+        if (state.panel == PlayerScreenState.Panel.OPTIONS) ChannelOptions(model, state)
     }
 }
 

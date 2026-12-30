@@ -73,7 +73,7 @@ internal fun SidePanel(
 @Composable
 internal fun MenuRow(
     label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier,
-    height: Dp = 48.dp, padding: Dp = 16.dp, value: String? = null, checked: Boolean = false,
+    height: Dp = 48.dp, padding: Dp = 16.dp, value: String? = null, checked: Boolean = false, muted: Boolean = false,
 ) {
     Surface(
         // For the screen reader, the region in use is selected too.
@@ -97,13 +97,19 @@ internal fun MenuRow(
             Modifier.fillMaxWidth().heightIn(min = height).padding(horizontal = padding),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, Modifier.weight(1f), style = AppText.Row)
+            // A muted row is grey, except on the white of the focus.
+            val own = LocalContentColor.current
+            Text(label, Modifier.weight(1f), style = AppText.Row, color = if (muted && own != AppColors.OnFocus) AppColors.SecondText else own)
             if (value != null) {
                 // Grey, except on the white of the focus.
                 val content = LocalContentColor.current
                 Text(value, style = AppText.Label, color = if (content == AppColors.OnFocus) content else AppColors.SecondText, maxLines = 1)
             }
-            if (checked) Icon(AppIcons.Check, contentDescription = null, Modifier.size(24.dp))
+            if (checked) {
+                // The chosen row of a choice, which is also filled, has a colored check mark.
+                val accent = selected && own != AppColors.OnFocus
+                Icon(AppIcons.Check, contentDescription = null, Modifier.size(24.dp), tint = if (accent) AppColors.Accent else own)
+            }
         }
     }
 }

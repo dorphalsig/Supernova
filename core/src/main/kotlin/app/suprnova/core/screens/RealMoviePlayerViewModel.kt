@@ -37,6 +37,7 @@ class RealMoviePlayerViewModel(
     init {
         viewModelScope.launch { player.state.collect(::follow) }
         viewModelScope.launch { player.progress.collect { progress -> shown.update { it.copy(progress = progress) } } }
+        viewModelScope.launch { player.tracks.collect { tracks -> shown.update { it.copy(tracks = tracks) } } }
     }
 
     private fun follow(new: TitleState) {
@@ -46,7 +47,11 @@ class RealMoviePlayerViewModel(
             // A movie that came back by itself after a drop shows no controls.
             is TitleState.Playing -> if (before !is TitleState.Playing && before !is TitleState.Reconnecting) touch()
             is TitleState.Paused -> touch()
-            else -> setControls(false)
+            else -> {
+                // The panel closes with a problem and at the end of the movie.
+                shown.update { it.copy(optionsOpen = false) }
+                setControls(false)
+            }
         }
     }
 
@@ -59,7 +64,7 @@ class RealMoviePlayerViewModel(
         val now = shown.value.player
         if (now !is TitleState.Playing && now !is TitleState.Paused) return
         setControls(true)
-        if (now is TitleState.Paused) return
+        if (now is TitleState.Paused || shown.value.optionsOpen) return
         controlsTime = viewModelScope.launch {
             delay(Tunables.CONTROLS_TIME)
             setControls(false)
@@ -67,7 +72,7 @@ class RealMoviePlayerViewModel(
     }
 
     override fun hideControls() {
-        if (shown.value.player !is TitleState.Paused) setControls(false)
+        if (shown.value.player !is TitleState.Paused && !shown.value.optionsOpen) setControls(false)
     }
 
     override fun togglePause() {
@@ -99,4 +104,22 @@ class RealMoviePlayerViewModel(
     override fun stopTrying() = player.stopTrying()
 
     override fun leave() = player.stop()
+
+    override fun showOptions() {
+        val now = shown.value.player
+        if (now !is TitleState.Playing && now !is TitleState.Paused) return
+        shown.update { it.copy(optionsOpen = true) }
+        // Ends the time after which the controls would hide.
+        setControls(true)
+    }
+
+    override fun closeOptions() {
+        if (!shown.value.optionsOpen) return
+        shown.update { it.copy(optionsOpen = false) }
+        touch()
+    }
+
+    override fun chooseAudio(id: String) = player.selectAudio(id)
+
+    override fun chooseSubtitles(id: String?) = player.selectSubtitles(id)
 }

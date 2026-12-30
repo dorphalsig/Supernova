@@ -410,6 +410,53 @@ class RealPlayerViewModelTest {
         assertNull(model.now.message)
     }
 
+    // Sound, subtitles and quality
+
+    @Test fun theOptionsStayWhileTheChannelLoadsAndPlays() = test { model ->
+        start(5)
+        model.showOptions()
+        // As after the choice of another quality.
+        tunerState.value = PlayerState.Loading(channel(5))
+        runCurrent()
+        assertEquals(PlayerScreenState.Panel.OPTIONS, model.now.panel)
+        assertFalse(model.now.infoVisible)
+        play(5)
+        runCurrent()
+        assertEquals(PlayerScreenState.Panel.OPTIONS, model.now.panel)
+    }
+
+    @Test fun theOptionsCloseWhenTheChannelChanges() = test { model ->
+        start(5)
+        model.showOptions()
+        tunerState.value = PlayerState.Loading(channel(6))
+        runCurrent()
+        assertEquals(PlayerScreenState.Panel.NONE, model.now.panel)
+    }
+
+    /** A list of one channel: the channel key leads to the same channel. */
+    @Test fun aChannelKeyClosesTheOptions() = test { model ->
+        start(5)
+        model.showOptions()
+        model.step(true)
+        assertEquals(PlayerScreenState.Panel.NONE, model.now.panel)
+        assertTrue("step" in calls.names())
+    }
+
+    @Test fun theOptionsCloseWithAProblem() = test { model ->
+        start(5)
+        val problems = listOf(
+            PlayerState.Reconnecting(channel(5), 1), PlayerState.Stopped(channel(5), StopCause.NoNetwork, null), PlayerState.Locked(channel(5)),
+        )
+        for (problem in problems) {
+            play(5)
+            runCurrent()
+            model.showOptions()
+            tunerState.value = problem
+            runCurrent()
+            assertEquals("$problem", PlayerScreenState.Panel.NONE, model.now.panel)
+        }
+    }
+
     // Typed numbers
 
     @Test fun aTypedNumberTunesInAllTopics() = test { model ->

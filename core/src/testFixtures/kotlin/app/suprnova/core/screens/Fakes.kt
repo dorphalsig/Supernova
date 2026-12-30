@@ -118,6 +118,14 @@ class FakeMoviePlayerViewModel(initial: MoviePlayerScreenState = ExampleStates.m
     override fun retry() = call("retry()")
     override fun stopTrying() = call("stopTrying()")
     override fun leave() = call("leave()")
+    override fun showOptions() = call("showOptions()")
+    /** Also closes the panel, because the rows of `actions.csv` that close it name no new state. */
+    override fun closeOptions() {
+        call("closeOptions()")
+        state.value = state.value.copy(optionsOpen = false)
+    }
+    override fun chooseAudio(id: String) = call("chooseAudio($id)")
+    override fun chooseSubtitles(id: String?) = call("chooseSubtitles($id)")
 }
 
 class FakeScheduleViewModel(initial: ScheduleState? = null) : ScheduleViewModel, CallRecorder() {

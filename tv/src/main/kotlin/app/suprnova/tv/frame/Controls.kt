@@ -36,6 +36,8 @@ fun AppButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true,
     // Frames 15 and 15p keep the narrower start of a button with an icon on "Privacy" and "Back", which have none.
     startPadding: Dp = if (icon == null) 16.dp else 12.dp,
+    // More than one where the place is narrow and a long language needs it.
+    lines: Int = 1,
 ) {
     Button(
         onClick = onClick,
@@ -54,7 +56,7 @@ fun AppButton(
             Icon(icon, contentDescription = null, Modifier.size(20.dp))
             Spacer(Modifier.width(8.dp))
         }
-        Text(text, style = AppText.Label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = AppText.Label, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
 }
 

@@ -3,6 +3,7 @@ package app.suprnova.core.screens
 import android.icu.text.MeasureFormat
 import android.icu.util.Measure
 import android.icu.util.MeasureUnit
+import app.suprnova.core.playback.MovieTracks
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.TitleState
 import app.suprnova.core.storage.PlayableMovie
@@ -30,10 +31,21 @@ interface MoviePlayerViewModel {
 
     /** Stops the movie. */
     fun leave()
+
+    /** Opens the panel for sound and subtitles. While it is open, the controls stay. */
+    fun showOptions()
+    fun closeOptions()
+    fun chooseAudio(id: String)
+
+    /** null: no subtitles. */
+    fun chooseSubtitles(id: String?)
 }
 
 /** [controlsVisible] is true only while the movie plays or is paused. */
-data class MoviePlayerScreenState(val player: TitleState, val progress: Progress, val controlsVisible: Boolean)
+data class MoviePlayerScreenState(
+    val player: TitleState, val progress: Progress, val controlsVisible: Boolean,
+    val tracks: MovieTracks = MovieTracks(emptyList(), emptyList()), val optionsOpen: Boolean = false,
+)
 
 /** The movie of a state. Null when Idle, and for a movie that is gone. */
 val TitleState.movie: PlayableMovie? get() = when (this) {

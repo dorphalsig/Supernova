@@ -57,6 +57,7 @@
     <string name="common_continue_watching">Continue watching</string>
     <!-- common: sound and subtitles of a stream -->
     <string name="common_track_number">Track %1$s</string>
+    <string name="common_sound_mono">Mono</string>
     <string name="common_sound_stereo">Stereo</string>
     <!-- The number of speakers, such as 5.1. -->
     <string name="common_sound_speakers">%1$s.%2$s</string>
@@ -297,6 +298,7 @@
     <string name="movie_player_not_responding_text">The app kept trying, but the stream didn’t come back. The provider may have a problem with this movie.</string>
     <string name="movie_player_format_title">This device can’t play this movie</string>
     <string name="movie_player_gone_title">This movie is no longer available</string>
+    <string name="movie_player_no_options">This movie has no other sound or subtitles.</string>
 
     <!-- live -->
     <string name="live_now">Now</string>
@@ -405,6 +407,10 @@
     <string name="player_channel_up">Channel up</string>
     <string name="player_channel_down">Channel down</string>
     <string name="player_tap_hint">Tap for controls. Swipe up or down to change channel.</string>
+    <string name="player_not_on_device">Not on this device</string>
+    <!-- Tells listings of the same quality apart, such as HD 2. -->
+    <string name="player_quality_numbered">%1$s %2$s</string>
+    <string name="player_no_options">This channel has no other sound, subtitles or quality.</string>
 
     <!-- pin -->
     <string name="pin_enter_title">Enter PIN</string>
