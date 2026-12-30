@@ -52,6 +52,7 @@ class TabletPinResetTest : TabletAppTest() {
     }
 
     private fun waitForSettings() = waitFor("Settings", LONG) {
-        sees(R.string.settings_account) && button(R.string.settings_edit_login)() != null
+        // An upright tablet opens at the list of the sections, one held sideways has Account beside it.
+        sees(R.string.settings_account) && sees(R.string.settings_about)
     }
 }
