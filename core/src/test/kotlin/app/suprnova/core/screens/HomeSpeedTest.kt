@@ -23,6 +23,7 @@ import app.suprnova.core.storage.AppDatabase
 import app.suprnova.core.storage.LargeCatalog
 import app.suprnova.core.storage.MovieCatalog
 import app.suprnova.core.storage.RealCatalogStore
+import app.suprnova.core.storage.RealHistoryStore
 import app.suprnova.core.storage.RealLiveStore
 import app.suprnova.core.storage.RealMovieStore
 import app.suprnova.core.storage.RealUserStore
@@ -85,6 +86,7 @@ class HomeSpeedTest {
         fun newModel() = RealHomeViewModel(
             FakeGate(calls), settings, RealLiveStore(database, Dispatchers.Default) { ZoneId.of("UTC") },
             RealMovieStore(database, RealMovieTitles(), Dispatchers.Default),
+            RealHistoryStore(database, FakeCleanup(calls), RealMovieTitles(), Dispatchers.Default),
             RealCatalogStore(database, FakeCleanup(calls), RealMovieTitles(), RealMovieLanguages(), Dispatchers.Default) { 1 },
             FakeSyncQueue(calls), RealUserStore(database, FakeCleanup(calls), Dispatchers.Default), RealMovieLanguages(),
             FakeDeviceFacts(calls), FakeTuner(calls), { LargeCatalog.NOW },

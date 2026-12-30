@@ -11,6 +11,7 @@ import app.suprnova.core.screens.RealMoviePageViewModel
 import app.suprnova.core.screens.RealMoviePlayerViewModel
 import app.suprnova.core.screens.RealMoviesViewModel
 import app.suprnova.core.storage.RealDetailsStore
+import app.suprnova.core.storage.RealHistoryStore
 import app.suprnova.core.storage.RealMovieStore
 import org.junit.After
 import org.junit.Assert.assertSame
@@ -41,6 +42,7 @@ class MoviePartsTest {
         assertTrue(graph.poster is RealPoster)
         assertTrue(graph.backdrop is RealBackdrop)
         assertTrue(graph.detailsStore is RealDetailsStore)
+        assertTrue(graph.historyStore is RealHistoryStore)
         assertSame(graph.pictureLoader, graph.pictureLoader)
         emptyPictureCache(graph)
     }

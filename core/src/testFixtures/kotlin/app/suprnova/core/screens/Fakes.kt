@@ -80,7 +80,7 @@ class FakeLiveTvViewModel(initial: LiveTvState) : LiveTvViewModel, CallRecorder(
 }
 
 class FakeHomeViewModel(initial: HomeState = HomeState(
-    HomeState.Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), profile = null, progress = null,
+    HomeState.Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), profile = null, progress = null,
 )) :
     HomeViewModel, CallRecorder() {
     override val state = MutableStateFlow(initial)
@@ -105,6 +105,7 @@ class FakeMoviePageViewModel(initial: MoviePageState = MoviePageState(null, null
     override val state = MutableStateFlow(initial)
     override fun open(movie: MovieId) = call("open($movie)")
     override fun play() = call("play()")
+    override fun playFromStart() = call("playFromStart()")
 }
 
 class FakeMoviePlayerViewModel(initial: MoviePlayerScreenState = ExampleStates.moviePlayer()) : MoviePlayerViewModel, CallRecorder() {

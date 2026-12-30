@@ -9,6 +9,8 @@ import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.PosterSource
 import app.suprnova.core.catalog.MovieName
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieInProgress
+import app.suprnova.core.storage.Place
 import app.suprnova.core.common.Message
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.Quality
@@ -244,22 +246,33 @@ object ExampleStates {
         language = "en", languages = listOf("de", "en", "es", "fr", ""), own = listOf("en"), problem = null,
     )
 
+    /** The movies of the row "Continue watching" of frames 10 and T9, without pictures. */
+    val inProgress: List<MovieInProgress> = listOf(
+        Triple("Paper Harbor", 99, 51), Triple("Glass Tundra", 100, 30), Triple("The Long Ferry", 110, 85), Triple("Salt Flats", 100, 38),
+    ).mapIndexed { index, (title, minutes, watched) ->
+        val card = MovieCard(MovieId(101L + index), MovieName(title, null, 2025, null), 2025, null, null, PosterSource(ACCOUNT, null, title))
+        MovieInProgress(card, Place(watched * 60_000L, minutes * 60_000L))
+    }
+
+    /** Where the invented movie of the page was left: 48 minutes before its end. */
+    val place = Place(62 * 60_000L, 110 * 60_000L)
+
     /** Home at the first start: no channel was watched yet, and the movies still load. */
     private val homeFirstStart = HomeState(
-        HomeState.Content.ROWS, emptyList(), emptyList(),
+        HomeState.Content.ROWS, emptyList(), emptyList(), emptyList(),
         listOf(TopicRow(ChannelList.InTopic(DE, Topic.ENTERTAINMENT), 84), TopicRow(ChannelList.InTopic(DE, Topic.MOVIES), 36)),
         movies, PROFILE, HomeProgress(CatalogPart.MOVIES, PartState.Loading(12_000, total = 188_000)),
     )
 
     /** Home before the first channels are stored. */
     private val homeNothingLoaded = HomeState(
-        HomeState.Content.NONE, emptyList(), emptyList(), emptyList(), emptyList(), PROFILE,
+        HomeState.Content.NONE, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), PROFILE,
         HomeProgress(CatalogPart.CHANNELS, PartState.Loading(3_000)),
     )
 
     /** Home after some use: channels watched last, favorites and movies. */
     val homeWithChannels: HomeState get() = HomeState(
-        HomeState.Content.ROWS, recent = favoriteRows.map { it.channel }.reversed(), favorites = favoriteRows.map { it.channel },
+        HomeState.Content.ROWS, continueWatching = emptyList(), recent = favoriteRows.map { it.channel }.reversed(), favorites = favoriteRows.map { it.channel },
         topics = emptyList(), movies = movies, profile = PROFILE, progress = null,
     )
 
@@ -307,6 +320,9 @@ object ExampleStates {
         timesChecked = true,
     )
 
+    /** Home of the frames 01c, T21 and P6: there is also a movie to go on with. */
+    private val homeAfterUse: HomeState get() = homeWithChannels.copy(continueWatching = inProgress)
+
     private fun allFrames(): List<FrameExample> = listOf(
         // Setup, tv
         FrameExample("15", "setup_form") { setSetup(it, form()) },
@@ -330,17 +346,20 @@ object ExampleStates {
             note = Message(R.string.common_address_not_encrypted))))) },
         FrameExample("T13g", "setup_pin") { setSetup(it, SetupState.ChoosePin(repeat = false, didNotMatch = true, message = null)) },
         // Home
+        FrameExample("01c", "home") { setHome(it, homeAfterUse) },
+        FrameExample("T21", "home") { setHome(it, homeAfterUse) },
+        FrameExample("P6", "home") { setHome(it, homeAfterUse) },
         FrameExample("01d", "home") { setHome(it, homeFirstStart) },
         FrameExample("01e", "home_empty") { setHome(it, homeNothingLoaded) },
         FrameExample("T21b", "home") { setHome(it, homeFirstStart) },
         FrameExample("T21c", "home_empty") { setHome(it, homeNothingLoaded) },
         // Movies
-        FrameExample("10", "movies") { setMovies(it, movieWall) },
-        FrameExample("T9", "movies") { setMovies(it, movieWall) },
+        FrameExample("10", "movies") { setMovies(it, movieWall.copy(continueWatching = inProgress)) },
+        FrameExample("T9", "movies") { setMovies(it, movieWall.copy(continueWatching = inProgress)) },
         // Movie page
-        FrameExample("04", "movie_page") { setMoviePage(it, moviePage(LONG_PLOT)) },
-        FrameExample("T3", "movie_page") { setMoviePage(it, moviePage()) },
-        FrameExample("P2", "movie_page") { setMoviePage(it, moviePage()) },
+        FrameExample("04", "movie_page") { setMoviePage(it, moviePage(LONG_PLOT).copy(place = place)) },
+        FrameExample("T3", "movie_page") { setMoviePage(it, moviePage().copy(place = place)) },
+        FrameExample("P2", "movie_page") { setMoviePage(it, moviePage().copy(place = place)) },
         // Movie player. A drop and a problem have no frame of their own
         FrameExample("12", "movie_player") { setMoviePlayer(it, moviePlayer()) },
         FrameExample("T4", "movie_player") { setMoviePlayer(it, moviePlayer()) },

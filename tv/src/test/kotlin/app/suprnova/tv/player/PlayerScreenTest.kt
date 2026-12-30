@@ -70,6 +70,22 @@ class PlayerScreenTest : ScreenChecks() {
     }
 
     @Test
+    fun aPictureThatCannotBePlayedIsSaidWhileTheChannelPlays() = runComposeUiTest {
+        val models = models("07")
+        models.show(PlayerState.Playing(channel, ExampleStates.placeholderPlayer.stream!!.listings.first()))
+        setContent { Player(models) }
+        val text = "This device can’t show the picture of this channel."
+        onNodeWithText(text).assertDoesNotExist()
+        val shown = models.playerModel.state.value
+        models.playerModel.state.value = shown.copy(stream = ExampleStates.placeholderPlayer.stream!!.copy(pictureNotSupported = true), infoVisible = false)
+        waitForIdle()
+        onNodeWithText(text).assertExists()
+        models.show(PlayerState.Loading(channel))
+        waitForIdle()
+        onNodeWithText(text).assertDoesNotExist()
+    }
+
+    @Test
     fun theKeysChangeTheChannelWhileItPlaysAndShowNoText() = runComposeUiTest {
         val models = models("07")
         setContent { Player(models) }

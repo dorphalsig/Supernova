@@ -389,6 +389,30 @@ class FakeProviderTest {
     }
 
     @Test
+    fun aStalledStreamBreaksOffWhenTheTestSaysSo() {
+        fake.fail(Fault.Stall, Endpoint.STREAM)
+        movie("bytes=1000000-").use {
+            val source = it.body.source()
+            source.readByteArray(50_000)
+            assertThrows(SocketTimeoutException::class.java) { source.readByteArray() }
+        }
+        movie("bytes=1000000-").use {
+            val source = it.body.source()
+            source.readByteArray(50_000)
+            fake.breakOffStalled()
+            assertThrows(ProtocolException::class.java) { source.readByteArray() }
+        }
+        // Only the streams that ran. The next one is held again.
+        movie("bytes=1000000-").use { assertThrows(SocketTimeoutException::class.java) { it.body.bytes() } }
+        // A live stream names no length, so its reader sees an end. Without the break it would wait in vain.
+        call(live()).use {
+            it.body.source().readByteArray(188)
+            fake.breakOffStalled()
+            it.body.bytes()
+        }
+    }
+
+    @Test
     fun aMovieUsesAConnectionUntilItIsClosed() {
         movie(null).use {
             it.body.source().readByte()

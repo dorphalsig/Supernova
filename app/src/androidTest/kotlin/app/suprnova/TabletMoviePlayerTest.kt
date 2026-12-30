@@ -2,11 +2,12 @@ package app.suprnova
 
 import android.os.Build
 import android.os.SystemClock
-import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import app.suprnova.core.R
+import app.suprnova.core.common.Tunables
 import app.suprnova.core.playback.TitleState
+import java.text.NumberFormat
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,14 +35,15 @@ class TabletMoviePlayerTest : TabletAppTest() {
         movie.waitForPicture()
         movie.pauseAndGoOn({ tapControl(R.string.common_pause) }, { tapAtOnce(button(R.string.common_play)) })
         showControls()
-        movie.jump(20_000) { repeat(2) { tapAtOnce(button(R.string.movie_player_jump_forward)) } }
+        movie.jump(20_000) { repeat(2) { tapAtOnce(button(jumpText(R.plurals.movie_player_jump_forward_seconds))) } }
         showControls()
-        movie.jump(-10_000) { tapAtOnce(button(R.string.movie_player_jump_back)) }
+        movie.jump(-10_000) { tapAtOnce(button(jumpText(R.plurals.movie_player_jump_back_seconds))) }
         drag(movie)
         turn(movie)
 
         tapControl(R.string.common_back)
-        waitFor("the page of the movie") { button(R.string.common_play)() != null && visibleBars() == 2 }
+        // The movie has a saved place now, so "Play" gave way to "Resume" and "Start from the beginning".
+        waitFor("the page of the movie") { button(R.string.movie_page_from_start)() != null && visibleBars() == 2 }
         movie.waitForTheEnd()
         tap(button(R.string.common_back))
         waitFor("the card of $title", LONG) { card(title)() != null }
@@ -53,15 +55,11 @@ class TabletMoviePlayerTest : TabletAppTest() {
         assertEquals("The movie asked again", asked, movie.requests)
     }
 
-    /** The finger takes the bar and leaves it in the middle of the movie. */
+    /** A jump by the bar asks for the movie once at most. */
     private fun drag(movie: PlayedMovie) {
-        showControls()
-        var bar: AccessibilityNodeInfo? = null
-        waitFor("the bar") { nodes().firstOrNull { text(R.string.movie_player_time_bar) in it.ownTexts() }.also { bar = it } != null }
-        val bounds = checkNotNull(bar).bounds()
         val asked = movie.requests
         val start = SystemClock.uptimeMillis()
-        move(bounds.left + bounds.width() * 0.2f, bounds.exactCenterY(), bounds.exactCenterX(), bounds.exactCenterY())
+        dragToTheMiddle()
         val middle = movie.length / 2
         waitFor("the jump to $middle") { movie.place >= middle - 3_000 }
         movie.movesOn()
@@ -84,15 +82,9 @@ class TabletMoviePlayerTest : TabletAppTest() {
         assertEquals(asked, movie.requests)
     }
 
-    /** Shows the controls anew, so that there is time to use them. The tap keeps clear of the button in the middle. */
-    private fun showControls() {
-        waitForNoControls()
-        tapThePicture(down = 0.25f)
-        waitFor("the controls and the system bars") { button(R.string.common_back)() != null && visibleBars() == 2 }
-    }
-
-    private fun tapControl(id: Int) {
-        showControls()
-        tapAtOnce(button(id))
+    /** What a jump button says, with the length of a jump. */
+    private fun jumpText(plural: Int): String {
+        val seconds = Tunables.SEEK_STEP.inWholeSeconds.toInt()
+        return texts.getQuantityString(plural, seconds, NumberFormat.getInstance().format(seconds))
     }
 }

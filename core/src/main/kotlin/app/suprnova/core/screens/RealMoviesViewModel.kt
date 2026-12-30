@@ -14,6 +14,7 @@ import app.suprnova.core.profiles.Filter
 import app.suprnova.core.profiles.Gate
 import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.core.storage.CatalogStore
+import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.JobStore
 import app.suprnova.core.storage.MovieKey
 import app.suprnova.core.storage.MovieStore
@@ -22,6 +23,7 @@ import app.suprnova.core.storage.UserStore
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.SyncQueue
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -43,11 +45,13 @@ private val log = LoggerFactory.getLogger("screens")
  *
  * While the list is still being read for the first time, the first page is read again whenever the load moves on, until the
  * user asks for a further page. Afterwards the list only changes at the next [open], so it does not move under the user.
+ * "Continue watching" always follows the places.
  */
 class RealMoviesViewModel(
     private val gate: Gate,
     private val settings: Settings,
     private val movies: MovieStore,
+    private val history: HistoryStore,
     private val catalog: CatalogStore,
     private val jobs: JobStore,
     private val sync: SyncQueue,
@@ -111,7 +115,12 @@ class RealMoviesViewModel(
         return Session(profile, gate.filter(profile), account, languages.own(device.languages), choice)
     }
 
-    private suspend fun follow(session: Session) {
+    private suspend fun follow(session: Session) = coroutineScope {
+        val inProgress = history.continueWatching(session.filter, session.account)
+        // Before the movies, because the first focus of the TV depends on it.
+        val first = inProgress.first()
+        shown.update { it.copy(continueWatching = first) }
+        launch { inProgress.collect { rows -> shown.update { it.copy(continueWatching = rows) } } }
         readFirst(session)
         val load = sync.status.map { it.parts[CatalogPart.MOVIES] }
         val job = jobs.jobs(session.account).map { rows -> rows.firstOrNull { it.step.step == SyncStep.MOVIES } }

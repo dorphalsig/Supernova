@@ -1,5 +1,9 @@
 package app.suprnova.tv.home
 
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
+import android.view.KeyEvent
+import android.content.pm.PackageManager
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -49,6 +53,8 @@ import app.suprnova.tv.frame.SideMenu
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.RuntimeEnvironment
 
 private fun home(frame: String) = FakeViewModels().also { ExampleStates.frames.getValue(frame).setUp(it) }.homeModel.state.value
 
@@ -94,6 +100,7 @@ class HomeScreenTest : ScreenChecks() {
         val some = ExampleStates.homeWithChannels
         val long = some.copy(recent = channels(3, LONG_NAME), favorites = channels(3, LONG_NAME))
         val states = listOf(
+            state("01c", "home", home("01c")),
             state("01d", "home", TOPICS),
             state("01e", "home_empty", home("01e")),
             // States without a row in layout.csv: only the checks of every screen run for them.
@@ -101,13 +108,7 @@ class HomeScreenTest : ScreenChecks() {
             state("loading", "home", withChannels(recent = 7, favorites = 1).copy(progress = TOPICS.progress)),
             state("nothing", "home_empty", home("01e").copy(progress = null)),
         )
-        val failure = runCatching {
-            checkLayout(Device.TV, task = null, screens = setOf("home", "home_empty"), states = states)
-        }.exceptionOrNull() ?: return
-        // A long name ends with "…". No frame of Home shows a channel card, so `layout.csv` has no row for its `may_cut`.
-        val expected = Regex("""in `(recent|favorite)_\d+` is cut off""")
-        val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
-        assertEquals("", faults.joinToString("\n"))
+        checkLayout(Device.TV, task = null, screens = setOf("home", "home_empty"), states = states)
     }
 
     /** `AppFrame` with the fakes, brought to the screen and the condition of a row. */
@@ -121,6 +122,7 @@ class HomeScreenTest : ScreenChecks() {
                 row.screen == "home_empty" -> home("01e")
                 // Topics show only while there is no channel.
                 row.part == "topic_1" || row.part == "loading_progress" -> TOPICS
+                row.part == "continue_1" -> home("01c")
                 else -> ExampleStates.homeWithChannels
             }
         }
@@ -154,6 +156,13 @@ class HomeScreenTest : ScreenChecks() {
         checkNavigation(Device.TV, "S54", setOf("home", "home_empty")) { App() }
     }
 
+    /** The device of the tests is not a TV. Without this, Compose does not scroll to the focus as on one. */
+    private fun asOnTv() = shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+
+    /** Home after some use with the movies [numbers] of the example to go on with, in this order. */
+    private fun inProgress(vararg numbers: Int) =
+        withChannels().copy(continueWatching = numbers.map { ExampleStates.inProgress[it - 1] })
+
     private fun ComposeUiTest.press(key: Key, times: Int = 1) {
         repeat(times) {
             onAllNodes(isFocused()).onLast().performKeyInput { pressKey(key) }
@@ -178,6 +187,7 @@ class HomeScreenTest : ScreenChecks() {
 
     @Test
     fun theArrowKeysLeadThroughFullRowsAndToTheProgressPlace() = runComposeUiTest {
+        asOnTv()
         val state = withChannels(recent = 20, favorites = 2).copy(progress = TOPICS.progress)
         setContent { Screen(models(state)) }
         waitForIdle()
@@ -201,6 +211,7 @@ class HomeScreenTest : ScreenChecks() {
 
     @Test
     fun downPressedQuicklyLosesNoPress() = runComposeUiTest {
+        asOnTv()
         setContent { Screen(models(withChannels())) }
         waitForIdle()
         onNodeWithTag("recent_1").performKeyInput {
@@ -335,5 +346,132 @@ class HomeScreenTest : ScreenChecks() {
         set(models, withChannels().copy(movies = ExampleStates.movies.filterNot { it.movie == MovieId(3) }.take(2)))
         back()
         focused("movie_1")
+    }
+
+    @Test
+    fun theFirstFocusIsOnContinueWatchingAndTheArrowKeysLeadThroughItsRow() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        var menus = 0
+        setContent { Screen(models(inProgress(1, 2, 3, 4).copy(progress = TOPICS.progress)), onMenu = { menus++ }) }
+        waitForIdle()
+        focused("continue_1")
+        press(Key.DirectionLeft)
+        assertEquals(1, menus)
+    }
+
+    @Test
+    fun upAndDownThroughAllRowsComesToRestAndShowsEachHeading() = runComposeUiTest {
+        asOnTv()
+        setContent { Screen(models(inProgress(1, 2))) }
+        waitForIdle()
+        for (row in listOf("recent" to "recent_1", "favorites" to "favorite_1")) {
+            press(Key.DirectionDown)
+            focused(row.second)
+            onNodeWithTag("${row.first}_title").assertIsDisplayed()
+        }
+        press(Key.DirectionDown)
+        onNodeWithTag("movies_title").assertIsDisplayed()
+        press(Key.DirectionUp, 3)
+        focused("continue_1")
+        onNodeWithTag("continue_title").assertIsDisplayed()
+    }
+
+    @Test
+    fun aRowThatArrivesLaterLeavesTheFocusOnWhatTheUserLooksAt() = runComposeUiTest {
+        asOnTv()
+        val models = models(withChannels())
+        setContent { Screen(models) }
+        waitForIdle()
+        press(Key.DirectionRight)
+        set(models, inProgress(1, 2))
+        focused("recent_2")
+        onNodeWithTag("continue_title").assertExists()
+        set(models, withChannels())
+        press(Key.DirectionDown, 2)
+        focused("movie_3")
+        set(models, inProgress(1, 2))
+        focused("movie_3")
+        // Up leads to the row that came.
+        press(Key.DirectionUp, 3)
+        focused("continue_2")
+    }
+
+    @Test
+    fun afterTheMoviePageTheFocusIsOnTheSameCardAlsoWhenItMovedOrIsGone() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        val models = models(inProgress(1, 2, 3, 4))
+        setContent { Frame(models) }
+        waitForIdle()
+        focused("continue_1")
+        press(Key.DirectionRight, 3)
+        press(Key.DirectionCenter)
+        onNodeWithTag("page:movie_page").assertExists()
+        assertEquals("open(${ExampleStates.inProgress[3].card.movie})", models.moviePageModel.calls.last())
+        // Watched: the movie is now the first of the row.
+        set(models, inProgress(4, 1, 2, 3))
+        back()
+        focused("continue_1")
+        press(Key.DirectionRight, 2)
+        press(Key.DirectionCenter)
+        // Watched to its end: it has gone, and the first of the row has the focus.
+        set(models, inProgress(4, 1, 3))
+        back()
+        focused("continue_1")
+        press(Key.DirectionCenter)
+        set(models, withChannels())
+        back()
+        focused("recent_1")
+    }
+
+    @Test
+    fun theFirstMovieThatWasWatchedShowsOnTopWhileTheFocusStaysOnItsPoster() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        val models = models(withChannels())
+        setContent { Frame(models) }
+        waitForIdle()
+        press(Key.DirectionDown, 2)
+        press(Key.DirectionRight, 3)
+        press(Key.DirectionCenter)
+        set(models, inProgress(1))
+        back()
+        focused("movie_4")
+        press(Key.DirectionUp, 3)
+        focused("continue_1")
+        onNodeWithTag("continue_title").assertIsDisplayed()
+    }
+
+    /**
+     * Presses that come while the page still scrolls, as key events to the activity (#328): each one goes one row or one card. Up and
+     * Down lead to the nearest card on the screen, so which card of the row it is depends on how far the row has scrolled sideways.
+     */
+    @Test
+    fun quickPressesGoOneRowOrOneCardEach() {
+        val keys = List(3) { KeyEvent.KEYCODE_DPAD_RIGHT } + List(5) { KeyEvent.KEYCODE_DPAD_DOWN } +
+            List(2) { KeyEvent.KEYCODE_DPAD_RIGHT } + List(5) { KeyEvent.KEYCODE_DPAD_UP }
+        val ways = listOf(20, 1, 2, 3).associateWith { gap ->
+            val way = mutableListOf<String?>()
+            runAndroidComposeUiTest<ComponentActivity> {
+                asOnTv()
+                setContent { Screen(models(inProgress(1, 2, 3, 4).copy(recent = channels(9), favorites = channels(9)))) }
+                waitForIdle()
+                mainClock.autoAdvance = false
+                for (key in keys) {
+                    runOnUiThread {
+                        for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) checkNotNull(activity).dispatchKeyEvent(KeyEvent(action, key))
+                    }
+                    way += onNode(isFocused()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag)
+                    repeat(gap) { mainClock.advanceTimeByFrame() }
+                }
+            }
+            way.toList()
+        }
+        val down = listOf("recent", "favorite", "movie", "movie", "movie")
+        val up = listOf("favorite", "recent", "continue", "continue", "continue")
+        for ((gap, way) in ways) {
+            val cards = way.map { checkNotNull(it).substringBefore("_") to it.substringAfter("_").toInt() }
+            assertEquals("$gap frames: $way", List(3) { "continue" } + down + List(2) { "movie" } + up, cards.map { it.first })
+            assertEquals("$gap frames: $way", listOf(2, 3, 4), cards.take(3).map { it.second })
+            assertEquals("$gap frames: $way", listOf(1, 2), cards.subList(8, 10).map { it.second - cards[7].second })
+        }
     }
 }

@@ -36,6 +36,15 @@ internal class TestRenderers : RenderersFactory {
     /** The decoder fails at its first sample. */
     @Volatile var broken = false
 
+    /** How long the decoder needs for its first picture or sound, on the clock of the player. */
+    @Volatile var firstTakesMs = 0L
+
+    /** Only the video decoder fails. */
+    @Volatile var brokenPicture = false
+
+    /** The place in the movie of the first picture that the running stream gave. */
+    @Volatile var firstPictureMs = -1L
+
     override fun createRenderers(
         eventHandler: Handler, videoRendererEventListener: VideoRendererEventListener,
         audioRendererEventListener: AudioRendererEventListener, textRendererOutput: TextOutput, metadataRendererOutput: MetadataOutput,
@@ -56,6 +65,7 @@ internal class TestRenderers : RenderersFactory {
         private val sample = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL)
         private var format: Format? = null
         private var first = true
+        private var enabledAtMs = 0L
         private var readUntilUs = Long.MIN_VALUE
 
         /** The buffer is empty. Only then does the player report that a stream broke off. */
@@ -75,6 +85,7 @@ internal class TestRenderers : RenderersFactory {
 
         override fun onEnabled(joining: Boolean, mayRenderStartOfStream: Boolean) {
             first = true
+            enabledAtMs = clock.elapsedRealtime()
             readUntilUs = Long.MIN_VALUE
             counters = DecoderCounters()
             video?.enabled(counters)
@@ -91,6 +102,7 @@ internal class TestRenderers : RenderersFactory {
 
         override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
             starved = false
+            if (first && clock.elapsedRealtime() - enabledAtMs < firstTakesMs) return
             while (readUntilUs <= positionUs) {
                 sample.clear()
                 when (readSource(holder, sample, 0)) {
@@ -105,9 +117,10 @@ internal class TestRenderers : RenderersFactory {
         }
 
         private fun take() {
-            if (broken) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
+            if (broken || (brokenPicture && trackType == C.TRACK_TYPE_VIDEO)) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
             readUntilUs = sample.timeUs
             if (first) video?.videoSizeChanged(VideoSize(1920, 1080))
+            if (first && trackType == C.TRACK_TYPE_VIDEO) firstPictureMs = (sample.timeUs - streamOffsetUs) / 1_000
             if (first) onFirst()
             first = false
             counters.renderedOutputBufferCount++

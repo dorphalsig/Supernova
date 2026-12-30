@@ -1,6 +1,12 @@
 package app.suprnova.tv.live
 
-import app.suprnova.tv.frame.toLiveTv
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.RuntimeEnvironment
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.semantics.getOrNull
+import androidx.activity.ComponentActivity
+import android.view.KeyEvent
+import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +15,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasTestTag
@@ -32,8 +40,10 @@ import app.suprnova.core.checks.checkNavigation
 import app.suprnova.core.common.Feature
 import app.suprnova.core.common.TitleId
 import app.suprnova.core.screens.ExampleStates
+import app.suprnova.core.screens.FakeLiveTvViewModel
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LiveTvState
+import app.suprnova.core.screens.LiveTvViewModel
 import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.core.screens.ScreenStatus
 import app.suprnova.core.screens.StartScreen
@@ -42,9 +52,12 @@ import app.suprnova.tv.frame.AppColors
 import app.suprnova.tv.frame.AppFrame
 import app.suprnova.tv.frame.AppTheme
 import app.suprnova.tv.frame.FakeVideoArea
-import java.util.TimeZone
+import app.suprnova.tv.frame.toLiveTv
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.annotation.Config
+import java.util.TimeZone
+import kotlin.random.Random
 
 private val FEATURES = Feature.entries.toSet()
 
@@ -53,15 +66,96 @@ private fun models(frame: String) = FakeViewModels().also { models ->
 }
 
 @Composable
-private fun Screen(models: FakeViewModels) = AppTheme {
+private fun Screen(models: FakeViewModels, model: LiveTvViewModel = models.liveTvModel) = AppTheme {
     // The frame of the app paints the background.
     Box(Modifier.fillMaxSize().background(AppColors.Background)) {
-        LiveTvScreen(models.liveTvModel, FEATURES, {}, { _, _ -> }, {}, {}, {}, {}, {})
+        LiveTvScreen(model, FEATURES, {}, { _, _ -> }, {}, {}, {}, {}, {})
+    }
+}
+
+/** Answers as `RealLiveTvViewModel` does: it takes the channel of [focus], and names the closest channel for a new list. */
+private class Answering(private val fake: FakeLiveTvViewModel) : LiveTvViewModel by fake {
+    override fun focus(title: TitleId, time: Long) {
+        fake.focus(title, time)
+        fake.state.value = fake.state.value.copy(focused = title)
+    }
+
+    fun change(rows: List<GridRow>) {
+        val old = fake.state.value
+        val there = rows.map { it.channel.title }.toSet()
+        val before = old.rows.map { it.channel.title }
+        val at = before.indexOf(old.focused)
+        val closest = if (at < 0) null else (before.drop(at) + before.take(at).reversed()).firstOrNull { it in there }
+        fake.state.value = old.copy(rows = rows, focused = closest ?: rows.firstOrNull()?.channel?.title)
     }
 }
 
 private fun GridRow.numbered(number: Int, name: String = "Channel $number") =
     copy(channel = channel.copy(title = TitleId(number.toLong()), number = number, name = name), programs = emptyList())
+
+/**
+ * [runs] random histories of one list. In each, rows leave and come in a few changes, with Up and Down and only some frames
+ * between them, down to one row or none. After each, the model has the channel of the row with the focus, and still has it after
+ * the next keys. Without a key that is the channel that the model named for the last list.
+ */
+@OptIn(ExperimentalTestApi::class)
+internal fun ComposeUiTest.changeTheListAtRandom(seed: Int, runs: Int) {
+    val random = Random(seed)
+    val models = models("02g")
+    val fake = models.liveTvModel
+    val model = Answering(fake)
+    val row = fake.state.value.rows[0]
+    val all = (1..30).map { row.numbered(it) }
+    fake.state.value = fake.state.value.copy(rows = all, playing = null, focused = null)
+    setContent { Screen(models, model) }
+    waitForIdle()
+    val press = { onRoot().performKeyInput { pressKey(if (random.nextBoolean()) Key.DirectionUp else Key.DirectionDown) } }
+    fun check(where: String) {
+        waitForIdle()
+        val rows = fake.state.value.rows
+        if (rows.isEmpty()) return
+        val focused = onNode(isFocused()).fetchSemanticsNode().config[SemanticsProperties.Text].first().text
+        assertEquals("seed $seed, $where", "Channel ${fake.state.value.focused?.value}", focused)
+    }
+    repeat(runs) { run ->
+        model.change(all)
+        waitForIdle()
+        repeat(random.nextInt(12)) { press() }
+        waitForIdle()
+        mainClock.autoAdvance = false
+        var keys = 0
+        // The channel that the model names for the last list.
+        var named = fake.state.value.focused
+        repeat(1 + random.nextInt(3)) {
+            val rows = fake.state.value.rows
+            val focused = rows.indexOfFirst { it.channel.title == fake.state.value.focused }.coerceAtLeast(0)
+            model.change(
+                when (random.nextInt(6)) {
+                    // A block around the focus, or above it.
+                    0 -> rows.filterIndexed { at, _ -> at !in focused - random.nextInt(12)..focused + random.nextInt(3) }
+                    1 -> rows.filterIndexed { at, _ -> at >= focused + random.nextInt(3) }
+                    2 -> rows.filter { random.nextInt(3) > 0 }
+                    3 -> rows.shuffled(random).take(random.nextInt(2)).ifEmpty { all.shuffled(random).take(random.nextInt(2)) }
+                    4 -> all.filter { random.nextBoolean() }
+                    else -> rows.filterIndexed { at, _ -> at != focused }
+                },
+            )
+            named = fake.state.value.focused
+            repeat(random.nextInt(4)) { mainClock.advanceTimeByFrame() }
+            if (random.nextBoolean() && fake.state.value.rows.isNotEmpty()) { press(); keys++ }
+            repeat(random.nextInt(3)) { mainClock.advanceTimeByFrame() }
+        }
+        mainClock.autoAdvance = true
+        check("run $run after the changes")
+        if (keys == 0 && named != null && fake.state.value.rows.isNotEmpty()) {
+            assertEquals("seed $seed, run $run moved", named, fake.state.value.focused)
+        }
+        repeat(3) {
+            if (fake.state.value.rows.isNotEmpty()) press()
+            check("run $run after a key")
+        }
+    }
+}
 
 @OptIn(ExperimentalTestApi::class)
 class LiveTvScreenTest : ScreenChecks() {
@@ -84,8 +178,39 @@ class LiveTvScreenTest : ScreenChecks() {
         assertEquals(10, model.calls.count { it.startsWith("showMore(true") })
     }
 
+    /** Presses that come while the list still scrolls, as key events to the activity (#328). */
     @Test
-    fun theFocusStartsOnThePlayingChannelAndStaysAtItsPlace() = runComposeUiTest {
+    fun quickPressesOfDownGoOneRowEach() {
+        for (gap in listOf(1, 2, 3, 20)) runAndroidComposeUiTest<ComponentActivity> {
+            // As on a TV, where the row with the focus is scrolled towards the upper third.
+            shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+            val models = models("02g")
+            models.liveTvModel.state.value = many(models.liveTvModel.state.value, 200)
+            setContent { Screen(models) }
+            waitForIdle()
+            mainClock.autoAdvance = false
+            repeat(60) {
+                runOnUiThread {
+                    for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                        checkNotNull(activity).dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_DPAD_DOWN))
+                    }
+                }
+                repeat(gap) { mainClock.advanceTimeByFrame() }
+            }
+            mainClock.autoAdvance = true
+            waitForIdle()
+            assertEquals("$gap frames", "row_61", onNode(isFocused()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag))
+        }
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun theFocusStartsOnThePlayingChannelAndStaysAtItsPlaceOnAndroid8() = theFocusStartsOnThePlayingChannelAndStaysAtItsPlace()
+
+    @Test
+    fun theFocusStartsOnThePlayingChannelAndStaysAtItsPlaceOnAndroid15() = theFocusStartsOnThePlayingChannelAndStaysAtItsPlace()
+
+    private fun theFocusStartsOnThePlayingChannelAndStaysAtItsPlace() = runComposeUiTest {
         val models = models("02g")
         val model = models.liveTvModel
         val state = many(model.state.value, 40)
@@ -93,10 +218,46 @@ class LiveTvScreenTest : ScreenChecks() {
         setContent { Screen(models) }
         waitForIdle()
         onNode(isFocused()).assert(hasText("Channel 20"))
+        val before = model.calls.size
         model.state.value = state.copy(rows = state.rows.filter { it.channel.number != 20 }, playing = TitleId(20))
         waitForIdle()
         onNode(isFocused()).assert(hasText("Channel 21"))
+        // The model hears of no other row, also not of one that the system gave the focus to.
+        assertEquals(listOf("focus(${TitleId(21)}"), model.calls.drop(before).filter { it.startsWith("focus(") }.map { it.substringBefore(',') }.distinct())
     }
+
+    @Test
+    @Config(sdk = [26])
+    fun theOwnersKeysCountAfterRowsAboveTheFocusLeftOnAndroid8() = theOwnersKeysCountAfterRowsAboveTheFocusLeft()
+
+    @Test
+    fun theOwnersKeysCountAfterRowsAboveTheFocusLeftOnAndroid15() = theOwnersKeysCountAfterRowsAboveTheFocusLeft()
+
+    private fun theOwnersKeysCountAfterRowsAboveTheFocusLeft() = runComposeUiTest {
+        val models = models("02g")
+        val fake = models.liveTvModel
+        val model = Answering(fake)
+        val state = many(fake.state.value, 40)
+        fake.state.value = state.copy(playing = TitleId(6), focused = null)
+        setContent { Screen(models, model) }
+        waitForIdle()
+        onNode(isFocused()).assert(hasText("Channel 6"))
+        model.change(state.rows.filter { it.channel.number!! > 11 })
+        waitForIdle()
+        onNode(isFocused()).assert(hasText("Channel 12"))
+        assertEquals(TitleId(12), fake.state.value.focused)
+        onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        onNode(isFocused()).assert(hasText("Channel 13"))
+        assertEquals(TitleId(13), fake.state.value.focused)
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun theModelHasTheFocusedChannelAfterRandomChangesOnAndroid8() = runComposeUiTest { changeTheListAtRandom(seed = 9, runs = 40) }
+
+    @Test
+    fun theModelHasTheFocusedChannelAfterRandomChangesOnAndroid15() = runComposeUiTest { changeTheListAtRandom(seed = 9, runs = 40) }
 
     @Test
     fun eachNumberKeyCallsDigit() = runComposeUiTest {

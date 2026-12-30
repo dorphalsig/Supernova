@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -62,11 +63,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.suprnova.core.R
 import app.suprnova.core.common.Feature
+import app.suprnova.core.common.Tunables
 import app.suprnova.core.playback.Progress
 import app.suprnova.core.playback.TitleState
 import app.suprnova.core.screens.MoviePlayerViewModel
 import app.suprnova.core.screens.PlayerProblem
+import app.suprnova.core.screens.jumpIcon
 import app.suprnova.core.screens.movie
+import app.suprnova.core.screens.numberText
 import app.suprnova.core.screens.placeText
 import app.suprnova.core.screens.problemOf
 import app.suprnova.core.storage.MovieCard
@@ -128,9 +132,13 @@ fun MoviePlayerScreen(model: MoviePlayerViewModel, features: Set<Feature>, onChe
             BackArrow(onBack, Modifier.windowInsetsPadding(controlInsets()).padding(start = 20.dp, top = 4.dp).testTag("back"))
         }
         if (controls || player is TitleState.Loading) player.movie?.let { MovieTitle(it.card) }
-        if (controls) {
-            MainButtons(player, state.progress.canSeek, model)
-            PlaceAndBar(state.progress, dragged, onDrag = { dragged = it }, onSeek = model::seekTo, bottom = if (sideways) 48.dp else 58.dp)
+        if (controls) MainButtons(player, state.progress.canSeek, model)
+        // The picture is black without a track that plays, so that line stays when the controls hide.
+        if (controls || (isOpen && state.progress.pictureNotSupported)) {
+            PlaceAndBar(
+                state.progress, controls, dragged, onDrag = { dragged = it }, onSeek = model::seekTo,
+                bottom = if (sideways) 48.dp else 58.dp,
+            )
         }
     }
 }
@@ -171,9 +179,11 @@ private fun BoxScope.MainButtons(player: TitleState, canSeek: Boolean, model: Mo
         Modifier.align(Alignment.Center).aboveTheMiddle(),
         horizontalArrangement = Arrangement.spacedBy(32.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        val seconds = Tunables.SEEK_STEP.inWholeSeconds.toInt()
         if (canSeek) {
             RoundButton(
-                AppIcons.Rewind, stringResource(R.string.movie_player_jump_back), 56.dp, 28.dp,
+                remember { jumpIcon(seconds.toLong(), forward = false) },
+                pluralStringResource(R.plurals.movie_player_jump_back_seconds, seconds, numberText(seconds)), 56.dp, 28.dp,
                 { model.jump(forward = false, held = false) }, Modifier.testTag("jump_back"),
             )
         }
@@ -183,7 +193,8 @@ private fun BoxScope.MainButtons(player: TitleState, canSeek: Boolean, model: Mo
         )
         if (canSeek) {
             RoundButton(
-                AppIcons.Forward, stringResource(R.string.movie_player_jump_forward), 56.dp, 28.dp,
+                remember { jumpIcon(seconds.toLong(), forward = true) },
+                pluralStringResource(R.plurals.movie_player_jump_forward_seconds, seconds, numberText(seconds)), 56.dp, 28.dp,
                 { model.jump(forward = true, held = false) }, Modifier.testTag("jump_forward"),
             )
         }
@@ -204,14 +215,24 @@ private fun RoundButton(
 }
 
 /**
- * The bar, and below it the place and the length. While a finger drags the bar, both show [dragged], the place under it.
+ * What the stream lacks, the bar, and below it the place and the length. Without [controls] only the line about a picture
+ * that can't play shows. While a finger drags the bar, bar and place show [dragged], the place under it.
  * [bottom] is the least distance from the lower edge, which a higher navigation bar makes larger.
  */
 @Composable
-private fun BoxScope.PlaceAndBar(progress: Progress, dragged: Long?, onDrag: (Long?) -> Unit, onSeek: (Long) -> Unit, bottom: Dp) {
+private fun BoxScope.PlaceAndBar(
+    progress: Progress, controls: Boolean, dragged: Long?, onDrag: (Long?) -> Unit, onSeek: (Long) -> Unit, bottom: Dp,
+) {
     val place = placeText(dragged ?: progress.positionMs)
     val insets = controlInsets().union(WindowInsets(bottom = bottom)).only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
     Column(Modifier.align(Alignment.BottomStart).windowInsetsPadding(insets).padding(start = 24.dp, end = 24.dp, bottom = 8.dp)) {
+        if (progress.pictureNotSupported) {
+            Text(
+                stringResource(R.string.movie_player_no_picture), Modifier.padding(bottom = 8.dp).testTag("no_picture"),
+                style = AppText.Body, color = AppColors.Text,
+            )
+        }
+        if (!controls) return@Column
         if (progress.soundNotSupported) {
             Text(
                 stringResource(R.string.movie_player_no_sound), Modifier.padding(bottom = 8.dp).testTag("no_sound"),
