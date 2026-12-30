@@ -8,6 +8,7 @@ internal fun moviePageViewModelPart(graph: CoreGraph): MoviePageViewModel = Real
     settings = graph.settings,
     movies = graph.movieStore,
     details = graph.detailsStore,
+    history = graph.historyStore,
     api = graph.xcApi,
     connections = graph.connections,
     jobs = graph.jobStore,

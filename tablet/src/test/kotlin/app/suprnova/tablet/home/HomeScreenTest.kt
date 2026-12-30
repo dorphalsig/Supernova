@@ -81,20 +81,15 @@ class HomeScreenTest : ScreenChecks() {
         val withChannels = ExampleStates.homeWithChannels
         val long = withChannels.copy(recent = channels(3, LONG_NAME), favorites = channels(3, LONG_NAME))
         val states = listOf(
+            state("T21", "home", home("T21")),
+            state("P6", "home", home("P6")),
             state("T21b", "home", TOPICS),
             state("T21c", "home_empty", home("T21c")),
             // States without a row in layout.csv: only the checks of every screen run for them.
             state("channels", "home", withChannels, long),
             state("nothing", "home_empty", home("T21c").copy(progress = null)),
         )
-        val failure = runCatching {
-            checkLayout(Device.TABLET, task = null, screens = setOf("home", "home_empty"), states = states)
-        }.exceptionOrNull() ?: return
-        // A long name ends with "…", and no frame of Home shows a channel card, so `layout.csv` has no row for its `may_cut`.
-        // Upright the bar stands where the rail was, and `layout.csv` compares the sideways left edges also upright.
-        val expected = Regex("""in `(recent|favorite)_\d+` is cut off|(600x932|800x1252), .*(distance to the left edge|`menu_\w+`: width)""")
-        val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
-        assertEquals("", faults.joinToString("\n"))
+        checkLayout(Device.TABLET, task = null, screens = setOf("home", "home_empty"), states = states)
     }
 
     /** `AppFrame` with the fakes, brought to the screen and the condition of a row. */
@@ -110,6 +105,7 @@ class HomeScreenTest : ScreenChecks() {
                 row.screen == "home_empty" -> home("T21c")
                 // Topics show only while there is no channel.
                 row.part == "topic_1" || row.part == "loading_progress" -> TOPICS
+                row.part == "continue_1" -> home("T21")
                 else -> ExampleStates.homeWithChannels
             }
         }
@@ -214,17 +210,37 @@ class HomeScreenTest : ScreenChecks() {
         onNodeWithTag("list:movies").performScrollToIndex(3)
         waitForIdle()
         // The favorites are at the top of the page.
-        val page = top("favorite_title")
+        val page = top("favorites_title")
         val row = left("movie_4")
         // Upright, and still too low for all rows, so that the page can keep its place.
         window.size = DpSize(500.dp, 550.dp)
         waitForIdle()
-        assertEquals(page, top("favorite_title"))
+        assertEquals(page, top("favorites_title"))
         // The margin of the screen is the same, and the rail has gone.
         assertEquals(row - 96.dp, left("movie_4"))
         onNodeWithTag("list:home").performScrollToIndex(0)
         waitForIdle()
-        assertEquals(left("favorite_title"), left("recent_5"))
+        assertEquals(left("favorites_title"), left("recent_5"))
+    }
+
+    @Test
+    fun continueWatchingThatArrivesLaterShowsAtTheStartAndDoesNotMoveAScrolledPage() = runComposeUiTest {
+        val some = ExampleStates.homeWithChannels
+        val models = models(some)
+        setContent { Window(960, 400).Show(models) }
+        waitForIdle()
+        val start = top("recent_title")
+        models.homeModel.state.value = some.copy(continueWatching = ExampleStates.inProgress)
+        waitForIdle()
+        assertEquals(start, top("continue_title"))
+        models.homeModel.state.value = some
+        waitForIdle()
+        onNodeWithTag("list:home").performScrollToIndex(1)
+        waitForIdle()
+        val before = top("favorites_title")
+        models.homeModel.state.value = some.copy(continueWatching = ExampleStates.inProgress)
+        waitForIdle()
+        assertEquals(before, top("favorites_title"))
     }
 
     @Test

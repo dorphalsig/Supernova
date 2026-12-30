@@ -43,6 +43,9 @@ class FakeProvider(
     private val reserved = ArrayList<Long>()
     private val catalogRequests = AtomicInteger()
 
+    /** How often the stalled streams were broken off. */
+    private val breaks = AtomicInteger()
+
     @Volatile
     private var closed = false
 
@@ -121,6 +124,15 @@ class FakeProvider(
         val entry = Active(fault, endpoints.toSet(), id, times)
         active.add(0, entry)
         log.info("fault on: $entry")
+    }
+
+    /**
+     * Closes the connection of every live stream and movie that runs with a Stall, in the middle of its answer. With it, a
+     * test chooses the moment: a BreakOff can come before the player shows its first picture.
+     */
+    fun breakOffStalled() {
+        breaks.incrementAndGet()
+        log.info("stalled streams break off")
     }
 
     /** Sets a field of `user_info` in the login check, such as `status` to `Expired`. null sends JSON null. */
@@ -410,6 +422,7 @@ class FakeProvider(
                 reserved.remove(connection)
                 streaming.incrementAndGet()
             }
+            val breaksBefore = breaks.get()
             var counted = true
             try {
                 val part = Media.file("movie.mp4").size / Media.MOVIE_SECONDS
@@ -420,7 +433,7 @@ class FakeProvider(
                     if (at >= faultAt && fault == Fault.Stall) {
                         streaming.decrementAndGet()
                         counted = false
-                        return stall()
+                        return stall(breaksBefore)
                     }
                     sink.write(file, at, minOf(part, file.size - at)).flush()
                     if (at - from >= MOVIE_HEAD_START) Thread.sleep(100)
@@ -433,9 +446,12 @@ class FakeProvider(
         }
     }
 
-    /** Sends nothing more. The caller stops counting the stream first, because a closed one is not noticed here. */
-    private fun stall() {
-        while (!closed) Thread.sleep(100)
+    /**
+     * Sends nothing more, until [breakOffStalled] is called after the stream began with [breaksBefore]. The caller stops
+     * counting the stream first, because a closed one is not noticed here.
+     */
+    private fun stall(breaksBefore: Int) {
+        while (!closed && breaks.get() == breaksBefore) Thread.sleep(100)
     }
 
     /** A live playlist of the last 3 segments. It never ends. */
@@ -466,6 +482,7 @@ class FakeProvider(
                     reserved.remove(connection)
                     streaming.incrementAndGet()
                 }
+                val breaksBefore = breaks.get()
                 var counted = true
                 try {
                     var index = 0L
@@ -474,7 +491,7 @@ class FakeProvider(
                         if (index == HEAD_START && fault == Fault.Stall) {
                             streaming.decrementAndGet()
                             counted = false
-                            return stall()
+                            return stall(breaksBefore)
                         }
                         if (index == Media.SEGMENTS.toLong() && fault == Fault.Truncated) return
                         send(sink, Media.segment(radio, index), paced = index >= HEAD_START)

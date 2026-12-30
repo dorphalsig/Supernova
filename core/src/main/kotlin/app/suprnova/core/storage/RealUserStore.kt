@@ -39,7 +39,7 @@ class RealUserStore(
     override suspend fun addFavorite(profile: ProfileId, title: TitleId): Written<Unit> = write {
         if (dao.favorites(profile.value).any { it.titleId == title.value }) return@write
         val listing = listingOf(title) ?: return@write
-        val entry = save(listing)
+        val entry = dao.save(listing)
         val position = (dao.lastPosition(profile.value) ?: -1) + 1
         dao.saveFavorite(FavoriteRow(profile.value, entry, position))
     }
@@ -74,20 +74,11 @@ class RealUserStore(
             log.info("Watched channel not remembered: its provider ID belongs to a favorite of another channel")
             return@write
         }
-        dao.saveHistory(HistoryRow(profile.value, save(listing), watchedAt = at))
+        dao.saveHistory(HistoryRow(profile.value, dao.save(listing), watchedAt = at))
     }
 
     /** The listing with the lowest number. Null if the title is gone. */
     private suspend fun listingOf(title: TitleId): ListingRow? = titles.listingsOf(title.value).firstOrNull()
-
-    /** Stores [listing] as last seen and returns the ID of its saved entry. */
-    private suspend fun save(listing: ListingRow): Long {
-        val old = dao.savedEntry(listing.accountId, listing.type, listing.providerId)
-            ?: return dao.insertSaved(listing.asSavedEntry())
-        val standIn = old.standInId.takeIf { old.titleId == listing.titleId }
-        dao.updateSaved(listing.asSavedEntry(old.id).copy(standInId = standIn))
-        return old.id
-    }
 
     override fun profile(id: ProfileId): Flow<Profile> =
         database.invalidationTracker.createFlow("profile", "profile_scope").conflate().map { read(id) }.filterNotNull().flowOn(display)

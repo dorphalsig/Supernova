@@ -52,6 +52,9 @@
     <string name="common_minutes">%1$s min</string>
     <string name="common_hours">%1$s h</string>
     <string name="common_hours_minutes">%1$s h %2$s min</string>
+    <!-- The time that is left of a movie, such as 48 min left. -->
+    <string name="common_time_left">%1$s left</string>
+    <string name="common_continue_watching">Continue watching</string>
 
     <!-- common: problems with the provider and the login -->
     <string name="common_provider_not_answering">Your provider isn’t answering</string>
@@ -261,6 +264,11 @@
     <string name="movie_page_cast">With %1$s</string>
     <string name="movie_page_failed">The description could not be loaded.</string>
     <string name="movie_page_gone">This movie is no longer available.</string>
+    <!-- The time that is left, such as 48 min or 1 h 10 min. -->
+    <string name="movie_page_resume">"Resume  ·  %1$s left"</string>
+    <!-- The button of a movie without a length. -->
+    <string name="movie_page_resume_alone">Resume</string>
+    <string name="movie_page_from_start">Start from the beginning</string>
 
     <!-- movie player -->
     <string name="movie_player_jump_back">Jump back</string>

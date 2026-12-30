@@ -43,7 +43,8 @@ interface MoviesViewModel {
 }
 
 /**
- * [continueWatching] stays empty until the story of the places. [hasMore]: [showMore] brings more movies.
+ * [continueWatching] is of all languages, last watched first, and follows each change. It is there before [movies].
+ * [hasMore]: [showMore] brings more movies.
  *
  * [language] is the one of [movies]: a code, "" for the movies without one, null for all. [languages] are those that have a
  * movie, and [own] the user's own among them, best first. There is nothing to choose with fewer than two [languages].

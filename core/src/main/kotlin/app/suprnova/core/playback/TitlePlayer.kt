@@ -5,7 +5,10 @@ import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.PlayableMovie
 import kotlinx.coroutines.flow.StateFlow
 
-/** Plays movies with the same player as [Tuner]. All functions are called on main and return at once. */
+/**
+ * Plays movies with the same player as [Tuner]. All functions are called on main and return at once. It saves the place of the
+ * movie by itself, also after its screen is gone.
+ */
 interface TitlePlayer {
     /** Stops the channel or the movie that plays, and starts [movie] at [fromMs]. The state stays Idle until the movie was read. */
     fun play(filter: Filter, movie: MovieId, fromMs: Long)

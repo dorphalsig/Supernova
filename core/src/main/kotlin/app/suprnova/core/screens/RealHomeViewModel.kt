@@ -19,6 +19,7 @@ import app.suprnova.core.screens.HomeState.Content
 import app.suprnova.core.storage.CatalogStore
 import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
+import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.LiveStore
 import app.suprnova.core.storage.MovieStore
 import app.suprnova.core.storage.OpenList
@@ -56,9 +57,10 @@ private val NO_REGION = listOf(Scope.Country(""))
 private val LISTS = listOf(CatalogPart.CHANNELS to ListType.LIVE, CatalogPart.MOVIES to ListType.MOVIE, CatalogPart.SERIES to ListType.SERIES)
 
 /**
- * The rows of Home: the channels watched last, the favorites, the topics while both are empty, and the newest movies.
+ * The rows of Home: the movies to go on with, the channels watched last, the favorites, the topics while both of these are
+ * empty, and the newest movies.
  *
- * The channel rows follow the database. The movies are read at [open], and again with every step of their first load. Each row
+ * "Continue watching" follows the places. The channel rows follow the database. The movies are read at [open], and again with every step of their first load. Each row
  * reads no more than it shows, so that a large catalog does not slow Home down. Only the topics count the channels of the
  * region, and they are only read while there is no channel to show.
  */
@@ -67,6 +69,7 @@ class RealHomeViewModel(
     private val settings: Settings,
     private val live: LiveStore,
     private val movies: MovieStore,
+    private val history: HistoryStore,
     private val catalog: CatalogStore,
     private val sync: SyncQueue,
     private val users: UserStore,
@@ -78,7 +81,9 @@ class RealHomeViewModel(
     private class Session(val profile: ProfileId, val filter: Filter, val account: AccountId)
 
     private val shown = MutableStateFlow(
-        HomeState(Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), profile = null, progress = null),
+        HomeState(
+            Content.READING, emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), profile = null, progress = null,
+        ),
     )
     private val opens = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     override val state: StateFlow<HomeState> get() = shown
@@ -90,7 +95,8 @@ class RealHomeViewModel(
     /** Opens the player as soon as the tuner has a channel. */
     private var opening: Job? = null
 
-    /** Home shows its rows only when both have been read once, so that no row jumps in above another. */
+    /** Home shows its rows only when all three have been read once, so that no row jumps in above another. */
+    private var placesRead = false
     private var channelsRead = false
     private var moviesRead = false
 
@@ -102,6 +108,7 @@ class RealHomeViewModel(
             session = opened
             shown.update { it.copy(profile = opened.profile) }
             launch { followProgress(opened) }
+            launch { followPlaces(opened) }
             launch { followMovies(opened) }
             followChannels(opened)
         }
@@ -115,6 +122,13 @@ class RealHomeViewModel(
             return null
         }
         return Session(profile, gate.filter(profile), account)
+    }
+
+    // Continue watching
+
+    private suspend fun followPlaces(session: Session) = history.continueWatching(session.filter, session.account).collect { rows ->
+        placesRead = true
+        show { it.copy(continueWatching = rows) }
     }
 
     // Channels
@@ -189,10 +203,11 @@ class RealHomeViewModel(
     /** Changes the rows and says what they add up to. */
     private fun show(change: (HomeState) -> HomeState) = shown.update {
         val next = change(it)
-        val isEmpty = next.recent.isEmpty() && next.favorites.isEmpty() && next.topics.isEmpty() && next.movies.isEmpty()
+        val isEmpty = next.continueWatching.isEmpty() && next.recent.isEmpty() && next.favorites.isEmpty() &&
+            next.topics.isEmpty() && next.movies.isEmpty()
         next.copy(
             content = when {
-                !channelsRead || !moviesRead -> Content.READING
+                !placesRead || !channelsRead || !moviesRead -> Content.READING
                 isEmpty -> Content.NONE
                 else -> Content.ROWS
             },

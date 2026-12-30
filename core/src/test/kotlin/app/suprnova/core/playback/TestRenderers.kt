@@ -36,6 +36,9 @@ internal class TestRenderers : RenderersFactory {
     /** The decoder fails at its first sample. */
     @Volatile var broken = false
 
+    /** How long the decoder needs for its first picture or sound, on the clock of the player. */
+    @Volatile var firstTakesMs = 0L
+
     /** Only the video decoder fails. */
     @Volatile var brokenPicture = false
 
@@ -62,6 +65,7 @@ internal class TestRenderers : RenderersFactory {
         private val sample = DecoderInputBuffer(DecoderInputBuffer.BUFFER_REPLACEMENT_MODE_NORMAL)
         private var format: Format? = null
         private var first = true
+        private var enabledAtMs = 0L
         private var readUntilUs = Long.MIN_VALUE
 
         /** The buffer is empty. Only then does the player report that a stream broke off. */
@@ -81,6 +85,7 @@ internal class TestRenderers : RenderersFactory {
 
         override fun onEnabled(joining: Boolean, mayRenderStartOfStream: Boolean) {
             first = true
+            enabledAtMs = clock.elapsedRealtime()
             readUntilUs = Long.MIN_VALUE
             counters = DecoderCounters()
             video?.enabled(counters)
@@ -97,6 +102,7 @@ internal class TestRenderers : RenderersFactory {
 
         override fun render(positionUs: Long, elapsedRealtimeUs: Long) {
             starved = false
+            if (first && clock.elapsedRealtime() - enabledAtMs < firstTakesMs) return
             while (readUntilUs <= positionUs) {
                 sample.clear()
                 when (readSource(holder, sample, 0)) {

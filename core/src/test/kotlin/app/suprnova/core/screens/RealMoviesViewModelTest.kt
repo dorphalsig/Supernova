@@ -16,6 +16,7 @@ import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeCatalogStore
 import app.suprnova.core.parts.FakeDeviceFacts
 import app.suprnova.core.parts.FakeGate
+import app.suprnova.core.parts.FakeHistoryStore
 import app.suprnova.core.parts.FakeJobStore
 import app.suprnova.core.parts.FakeSyncQueue
 import app.suprnova.core.parts.FakeUserStore
@@ -25,7 +26,9 @@ import app.suprnova.core.storage.DueStep
 import app.suprnova.core.storage.JobState
 import app.suprnova.core.storage.ListState
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieInProgress
 import app.suprnova.core.storage.MovieKey
+import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.MovieRows
 import app.suprnova.core.storage.MovieStore
 import app.suprnova.core.storage.Profile
@@ -56,6 +59,7 @@ class RealMoviesViewModelTest {
     private val status = MutableStateFlow(status(PartState.Waiting))
     private val jobs = MutableStateFlow(emptyList<JobState>())
     private val main = StandardTestDispatcher()
+    private val inProgress = MutableStateFlow(emptyList<MovieInProgress>())
     private val owner = Profile(ProfileId(2), ProfileType.OWNER, "", 0, false, null, null, null, null, null, null, emptyList())
 
     @Before fun prepare() {
@@ -65,6 +69,7 @@ class RealMoviesViewModelTest {
         calls.set("filter", Filter(ProfileId(2), showsAdult = false, kidsOnly = false, ageLimit = null))
         calls.set("status", status)
         calls.set("jobs", jobs)
+        calls.set("continueWatching", inProgress)
         calls.set("saveMovieLanguage", Written.Ok(Unit))
         stored(choice = null)
         deviceSpeaks("en")
@@ -121,7 +126,7 @@ class RealMoviesViewModelTest {
     }
 
     private fun newModel() = RealMoviesViewModel(
-        FakeGate(calls), settings, movies, FakeCatalogStore(calls), FakeJobStore(calls), FakeSyncQueue(calls), FakeUserStore(calls),
+        FakeGate(calls), settings, movies, FakeHistoryStore(calls), FakeCatalogStore(calls), FakeJobStore(calls), FakeSyncQueue(calls), FakeUserStore(calls),
         RealMovieLanguages(), FakeDeviceFacts(calls),
     )
 
@@ -382,5 +387,23 @@ class RealMoviesViewModelTest {
         testScheduler.advanceUntilIdle()
         assertEquals(100, it.state.value.movies.size)
         assertEquals(60, opened(it).movies.size)
+    }
+
+    @Test fun continueWatchingIsThereBeforeTheMoviesAndFollowsThePlaces() = model { model ->
+        movies.count = 3
+        listIsRead(true)
+        inProgress.value = listOf(MovieInProgress(movies.card(2), Place(90_000, 0)))
+        val gate = CompletableDeferred<Unit>()
+        movies.gate = gate
+        assertEquals(inProgress.value, opened(model).continueWatching)
+        assertEquals(Content.READING, model.state.value.content)
+        gate.complete(Unit)
+        testScheduler.advanceUntilIdle()
+        assertEquals(inProgress.value, model.state.value.continueWatching)
+        // After watching another movie, without a new open.
+        inProgress.value = listOf(MovieInProgress(movies.card(1), Place(120_000, 0))) + inProgress.value
+        testScheduler.advanceUntilIdle()
+        assertEquals(listOf(1L, 2L), model.state.value.continueWatching.map { it.card.movie.value })
+        assertEquals("the wall stands still", 1, movies.reads)
     }
 }
