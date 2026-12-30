@@ -47,6 +47,7 @@ import app.suprnova.core.xc.StreamAddress
 import app.suprnova.core.xc.XcApi
 import app.suprnova.fakeprovider.FakeProvider
 import java.net.ConnectException
+import java.net.SocketException
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -59,6 +60,11 @@ import okhttp3.ConnectionPool
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.asResponseBody
+import okio.Buffer
+import okio.ForwardingSource
+import okio.buffer
 import org.junit.Assert.fail
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.ShadowSystemClock
@@ -88,6 +94,9 @@ internal class TunerRig(
 
     /** Runs before each request of a stream, on the thread that loads. */
     @Volatile var beforeRequest: () -> Unit = {}
+
+    /** Each stream loses its connection after so many bytes, as when a server resets it. null: none does. */
+    @Volatile var resetAfter: Long? = null
 
     /** The channels by title. A title that is missing is gone. */
     val channels = sortedMapOf<Long, PlayableChannel>()
@@ -123,7 +132,7 @@ internal class TunerRig(
             beforeRequest()
             chain.proceed(chain.request()).also {
                 if (refuseRedirects && it.priorResponse != null) throw HostRefusedException(HostRefusedException.Reason.HOME_NETWORK)
-            }
+            }.let { answer -> resetAfter?.let { answer.resetAfter(it) } ?: answer }
         }.build()
 
     val servers = TestServers(serverList, client)
@@ -226,6 +235,17 @@ internal class TunerRig(
 
     /** How often the provider was asked for the stream of a listing. */
     fun tries(providerId: Long) = provider.requests.count { it.startsWith("live/$providerId.") }
+
+    private fun Response.resetAfter(bytes: Long): Response {
+        val source = object : ForwardingSource(body.source()) {
+            private var left = bytes
+            override fun read(sink: Buffer, byteCount: Long): Long {
+                if (left == 0L) throw SocketException("Connection reset")
+                return super.read(sink, minOf(left, byteCount)).also { if (it > 0) left -= it }
+            }
+        }
+        return newBuilder().body(source.buffer().asResponseBody(body.contentType(), body.contentLength())).build()
+    }
 
     override fun close() {
         movies.stop()
