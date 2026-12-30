@@ -45,10 +45,10 @@ class ContinueWatchingTest : TvAppTest() {
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         waitForResume()
         val again = playedMovie()
-        val drop = again.breakTheStream(parts.scope)
+        again.holdTheStream()
         press(KeyEvent.KEYCODE_DPAD_CENTER)
         again.waitForResumeAt(saved)
-        drop()
+        again.breakOffAndGoOn(parts.scope)
 
         // Without a new start of the app, the page and Home know the new place.
         press(KeyEvent.KEYCODE_BACK)

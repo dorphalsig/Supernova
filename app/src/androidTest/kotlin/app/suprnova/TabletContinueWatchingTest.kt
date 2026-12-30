@@ -44,10 +44,10 @@ class TabletContinueWatchingTest : TabletAppTest() {
         tap(cardToGoOnWith(title))
         waitFor("Resume", LONG) { resume()() != null }
         val again = playedMovie()
-        val drop = again.breakTheStream(graph.scope)
+        again.holdTheStream()
         tap(resume())
         again.waitForResumeAt(saved)
-        drop()
+        again.breakOffAndGoOn(graph.scope)
 
         // Without a new start of the app, the page and Home know the new place.
         press(KeyEvent.KEYCODE_BACK)

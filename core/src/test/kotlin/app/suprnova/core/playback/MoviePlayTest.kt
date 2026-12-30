@@ -298,6 +298,19 @@ class MoviePlayTest {
         assertEquals("one request for each start", listOf(0L, 0L), requests())
     }
 
+    /** Until its first picture, a player takes a broken connection for a failed start. So the break has to come later. */
+    @Test fun aMovieThatWasResumedBreaksOffWhileItPlaysAndGoesOnAtItsPlace() {
+        rig.renderers.firstTakesMs = 500
+        rig.provider.fail(Fault.Stall, Endpoint.STREAM)
+        play(300_000)
+        rig.provider.reset()
+        rig.provider.breakOffStalled()
+        untilReconnecting()
+        assertTrue("the buffer was played first: $place", place in 315_000..325_000)
+        assertGoesOnHere()
+        assertEquals(listOf(1), attempts())
+    }
+
     @Test fun aDropAfterAJumpGoesOnBehindTheJump() {
         play()
         rig.provider.fail(Fault.BreakOff, Endpoint.STREAM, times = 1)

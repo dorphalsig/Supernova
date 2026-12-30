@@ -45,25 +45,32 @@ internal class PlayedMovie(
     }
 
     /**
-     * From now on the provider breaks off each stream of the movie after 20 seconds of it, until the movie reconnects. So
-     * call this before the movie starts. The returned step waits for the drop and then for the movie at the same place.
+     * From now on the provider sends 20 seconds of the movie from the asked place and then holds the connection. So the
+     * movie starts, and [breakOffAndGoOn] can break the stream off while it plays. Call this before the movie starts.
      */
-    fun breakTheStream(scope: CoroutineScope): () -> Unit {
-        provider.fail(Fault.BreakOff, Endpoint.STREAM)
+    fun holdTheStream() = provider.fail(Fault.Stall, Endpoint.STREAM)
+
+    /**
+     * After [holdTheStream] and the first picture: the provider breaks the stream off. The movie plays what it has, and
+     * then it goes on at the same place with a new stream.
+     */
+    fun breakOffAndGoOn(scope: CoroutineScope) {
         val drop = AtomicReference<Pair<Long, Long>>()
-        // On the main thread and at once, so that no short state is missed.
+        // On the main thread, so that the place is read before the movie goes on.
         val following = scope.launch(Dispatchers.Main) {
             player.state.first { it is TitleState.Reconnecting }
             drop.set(place to SystemClock.uptimeMillis())
-            provider.reset()
         }
-        return {
-            waitFor("the movie to reconnect") { drop.get() != null }
-            following.cancel()
-            val (dropped, at) = drop.get()
-            movesOn()
-            assertIsAt(dropped, at)
-        }
+        // The next stream is whole again.
+        provider.reset()
+        val before = place
+        provider.breakOffStalled()
+        waitFor("the movie to reconnect") { drop.get() != null }
+        following.cancel()
+        val (dropped, at) = drop.get()
+        assertTrue("The movie went back from $before to $dropped", dropped >= before)
+        movesOn()
+        assertIsAt(dropped, at)
     }
 
     fun waitForPicture() {
