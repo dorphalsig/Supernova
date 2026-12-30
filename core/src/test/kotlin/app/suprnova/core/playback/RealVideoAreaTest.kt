@@ -51,6 +51,8 @@ class RealVideoAreaTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
         val second = SurfaceView(compose.activity)
         checkNotNull(holder.player).setVideoSurfaceView(second)
+        compose.waitForIdle()
+        assertSame("The hidden activity took the player", second, given.last())
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitForIdle()
         assertSame(views().filterIsInstance<SurfaceView>().single(), given.last())

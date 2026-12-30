@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -30,9 +31,14 @@ class RealVideoArea(private val holder: PlayerHolder) : VideoArea {
         Box((if (holder.keepScreenOn) modifier.keepScreenOn() else modifier).background(Color.Black)) {
             // While this activity was not visible, another one can have taken the player to its own surface. The player keeps
             // that one even after the other activity is closed. A new surface after each absence gets the player back.
-            var absences by remember { mutableIntStateOf(0) }
-            LifecycleStartEffect(Unit) { onStopOrDispose { absences++ } }
-            key(absences) { ContentFrame(holder.player, Modifier.fillMaxSize()) }
+            // It is made when this one shows, not when it hides: then it would take the player from the other activity.
+            var returns by remember { mutableIntStateOf(0) }
+            var wasHidden by remember { mutableStateOf(false) }
+            LifecycleStartEffect(Unit) {
+                if (wasHidden) returns++
+                onStopOrDispose { wasHidden = true }
+            }
+            key(returns) { ContentFrame(holder.player, Modifier.fillMaxSize()) }
         }
     }
 }
