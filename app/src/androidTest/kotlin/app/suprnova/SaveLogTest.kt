@@ -87,7 +87,7 @@ class SaveLogTest : TabletAppTest() {
             "$stream: the video is ", "$stream: first picture reported", "$stream: the player stops", " released",
         )) assertTrue("\"$line\" is missing", line in log)
         assertTrue("the surface has no size in the log", Regex("""view \d+: surface is \d+x\d+""").containsMatchIn(log))
-        assertFalse("a name of a decoder is missing", "[String removed] started" in log)
+        assertFalse("a name of a decoder is missing", "video decoder [String removed]" in log)
         for (private in listOf("://", FakeProvider.PASSWORD, FakeProvider.USER, title)) assertFalse("$private is in the log", private in log)
     }
 }
