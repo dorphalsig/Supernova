@@ -3,6 +3,7 @@ package app.suprnova.core.graph
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.RealMovieGenres
 import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.images.RealBackdrop
@@ -35,6 +36,7 @@ class MoviePartsTest {
     fun theGraphGivesTheRealParts() {
         assertTrue(graph.movieTitles is RealMovieTitles)
         assertTrue(graph.movieLanguages is RealMovieLanguages)
+        assertTrue(graph.movieGenres is RealMovieGenres)
         assertTrue(graph.movieStore is RealMovieStore)
         assertTrue(graph.moviesViewModel() is RealMoviesViewModel)
         assertTrue(graph.moviePageViewModel() is RealMoviePageViewModel)

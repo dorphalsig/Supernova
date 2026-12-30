@@ -1,5 +1,6 @@
 package app.suprnova.core.screens
 
+import app.suprnova.core.catalog.Genre
 import app.suprnova.core.catalog.MovieName
 import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.common.AccountId
@@ -8,10 +9,10 @@ import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.PosterSource
 import app.suprnova.core.common.ProfileId
 import app.suprnova.core.common.ProfileType
-import app.suprnova.core.common.Written
 import app.suprnova.core.common.SettingName
 import app.suprnova.core.common.SyncProblem
 import app.suprnova.core.common.SyncStep
+import app.suprnova.core.common.Written
 import app.suprnova.core.parts.Calls
 import app.suprnova.core.parts.FakeCatalogStore
 import app.suprnova.core.parts.FakeDeviceFacts
@@ -28,9 +29,9 @@ import app.suprnova.core.storage.ListState
 import app.suprnova.core.storage.MovieCard
 import app.suprnova.core.storage.MovieInProgress
 import app.suprnova.core.storage.MovieKey
-import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.MovieRows
 import app.suprnova.core.storage.MovieStore
+import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.Profile
 import app.suprnova.core.sync.CatalogPart
 import app.suprnova.core.sync.CatalogStatus
@@ -102,6 +103,10 @@ class RealMoviesViewModelTest {
             val next = page.lastOrNull()?.takeIf { wanted.size > limit }?.let { MovieKey(it.movie.value, it.movie.value) }
             return MovieRows(page, next)
         }
+
+        override suspend fun newestOf(
+            filter: Filter, account: AccountId, language: String?, genre: Genre, after: MovieKey?, limit: Int,
+        ): MovieRows = error("The wall has no genres yet")
 
         override suspend fun languages(filter: Filter, account: AccountId) = (1L..count).map(languageOf).distinct()
 

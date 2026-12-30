@@ -154,12 +154,24 @@ CREATE TABLE listing (
   rating REAL,
   genre TEXT,
   extension TEXT,
-  language TEXT NOT NULL DEFAULT ''
+  language TEXT NOT NULL DEFAULT '',
+  genres INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX index_listing_account_id_type_provider_id ON listing(account_id, type, provider_id);
 CREATE INDEX index_listing_title_id ON listing(title_id);
 CREATE INDEX index_listing_account_id_type_added_id ON listing(account_id, type, added, id);
 CREATE INDEX index_listing_account_id_type_language_added_id ON listing(account_id, type, language, added, id);
+CREATE TABLE movie_genre (
+  listing_id INTEGER NOT NULL REFERENCES listing(id) ON DELETE CASCADE,
+  genre INTEGER NOT NULL,
+  account_id INTEGER NOT NULL,
+  language TEXT NOT NULL,
+  added INTEGER NOT NULL,
+  PRIMARY KEY (listing_id, genre)
+);
+CREATE INDEX index_movie_genre_account_id_genre_added_listing_id ON movie_genre(account_id, genre, added, listing_id);
+CREATE INDEX index_movie_genre_account_id_genre_language_added_listing_id ON movie_genre(account_id, genre, language, added, listing_id);
+
 CREATE TABLE movie_details (
   listing_id INTEGER PRIMARY KEY NOT NULL REFERENCES listing(id) ON DELETE CASCADE,
   asked_at INTEGER NOT NULL,

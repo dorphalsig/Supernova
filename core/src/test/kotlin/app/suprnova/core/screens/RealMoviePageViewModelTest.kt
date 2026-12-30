@@ -99,6 +99,10 @@ class RealMoviePageViewModelTest {
         override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = there?.card
         override suspend fun newest(filter: Filter, account: AccountId, language: String?, after: app.suprnova.core.storage.MovieKey?, limit: Int) =
             error("The page lists nothing")
+        override suspend fun newestOf(
+            filter: Filter, account: AccountId, language: String?, genre: app.suprnova.core.catalog.Genre,
+            after: app.suprnova.core.storage.MovieKey?, limit: Int,
+        ) = error("The page lists nothing")
         override suspend fun languages(filter: Filter, account: AccountId) = error("The page lists nothing")
     }
 

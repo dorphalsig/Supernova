@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.room3.useWriterConnection
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.RealMovieGenres
 import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.common.ProfileId
@@ -87,7 +88,7 @@ class HomeSpeedTest {
             FakeGate(calls), settings, RealLiveStore(database, Dispatchers.Default) { ZoneId.of("UTC") },
             RealMovieStore(database, RealMovieTitles(), Dispatchers.Default),
             RealHistoryStore(database, FakeCleanup(calls), RealMovieTitles(), Dispatchers.Default),
-            RealCatalogStore(database, FakeCleanup(calls), RealMovieTitles(), RealMovieLanguages(), Dispatchers.Default) { 1 },
+            RealCatalogStore(database, FakeCleanup(calls), RealMovieTitles(), RealMovieLanguages(), RealMovieGenres(), Dispatchers.Default) { 1 },
             FakeSyncQueue(calls), RealUserStore(database, FakeCleanup(calls), Dispatchers.Default), RealMovieLanguages(),
             FakeDeviceFacts(calls), FakeTuner(calls), { LargeCatalog.NOW },
         )

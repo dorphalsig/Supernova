@@ -230,6 +230,28 @@ data class ListingRow(
     val extension: String? = null,
     /** The language of a movie. Empty until the story of the languages fills it. */
     @ColumnInfo(defaultValue = "''") val language: String = "",
+    /** The genres of a movie, the bit `1 shl number` for each. */
+    @ColumnInfo(defaultValue = "0") val genres: Int = 0,
+)
+
+/** One genre of a movie, with the language and the time of its listing, for the rows of the genres. */
+@Entity(
+    tableName = "movie_genre",
+    primaryKeys = ["listing_id", "genre"],
+    foreignKeys = [
+        ForeignKey(entity = ListingRow::class, parentColumns = ["id"], childColumns = ["listing_id"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [
+        Index(value = ["account_id", "genre", "added", "listing_id"]),
+        Index(value = ["account_id", "genre", "language", "added", "listing_id"]),
+    ],
+)
+data class MovieGenreRow(
+    @ColumnInfo(name = "listing_id") val listingId: Long,
+    val genre: Int,
+    @ColumnInfo(name = "account_id") val accountId: Long,
+    val language: String,
+    val added: Long,
 )
 
 @Entity(

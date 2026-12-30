@@ -49,6 +49,12 @@ interface CatalogDao {
     @Query("DELETE FROM movie_details WHERE listing_id IN (:listings)")
     suspend fun deleteDetails(listings: List<Long>)
 
+    @Query("DELETE FROM movie_genre WHERE listing_id IN (:listings)")
+    suspend fun deleteGenres(listings: List<Long>)
+
+    @Insert
+    suspend fun insertGenres(genres: List<MovieGenreRow>)
+
     @Query("SELECT EXISTS(SELECT 1 FROM listing WHERE account_id = :account AND type = :type)")
     suspend fun hasListings(account: Long, type: Int): Boolean
 

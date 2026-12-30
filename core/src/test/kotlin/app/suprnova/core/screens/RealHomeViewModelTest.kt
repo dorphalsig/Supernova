@@ -2,6 +2,7 @@ package app.suprnova.core.screens
 
 import androidx.lifecycle.viewModelScope
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.RealMovieGenres
 import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.catalog.sortedChannel
@@ -76,7 +77,7 @@ class RealHomeViewModelTest {
     private val account = data.account
     private val users = RealUserStore(data.database, FakeCleanup(calls), Dispatchers.Default)
     private val live = RealLiveStore(data.database, Dispatchers.Default) { ZoneId.of("UTC") }
-    private val catalog = RealCatalogStore(data.database, FakeCleanup(calls), RealMovieTitles(), RealMovieLanguages(), Dispatchers.Default) { 1 }
+    private val catalog = RealCatalogStore(data.database, FakeCleanup(calls), RealMovieTitles(), RealMovieLanguages(), RealMovieGenres(), Dispatchers.Default) { 1 }
     private val movies = RealMovieStore(data.database, RealMovieTitles(), Dispatchers.Default)
     private val settings = SettingsInMemory(calls)
     private val places = RealHistoryStore(data.database, FakeCleanup(Calls().apply { set("freeSpace", false) }), RealMovieTitles(), Dispatchers.Default)

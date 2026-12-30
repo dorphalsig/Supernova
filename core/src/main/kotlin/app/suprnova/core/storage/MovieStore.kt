@@ -1,5 +1,6 @@
 package app.suprnova.core.storage
 
+import app.suprnova.core.catalog.Genre
 import app.suprnova.core.catalog.MovieName
 import app.suprnova.core.catalog.MovieTitles
 import app.suprnova.core.common.AccountId
@@ -15,9 +16,12 @@ private val EXTENSION = Regex("[a-z0-9]{1,5}")
 interface MovieStore {
     /**
      * One page, newest first. [language] is a code, "" for the movies without one, null for all. [after] is the key of the
-     * page before it, null for the first page.
+     * page before it, null for the first page. A movie whose only genre is SPORTS is not in it.
      */
     suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows
+
+    /** As [newest], the movies of one genre. */
+    suspend fun newestOf(filter: Filter, account: AccountId, language: String?, genre: Genre, after: MovieKey?, limit: Int): MovieRows
 
     /** The languages that have at least one visible movie, "" among them if a movie has none. In no order. */
     suspend fun languages(filter: Filter, account: AccountId): List<String>
@@ -53,19 +57,34 @@ class RealMovieStore(
 ) : MovieStore {
     private val dao = database.movieDao()
 
-    override suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows = withContext(display) {
-        val added = after?.added ?: Long.MAX_VALUE
-        val last = after?.movie ?: Long.MAX_VALUE
-        // One more than asked tells whether there is a next page.
-        val rows = if (language == null) {
-            dao.newest(account.value, added, last, filter.showsAdult, limit + 1)
-        } else {
-            dao.newestOfLanguage(account.value, language, added, last, filter.showsAdult, limit + 1)
+    override suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows =
+        page(after, limit) { added, last, count ->
+            if (language == null) {
+                dao.newest(account.value, added, last, filter.showsAdult, count)
+            } else {
+                dao.newestOfLanguage(account.value, language, added, last, filter.showsAdult, count)
+            }
         }
-        val page = rows.take(limit)
-        val next = page.lastOrNull()?.takeIf { rows.size > limit }?.let { MovieKey(it.added, it.id) }
-        MovieRows(page.map { it.card(titles) }, next)
+
+    override suspend fun newestOf(
+        filter: Filter, account: AccountId, language: String?, genre: Genre, after: MovieKey?, limit: Int,
+    ): MovieRows = page(after, limit) { added, last, count ->
+        if (language == null) {
+            dao.newestOfGenre(account.value, genre.number, added, last, filter.showsAdult, count)
+        } else {
+            dao.newestOfGenreAndLanguage(account.value, genre.number, language, added, last, filter.showsAdult, count)
+        }
     }
+
+    /** The page after [after] of what [read] gives before the key (added, movie), newest first. */
+    private suspend fun page(after: MovieKey?, limit: Int, read: suspend (Long, Long, Int) -> List<StoredMovie>): MovieRows =
+        withContext(display) {
+            // One more than asked tells whether there is a next page.
+            val rows = read(after?.added ?: Long.MAX_VALUE, after?.movie ?: Long.MAX_VALUE, limit + 1)
+            val page = rows.take(limit)
+            val next = page.lastOrNull()?.takeIf { rows.size > limit }?.let { MovieKey(it.added, it.id) }
+            MovieRows(page.map { it.card(titles) }, next)
+        }
 
     override suspend fun languages(filter: Filter, account: AccountId): List<String> = withContext(display) {
         dao.languages(account.value, filter.showsAdult)

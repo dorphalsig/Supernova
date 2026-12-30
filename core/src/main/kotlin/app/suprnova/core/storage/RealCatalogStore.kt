@@ -1,5 +1,7 @@
 package app.suprnova.core.storage
 
+import app.suprnova.core.catalog.Genre
+import app.suprnova.core.catalog.MovieGenres
 import app.suprnova.core.catalog.MovieLanguages
 import app.suprnova.core.catalog.MovieTitles
 import app.suprnova.core.common.AccountId
@@ -14,6 +16,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.slf4j.LoggerFactory
+
+/** `listing.genres`: one bit for each genre. */
+internal fun bitsOf(genres: Set<Genre>): Int = genres.fold(0) { bits, genre -> bits or (1 shl genre.number) }
 
 /**
  * Stores the provider's lists. It writes only what differs from the stored rows, and an entry leaves only after two finished
@@ -30,6 +35,7 @@ class RealCatalogStore(
     private val cleanup: Cleanup,
     private val titles: MovieTitles,
     private val languages: MovieLanguages,
+    private val genres: MovieGenres,
     private val store: CoroutineDispatcher,
     private val now: () -> Long,
 ) : CatalogStore {
@@ -98,15 +104,21 @@ class RealCatalogStore(
         val ids = HashMap<Long, Long>()
         val outdated = mutableListOf<Long>()
         val new = mutableListOf<ListingRow>()
+        // The movies that are written and were stored before. Their genres are written new.
+        val rewritten = mutableListOf<Pair<Long, ListingRow>>()
         for (entry in group) {
             val old = stored[entry.id]
             val language = if (type == ListType.MOVIE) languageOf(entry, categoryNames) else MovieLanguages.NOT_STATED
-            val row = rowOf(account, type, entry, old).copy(language = language)
+            val bits = if (type == ListType.MOVIE) genresOf(entry, categoryNames) else 0
+            val row = rowOf(account, type, entry, old).copy(language = language, genres = bits)
             if (old == null) {
                 new += row
             } else {
-                // The same fingerprint is the same entry (DEC-17). The language also counts, because the category or the rules may be new.
-                if (old.fingerprint != entry.fingerprint || old.language != language) changed += row
+                // The same fingerprint is the same entry (DEC-17). Language and genres also count, because the category or the rules may be new.
+                if (old.fingerprint != entry.fingerprint || old.language != language || old.genres != bits) {
+                    changed += row
+                    if (type == ListType.MOVIE) rewritten += old.id to row
+                }
                 if (type == ListType.MOVIE && old.fingerprint != entry.fingerprint) outdated += old.id
                 ids[entry.id] = old.id
             }
@@ -115,6 +127,9 @@ class RealCatalogStore(
         dao.insertListings(new).forEachIndexed { index, id -> ids[new[index].providerId] = id }
         dao.updateListings(changed)
         dao.deleteDetails(outdated)
+        dao.deleteGenres(rewritten.map { it.first })
+        val written = rewritten + if (type == ListType.MOVIE) new.map { ids.getValue(it.providerId) to it } else emptyList()
+        dao.insertGenres(written.flatMap { (id, row) -> genreRows(id, row) })
         val relinked = saveLinks(account, type, group, ids, categories)
         saveHosts(account, group.filter { stored[it.id]?.picture != it.picture })
 
@@ -129,11 +144,23 @@ class RealCatalogStore(
         return SaveCount(new.size, differs.size, group.size - new.size - differs.size)
     }
 
-    /** By the mark of the name and the name of the first category. A category that only the entry names has its ID as its name. */
-    private fun languageOf(entry: ProviderEntry, categoryNames: Map<String, String>): String {
+    /** By the mark of the name and the name of the first category. */
+    private fun languageOf(entry: ProviderEntry, categoryNames: Map<String, String>): String =
+        languages.of(titles.cut(entry.name).mark, categoryOf(entry, categoryNames))
+
+    /** The bits of the genres that the name of the first category gives. */
+    private fun genresOf(entry: ProviderEntry, categoryNames: Map<String, String>): Int =
+        bitsOf(genres.of(categoryOf(entry, categoryNames)))
+
+    /** The name of the first category. A category that only the entry names has its ID as its name. */
+    private fun categoryOf(entry: ProviderEntry, categoryNames: Map<String, String>): String {
         val category = entry.categories.firstOrNull().orEmpty()
-        return languages.of(titles.cut(entry.name).mark, categoryNames[category] ?: category)
+        return categoryNames[category] ?: category
     }
+
+    private fun genreRows(id: Long, row: ListingRow): List<MovieGenreRow> =
+        Genre.entries.filter { row.genres and (1 shl it.number) != 0 }
+            .map { MovieGenreRow(id, it.number, row.accountId, row.language, row.added ?: 0) }
 
     /** The columns that the sorting fills stay. Only the two names start again as the raw name (T29 cleans them). */
     private fun rowOf(account: Long, type: ListType, entry: ProviderEntry, old: ListingRow?): ListingRow {

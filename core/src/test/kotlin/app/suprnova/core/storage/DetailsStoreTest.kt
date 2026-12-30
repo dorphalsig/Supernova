@@ -2,6 +2,7 @@ package app.suprnova.core.storage
 
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.RealMovieGenres
 import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.common.AccountId
@@ -45,7 +46,7 @@ import org.junit.runner.RunWith
 class DetailsStoreTest {
     private val data = ChannelData()
     private val cleanup = FakeCleanup(Calls().apply { set("freeSpace", false) })
-    private val catalog = RealCatalogStore(data.database, cleanup, RealMovieTitles(), RealMovieLanguages(), Dispatchers.Default) { 0 }
+    private val catalog = RealCatalogStore(data.database, cleanup, RealMovieTitles(), RealMovieLanguages(), RealMovieGenres(), Dispatchers.Default) { 0 }
     private var store = storeOn(data.database)
     private val account = AccountId(1)
     private val details = MovieDetails("plot", "cast", "genre", 1999, 7.5, 5400, "https://a.example/p", "https://a.example/b", "mkv")

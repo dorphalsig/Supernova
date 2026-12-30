@@ -3,6 +3,7 @@ package app.suprnova.core.storage
 import androidx.room3.useWriterConnection
 import androidx.room3.withWriteTransaction
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.suprnova.core.catalog.RealMovieGenres
 import app.suprnova.core.catalog.RealMovieLanguages
 import app.suprnova.core.catalog.RealMovieTitles
 import app.suprnova.core.common.AccountId
@@ -34,7 +35,7 @@ class CatalogStoreTest {
         override suspend fun weekly(): Written<Unit> = Written.Ok(Unit)
         override suspend fun freeSpace() = false
     }
-    private val catalog = RealCatalogStore(data.database, cleanup, RealMovieTitles(), RealMovieLanguages(), Dispatchers.Default) { time }
+    private val catalog = RealCatalogStore(data.database, cleanup, RealMovieTitles(), RealMovieLanguages(), RealMovieGenres(), Dispatchers.Default) { time }
     private val account = AccountId(1)
 
     @Before
