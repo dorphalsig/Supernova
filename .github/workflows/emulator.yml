@@ -17,7 +17,7 @@ on:
       android:
         description: 'Only this Android version'
         type: choice
-        options: [all, '26', '36']
+        options: [all, '26', '36', '30, 34, 36', '30', '34']
         default: all
       update-from:
         description: 'Update test instead: this commit is installed and set up, then the app of this branch over it (Android 36)'

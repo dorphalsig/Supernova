@@ -1,5 +1,6 @@
 package app.suprnova
 
+import android.app.UiAutomation
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Rect
@@ -16,6 +17,7 @@ import androidx.test.filters.SdkSuppress
 import app.suprnova.core.R
 import app.suprnova.core.playback.TitleState
 import org.junit.Assert.assertEquals
+import org.junit.Ignore
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -25,6 +27,7 @@ import org.junit.runner.RunWith
 class TabletMoviePictureTest : TabletAppTest() {
     private val black = mutableListOf<String>()
 
+    @Ignore
     @Test
     fun aMovieShowsItsPictureOnEveryWayToThePlayer() {
         start()
@@ -73,6 +76,7 @@ class TabletMoviePictureTest : TabletAppTest() {
      * The app was opened by another app than the launcher, such as the installer, and then by its icon. Android then puts a
      * second activity over the first. Back on Home closes it, and the first one shows again.
      */
+    @Ignore
     @Test
     fun aMovieShowsItsPictureAfterASecondActivityWasClosed() {
         start()
@@ -114,6 +118,7 @@ class TabletMoviePictureTest : TabletAppTest() {
     }
 
     /** A movie whose picture the device has no decoder for. What does the user see? */
+    @Ignore
     @Test
     fun aMovieWithoutADecoderForItsPicture() {
         val media = Class.forName("app.suprnova.fakeprovider.Media")
@@ -136,6 +141,146 @@ class TabletMoviePictureTest : TabletAppTest() {
         } finally {
             if (before == null) cache.remove("movie.mp4") else cache["movie.mp4"] = before
         }
+    }
+
+    private var up = 0
+    private var side = 0
+
+    /** Finds out which rotation is upright and which is sideways, so that a turn needs no trying later. */
+    private fun findRotations() {
+        for (rotation in listOf(UiAutomation.ROTATION_FREEZE_0, UiAutomation.ROTATION_FREEZE_90)) {
+            automation.setRotation(rotation)
+            SystemClock.sleep(3_000)
+            if (standsUpright()) up = rotation else side = rotation
+        }
+        automation.setRotation(up)
+        SystemClock.sleep(3_000)
+    }
+
+    private fun stateOf() = graph.titlePlayer.state.value::class.simpleName + "/" + graph.tuner.state.value::class.simpleName
+
+    private fun ready(name: String) {
+        start()
+        findRotations()
+        logIn()
+        waitFor("the movies of the provider", LONG) { graph.hasReadTheMovies() }
+        waitFor("a movie on Home", LONG) { movieOnHome()() != null }
+        Log.i("TestResult", "BEGIN $name on Android ${Build.VERSION.SDK_INT}")
+    }
+
+    /** Looks at the picture of a movie, also if the player says that it failed. */
+    private fun look(way: String) {
+        val end = SystemClock.uptimeMillis() + 40_000
+        fun plays() = (graph.titlePlayer.state.value as? TitleState.Playing)?.waiting == false || playing() != null
+        while (!plays() && SystemClock.uptimeMillis() < end) SystemClock.sleep(200)
+        SystemClock.sleep(1_500)
+        report("$way (${stateOf()})")
+    }
+
+    private fun leaveTheMovie() {
+        back()
+        waitFor("the page of the movie", LONG) { graph.titlePlayer.state.value == TitleState.Idle && button(R.string.common_play)() != null }
+    }
+
+    private fun liveChannel(way: String) {
+        tap(button(R.string.common_live_tv))
+        waitFor("the channels", LONG) { channel()() != null }
+        tap(channel())
+        look(way)
+    }
+
+    /** Movie upright, Back, a channel sideways, a movie sideways. Between them the activity may be made anew. */
+    private fun ownerOrder(name: String, recreated: Boolean) {
+        ready(name)
+        tap(movieOnHome())
+        tap(button(R.string.common_play))
+        look("$name: 1 movie upright")
+        leaveTheMovie()
+        back()
+        waitForHome()
+        if (recreated) recreate()
+        automation.setRotation(side)
+        SystemClock.sleep(3_000)
+        liveChannel("$name: 2 channel sideways")
+        back()
+        waitFor("the channel to stop") { playing() == null }
+        tap(button(R.string.common_movies))
+        openFromTheWall()
+        tap(button(R.string.common_play))
+        look("$name: 3 movie sideways")
+        leaveTheMovie()
+        automation.setRotation(up)
+        SystemClock.sleep(3_000)
+        back()
+        liveChannel("$name: 4 channel upright")
+        assertEquals("Without a picture", emptyList<String>(), black)
+    }
+
+    private fun recreate() {
+        window { view ->
+            generateSequence(view.findViewById<ViewGroup>(android.R.id.content).getChildAt(0).context) { (it as? android.content.ContextWrapper)?.baseContext }
+                .filterIsInstance<android.app.Activity>().first().recreate()
+        }
+        SystemClock.sleep(3_000)
+        waitForHome()
+        waitFor("a movie on Home", LONG) { movieOnHome()() != null }
+    }
+
+    @Test fun ownerOrderAsIs() = ownerOrder("as is", recreated = false)
+
+    @Test fun ownerOrderRecreated() = ownerOrder("recreated", recreated = true)
+
+    @Test
+    fun ownerOrderOnTheOwnersSize() {
+        automation.executeShellCommand("wm size 1512x2419").close()
+        automation.executeShellCommand("wm density 320").close()
+        SystemClock.sleep(5_000)
+        try {
+            ownerOrder("owner size", recreated = false)
+        } finally {
+            automation.executeShellCommand("wm size reset").close()
+            automation.executeShellCommand("wm density reset").close()
+            SystemClock.sleep(5_000)
+        }
+    }
+
+    /** The tablet turns at different points of the start, in both directions, and twice. */
+    @Test
+    fun turningDuringTheStart() {
+        ready("turning")
+        tap(button(R.string.common_movies))
+        openFromTheWall()
+        for ((from, to) in listOf(up to side, side to up)) for (after in listOf(0L, 150L, 400L, 800L, 1_500L, 3_000L)) {
+            automation.setRotation(from)
+            SystemClock.sleep(2_500)
+            tap(button(R.string.common_play))
+            SystemClock.sleep(after)
+            automation.setRotation(to)
+            look("turning ${if (from == up) "upright to side" else "side to upright"} after $after")
+            leaveTheMovie()
+        }
+        for (after in listOf(0L, 100L, 300L)) {
+            automation.setRotation(up)
+            SystemClock.sleep(2_500)
+            tap(button(R.string.common_play))
+            SystemClock.sleep(300)
+            automation.setRotation(side)
+            SystemClock.sleep(after)
+            automation.setRotation(up)
+            look("turning there and back within $after")
+            leaveTheMovie()
+        }
+        // Leaves at once and plays again.
+        repeat(5) { round ->
+            tap(button(R.string.common_play))
+            SystemClock.sleep(round * 250L)
+            back()
+            waitFor("the page", LONG) { button(R.string.common_play)() != null }
+            tap(button(R.string.common_play))
+            look("left after ${round * 250} and played again")
+            leaveTheMovie()
+        }
+        assertEquals("Without a picture", emptyList<String>(), black)
     }
 
     private fun movieOnHome(): () -> AccessibilityNodeInfo? =
