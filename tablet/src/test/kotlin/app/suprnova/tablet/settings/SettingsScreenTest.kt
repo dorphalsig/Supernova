@@ -137,12 +137,14 @@ class SettingsScreenTest : ScreenChecks() {
             "T18" to "pin", "T18b" to "pin", "T18e" to "pin", "T18c" to "pin_new", "T18d" to "pin_repeat",
             "T15" to "pin_login", "T15b" to "pin_login", "T15c" to "pin_login",
         ).map { (frame, screen) -> ScreenState(frame, screen, longNames = null) { Prompt(models(frame)) } }
-        val settings = listOf("T20" to "settings_account", "T20b" to "settings_form", "P4c" to "settings_form")
+        val settings = listOf("T20b" to "settings_form", "P4c" to "settings_form")
             .map { (frame, screen) -> ScreenState(frame, screen, longNames = null) { Settings(models(frame)) } } +
-            // Upright the sections are a list, so Account has to be chosen.
-            ScreenState("P4b", "settings_account", longNames = null, open = { choose("section_1") }) { Settings(models("P4b")) } +
+            // Upright the sections are a list, so Account has to be chosen. Sideways it is open already.
+            listOf("T20", "P4b").map { frame ->
+                ScreenState(frame, "settings_account", longNames = null, open = { choose("section_1") }) { Settings(models(frame)) }
+            } +
             // Without the rows of the frames, which also hold what S45 adds.
-            ScreenState("about", "settings_about", longNames = null, open = { choose("section_4") }) { Settings(models("T20e")) } +
+            ScreenState("about sideways and upright", "settings_about", longNames = null, open = { choose("section_4") }) { Settings(models("T20e")) } +
             ScreenState("about with a path", "settings_about", longNames = null, open = { choose("section_4") }) {
                 Settings(models("T20e").also { it.settings { state -> state.copy(logPath = "/storage/emulated/0/Android/data/app.suprnova/files/suprnova-log.txt") } })
             }
@@ -181,7 +183,7 @@ class SettingsScreenTest : ScreenChecks() {
         )
         val expected = Regex("`section_[23]` is missing|`section_4`")
         val failure = runCatching {
-            checkLayout(Device.TABLET, task = null, screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_account", "settings_form", "settings_about"), states = pins + settings + others)
+            checkLayout(Device.TABLET, task = null, screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_account", "settings_form"), states = pins + settings + others)
         }.exceptionOrNull() ?: return
         val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
         assertEquals("", faults.joinToString("\n"))

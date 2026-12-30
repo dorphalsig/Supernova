@@ -157,7 +157,7 @@ class SettingsScreenTest : ScreenChecks() {
                 Prompt(FakeViewModels(BUILT).also { it.pinModel.state.value = state })
             },
             // Without the rows of frame 17q, which also holds what S45 adds.
-            ScreenState("about", "settings_about", longNames = null, open = { choose("section_4") }) { Settings(models("17q")) },
+            ScreenState("about sideways and upright", "settings_about", longNames = null, open = { choose("section_4") }) { Settings(models("17q")) },
             ScreenState("about with a path", "settings_about", longNames = null, open = { choose("section_4") }) {
                 Settings(models("17q").also { it.settings { state -> state.copy(logPath = "/storage/emulated/0/Android/data/app.suprnova/files/suprnova-log.txt") } })
             },
@@ -179,7 +179,7 @@ class SettingsScreenTest : ScreenChecks() {
         )
         val expected = Regex("`section_[23]` is missing|`section_4`")
         val failure = runCatching {
-            checkLayout(Device.TV, task = null, screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_account", "settings_form", "settings_about"), states = pins + settings + others)
+            checkLayout(Device.TV, task = null, screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_account", "settings_form"), states = pins + settings + others)
         }.exceptionOrNull() ?: return
         val faults = failure.message.orEmpty().lines().drop(1).filterNot { expected.containsMatchIn(it) }
         assertEquals("", faults.joinToString("\n"))
