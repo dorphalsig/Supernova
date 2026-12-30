@@ -1,0 +1,43 @@
+name: KPI dashboard
+# Redraws the issue "KPI dashboard" from GitHub's data. The script writes with GITHUB_TOKEN, which starts no new run.
+on:
+  # A merge is a push to main.
+  push:
+    branches: [main]
+  # A new token figure shows at once, see .github/scripts/kpi.py.
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+
+# One run at a time, a newer one stops the older one.
+concurrency:
+  # A comment that draws nothing gets a group of its own, so that it stops no run.
+  group: >-
+    kpi-dashboard-${{ github.event_name == 'issue_comment' && !(github.event.comment.author_association == 'OWNER' &&
+    (startsWith(github.event.comment.body, 'Total:') || startsWith(github.event.comment.body, 'Tokens:'))) &&
+    github.run_id || 'draw' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  draw:
+    name: draw
+    if: >-
+      github.event_name != 'issue_comment' || (github.event.comment.author_association == 'OWNER' &&
+      (startsWith(github.event.comment.body, 'Total:') || startsWith(github.event.comment.body, 'Tokens:')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          # The estimate counts the changed lines of the history.
+          fetch-depth: 0
+      # A dashboard that can't be drawn leaves main green.
+      - run: python3 -I .github/scripts/kpi.py "$GITHUB_REPOSITORY" --apply || echo "::warning::The KPI dashboard was not redrawn."
+        env:
+          GH_TOKEN: ${{ github.token }}

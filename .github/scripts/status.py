@@ -166,7 +166,7 @@ def main():
 
     issues = load()
     milestones = every(f"{base}/milestones?state=all")
-    body = status_body(args.repo, milestones, [i for i in issues if i["title"] != TITLE])
+    body = status_body(args.repo, milestones, [i for i in issues if i["title"] not in (TITLE, "KPI dashboard")])
     # the oldest one: anyone can open a newer issue with the same title
     board = min((i for i in issues if i["title"] == TITLE), key=lambda i: i["number"], default=None)
     if board:
@@ -179,7 +179,7 @@ def main():
     closed_by_merge = {int(n) for p in pulls if p["merged_at"]
                        for n in re.findall(r"(?i)\b(?:closes|fixes) #(\d+)", p["body"] or "")}
     for i in issues:
-        if i["title"] == TITLE:
+        if i["title"] in (TITLE, "KPI dashboard"):
             continue
         if i["state"] == "open" and i["number"] in closed_by_merge:
             log.warning("#%s is merged but open", i["number"])

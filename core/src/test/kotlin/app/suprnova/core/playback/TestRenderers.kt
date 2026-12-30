@@ -39,6 +39,9 @@ internal class TestRenderers : RenderersFactory {
     /** How long the decoder needs for its first picture or sound, on the clock of the player. */
     @Volatile var firstTakesMs = 0L
 
+    /** Only the video decoder fails. */
+    @Volatile var brokenPicture = false
+
     /** The place in the movie of the first picture that the running stream gave. */
     @Volatile var firstPictureMs = -1L
 
@@ -114,7 +117,7 @@ internal class TestRenderers : RenderersFactory {
         }
 
         private fun take() {
-            if (broken) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
+            if (broken || (brokenPicture && trackType == C.TRACK_TYPE_VIDEO)) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
             readUntilUs = sample.timeUs
             if (first) video?.videoSizeChanged(VideoSize(1920, 1080))
             if (first && trackType == C.TRACK_TYPE_VIDEO) firstPictureMs = (sample.timeUs - streamOffsetUs) / 1_000

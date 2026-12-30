@@ -53,7 +53,8 @@ sealed interface StopCause {
 }
 
 data class StreamFacts(val audio: List<TrackChoice>, val subtitles: List<TrackChoice>, val listings: List<PlayableListing>,
-                       val current: ListingId, val soundNotSupported: Boolean, val hasVideo: Boolean)
+                       val current: ListingId, val soundNotSupported: Boolean, val hasVideo: Boolean,
+                       val pictureNotSupported: Boolean = false)
 
 data class TrackChoice(val id: String, val label: String, val selected: Boolean, val supported: Boolean)
 

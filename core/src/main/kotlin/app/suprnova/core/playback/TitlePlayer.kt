@@ -51,4 +51,5 @@ sealed interface TitleState {
 }
 
 /** Where the movie is. @param durationMs 0: not known */
-data class Progress(val positionMs: Long, val durationMs: Long, val canSeek: Boolean, val soundNotSupported: Boolean)
+data class Progress(val positionMs: Long, val durationMs: Long, val canSeek: Boolean, val soundNotSupported: Boolean,
+                    val pictureNotSupported: Boolean = false)

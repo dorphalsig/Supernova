@@ -290,12 +290,13 @@ internal class RealTuner(
         }
 
         override fun tracksChanged(stream: OpenStream) {
-            this@RealTuner.stream.value = facts(tracks.read(parts.streams.player), stream.hasVideo)
+            this@RealTuner.stream.value = facts(tracks.read(parts.streams.player), stream.hasVideo, stream.pictureNotSupported)
             updateScreen()
         }
 
-        private fun facts(found: TrackFacts, hasVideo: Boolean) =
-            StreamFacts(found.audio, found.subtitles, channel.card.listings, listing.listing, found.soundNotSupported, hasVideo)
+        private fun facts(found: TrackFacts, hasVideo: Boolean, pictureNotSupported: Boolean = false) = StreamFacts(
+            found.audio, found.subtitles, channel.card.listings, listing.listing, found.soundNotSupported, hasVideo, pictureNotSupported,
+        )
     }
 
     private fun show(new: PlayerState) {
