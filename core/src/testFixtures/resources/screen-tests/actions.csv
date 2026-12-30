@@ -533,3 +533,5 @@ N531,tv,pin,back,,Opened from Home,cancel,,home,,S54
 N532,tablet,pin,back,,Opened from Home,cancel,,home,,S54
 N533,tv,pin,back,,Opened from Movies,cancel,,movies,,S54
 N534,tablet,pin,back,,Opened from Movies,cancel,,movies,,S54
+N535,tv,home,choose,continue_1,,MoviePageViewModel.open,,movie_page,,S08
+N536,tablet,home,choose,continue_1,,MoviePageViewModel.open,,movie_page,,S08

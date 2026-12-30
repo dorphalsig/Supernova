@@ -37,18 +37,29 @@ class MoviePlayerTest : TvAppTest() {
         SystemClock.sleep(15 * SECOND)
 
         press(KeyEvent.KEYCODE_BACK)
-        waitForPlay()
+        waitForFirstButton()
         movie.waitForTheEnd()
         printSmoothness()
         press(KeyEvent.KEYCODE_BACK)
         waitForCard(parts.englishTitles().first())
-        press(KeyEvent.KEYCODE_BACK)
-        waitForHome()
+        leaveTheWall()
         openLiveTv()
         val asked = movie.requests
         playFocusedChannel()
         assertTrue(provider.state(), "streaming: 1," in provider.state())
         assertTrue("The movie asked again", movie.requests == asked)
+    }
+
+    /**
+     * Back to Home. On a slow emulator the movie has played long enough for a saved place. Then "Continue watching" has the
+     * first card of the page, and the first Back only leads there.
+     */
+    private fun leaveTheWall() {
+        val left = texts.getString(R.string.common_time_left, "")
+        press(KeyEvent.KEYCODE_BACK)
+        waitFor("Home or Continue watching", LONG) { onHome() || focused()?.texts().orEmpty().any { it.endsWith(left) } }
+        if (!onHome()) press(KeyEvent.KEYCODE_BACK)
+        waitForHome()
     }
 
     /** Puts the lines about dropped pictures into the run, where scripts/device-test.sh prints this tag. */
@@ -60,4 +71,9 @@ class MoviePlayerTest : TvAppTest() {
     }
 
     private fun waitForPlay() = waitForFocus("Play", LONG) { text(R.string.common_play) in it.texts() }
+
+    /** "Play", or "Resume" if the movie played long enough for its place to be saved. */
+    private fun waitForFirstButton() = waitForFocus("Play or Resume", LONG) { node ->
+        node.texts().any { it == text(R.string.common_play) || it.startsWith(text(R.string.movie_page_resume_alone)) }
+    }
 }

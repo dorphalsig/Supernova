@@ -2,9 +2,17 @@ package app.suprnova
 
 import android.os.SystemClock
 import android.util.Log
+import app.suprnova.core.common.Tunables
 import app.suprnova.core.playback.TitlePlayer
 import app.suprnova.core.playback.TitleState
+import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.FakeProvider
+import app.suprnova.fakeprovider.Fault
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 
@@ -20,7 +28,50 @@ internal class PlayedMovie(
     val length get() = player.progress.value.durationMs
     val requests get() = provider.requests.count { it.startsWith("movie/") }
 
+    /** The movie that plays. */
+    val id get() = checkNotNull(player.state.value as? TitleState.Playing).movie.card.movie
+
     private fun plays() = (player.state.value as? TitleState.Playing)?.waiting == false
+
+    /** The movie has just been resumed. It starts at most `SAVE_PLACE_EVERY` before [last], the place that was saved
+     * when it was left. */
+    fun waitForResumeAt(last: Long) {
+        waitFor("the movie to play") { plays() }
+        val now = place
+        val earliest = last - Tunables.SAVE_PLACE_EVERY.inWholeMilliseconds
+        assertTrue("$now is not between $earliest and $last", now in earliest..last + NEAR)
+        Log.i("TestResult", "The movie was left at $last and goes on at $now")
+        waitFor("the picture of the movie") { showsPicture() }
+    }
+
+    /**
+     * From now on the provider sends 20 seconds of the movie from the asked place and then holds the connection. So the
+     * movie starts, and [breakOffAndGoOn] can break the stream off while it plays. Call this before the movie starts.
+     */
+    fun holdTheStream() = provider.fail(Fault.Stall, Endpoint.STREAM)
+
+    /**
+     * After [holdTheStream] and the first picture: the provider breaks the stream off. The movie plays what it has, and
+     * then it goes on at the same place with a new stream.
+     */
+    fun breakOffAndGoOn(scope: CoroutineScope) {
+        val drop = AtomicReference<Pair<Long, Long>>()
+        // On the main thread, so that the place is read before the movie goes on.
+        val following = scope.launch(Dispatchers.Main) {
+            player.state.first { it is TitleState.Reconnecting }
+            drop.set(place to SystemClock.uptimeMillis())
+        }
+        // The next stream is whole again.
+        provider.reset()
+        val before = place
+        provider.breakOffStalled()
+        waitFor("the movie to reconnect") { drop.get() != null }
+        following.cancel()
+        val (dropped, at) = drop.get()
+        assertTrue("The movie went back from $before to $dropped", dropped >= before)
+        movesOn()
+        assertIsAt(dropped, at)
+    }
 
     fun waitForPicture() {
         waitFor("the movie to play") { plays() }

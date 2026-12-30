@@ -1,5 +1,12 @@
 package app.suprnova.tv.live
 
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.RuntimeEnvironment
+import androidx.compose.ui.test.v2.runAndroidComposeUiTest
+import androidx.compose.ui.semantics.getOrNull
+import androidx.activity.ComponentActivity
+import android.view.KeyEvent
+import android.content.pm.PackageManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -169,6 +176,31 @@ class LiveTvScreenTest : ScreenChecks() {
         assertEquals("watch(${TitleId(500)}, null)", model.calls.last { it.startsWith("watch") })
         // More rows are asked for near the end, and not while ten or more are ahead.
         assertEquals(10, model.calls.count { it.startsWith("showMore(true") })
+    }
+
+    /** Presses that come while the list still scrolls, as key events to the activity (#328). */
+    @Test
+    fun quickPressesOfDownGoOneRowEach() {
+        for (gap in listOf(1, 2, 3, 20)) runAndroidComposeUiTest<ComponentActivity> {
+            // As on a TV, where the row with the focus is scrolled towards the upper third.
+            shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+            val models = models("02g")
+            models.liveTvModel.state.value = many(models.liveTvModel.state.value, 200)
+            setContent { Screen(models) }
+            waitForIdle()
+            mainClock.autoAdvance = false
+            repeat(60) {
+                runOnUiThread {
+                    for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                        checkNotNull(activity).dispatchKeyEvent(KeyEvent(action, KeyEvent.KEYCODE_DPAD_DOWN))
+                    }
+                }
+                repeat(gap) { mainClock.advanceTimeByFrame() }
+            }
+            mainClock.autoAdvance = true
+            waitForIdle()
+            assertEquals("$gap frames", "row_61", onNode(isFocused()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.TestTag))
+        }
     }
 
     @Test

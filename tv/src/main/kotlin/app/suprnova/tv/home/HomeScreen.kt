@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.progressSemantics
-import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -67,7 +65,6 @@ import app.suprnova.tv.frame.ShowMenuRail
 import app.suprnova.tv.frame.onKey
 import app.suprnova.tv.setup.ProgressTrack
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 
 /** The left edge of everything beside the closed side menu. */
 private val START = 108.dp
@@ -201,7 +198,7 @@ private fun ProgressPlace(progress: HomeProgress, onClick: () -> Unit, modifier:
 private class HomeCard(val key: String, val show: @Composable (Modifier) -> Unit)
 
 /** A row with its heading. [tag] begins the test tags of the row. */
-private class HomeRow(val tag: String, val title: Int, val cards: List<HomeCard>)
+private class HomeRow(val tag: String, val title: Int, val cards: List<HomeCard>, val titleTag: String = "${tag}_title")
 
 /** The rows that have a card, from top to bottom. */
 private fun rowsOf(
@@ -212,7 +209,12 @@ private fun rowsOf(
             HomeCard(channel.title.value.toString()) { modifier ->
                 ChannelTile(channel, modifier.testTag("${tag}_${index + 1}")) { model.watch(channel.title, list) }
             }
-        })
+        }, titleTag = if (list is ChannelList.Favorites) "favorites_title" else "${tag}_title")
+    val inProgress = HomeRow(tag = "continue", title = R.string.common_continue_watching, cards = state.continueWatching.mapIndexed { index, movie ->
+        HomeCard(movie.card.movie.value.toString()) { modifier ->
+            ContinueTile(movie, modifier.testTag("continue_${index + 1}")) { onMovie(movie.card.movie) }
+        }
+    })
     val profile = state.profile
     val own = if (profile == null) emptyList() else listOf(
         channels(tag = "recent", title = R.string.home_recent, channels = state.recent, list = ChannelList.Recent(profile)),
@@ -228,11 +230,12 @@ private fun rowsOf(
             MovieTile(movie, modifier.testTag("movie_${index + 1}")) { onMovie(movie.movie) }
         }
     })
-    return (own + topics + movies).filter { it.cards.isNotEmpty() }
+    return (listOf(inProgress) + own + topics + movies).filter { it.cards.isNotEmpty() }
 }
 
 /**
- * The rows. The page scrolls up and down, each row sideways. All cards are composed, a row has at most `HOME_ROW_MAX`, so
+ * The rows. The page scrolls up and down, each row sideways. A TV scrolls the focused card to 30% of the height, so its heading
+ * shows too. A second request for the whole row would contradict that, and the page would never come to rest. All cards are composed, a row has at most `HOME_ROW_MAX`, so
  * every key press finds the card that it goes to.
  */
 @Composable
@@ -244,12 +247,9 @@ private fun Rows(rows: List<HomeRow>, focus: HomeFocus, parts: HomeParts, onMenu
         val target = focus.cardPlace(parts)
         rows.forEachIndexed { rowIndex, row ->
             key(row.tag) {
-                // The heading comes into view with the cards of its row.
-                val inView = remember { BringIntoViewRequester() }
-                val scope = rememberCoroutineScope()
-                Column(Modifier.bringIntoViewRequester(inView)) {
+                Column {
                     Text(
-                        stringResource(row.title), Modifier.padding(start = START).testTag("${row.tag}_title"),
+                        stringResource(row.title), Modifier.padding(start = START).testTag(row.titleTag),
                         color = AppColors.Text, style = AppText.Heading,
                     )
                     Row(
@@ -265,11 +265,7 @@ private fun Rows(rows: List<HomeRow>, focus: HomeFocus, parts: HomeParts, onMenu
                                     modifier = modifier.focusRequester(focus.card).bringIntoViewRequester(focus.cardInView)
                                 }
                                 modifier = modifier
-                                    .onFocusChanged {
-                                        if (!it.isFocused) return@onFocusChanged
-                                        focus.onCardFocused(place)
-                                        scope.launch { inView.bringIntoView() }
-                                    }
+                                    .onFocusChanged { if (it.isFocused) focus.onCardFocused(place) }
                                     .focusProperties {
                                         if (rowIndex == 0) up = if (parts.hasProgress) focus.progress else FocusRequester.Cancel
                                         // Otherwise the key leads diagonally into a longer row.

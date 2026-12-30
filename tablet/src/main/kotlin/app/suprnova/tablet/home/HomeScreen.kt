@@ -52,6 +52,7 @@ import app.suprnova.core.storage.ChannelCard
 import app.suprnova.core.storage.ChannelList
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppText
+import app.suprnova.tablet.movies.ContinueCard
 import app.suprnova.tablet.movies.Poster
 import app.suprnova.tablet.movies.PosterWidth
 import app.suprnova.tablet.setup.ProgressTrack
@@ -141,6 +142,11 @@ private fun Rows(state: HomeState, model: HomeViewModel, onTopic: (ChannelList) 
         contentPadding = PaddingValues(top = 17.dp, bottom = MARGIN),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        section(tag = "continue", title = R.string.common_continue_watching, keys = state.continueWatching.map { it.card.movie }) {
+            itemsIndexed(state.continueWatching, key = { _, movie -> movie.card.movie.value }) { index, movie ->
+                ContinueCard(movie, Modifier.testTag("continue_${index + 1}").clickable { onMovie(movie.card.movie) })
+            }
+        }
         val profile = state.profile
         if (profile != null) {
             channels(tag = "recent", title = R.string.home_recent, channels = state.recent, list = ChannelList.Recent(profile), model = model)
@@ -164,7 +170,8 @@ private fun Rows(state: HomeState, model: HomeViewModel, onTopic: (ChannelList) 
 
 /** A row of channels. A tap plays one, and channel up and down then go through [list]. */
 private fun LazyListScope.channels(tag: String, title: Int, channels: List<ChannelCard>, list: ChannelList, model: HomeViewModel) {
-    section(tag, title, channels.map { it.title }) {
+    val titleTag = if (list is ChannelList.Favorites) "favorites_title" else "${tag}_title"
+    section(tag, title, channels.map { it.title }, titleTag) {
         itemsIndexed(channels, key = { _, channel -> channel.title.value }) { index, channel ->
             ChannelTile(channel, Modifier.testTag("${tag}_${index + 1}")) { model.watch(channel.title, list) }
         }
@@ -172,14 +179,16 @@ private fun LazyListScope.channels(tag: String, title: Int, channels: List<Chann
 }
 
 /** A heading and its cards. A row without cards is not there. [keys] are those of the cards, in their order. */
-private fun LazyListScope.section(tag: String, title: Int, keys: List<Any>, cards: LazyListScope.() -> Unit) {
+private fun LazyListScope.section(
+    tag: String, title: Int, keys: List<Any>, titleTag: String = "${tag}_title", cards: LazyListScope.() -> Unit,
+) {
     if (keys.isEmpty()) return
     item(key = tag) {
         val row = rememberLazyListState()
         row.stayAtStart()
         Column {
             Text(
-                stringResource(title), Modifier.padding(start = MARGIN).testTag("${tag}_title"),
+                stringResource(title), Modifier.padding(start = MARGIN).testTag(titleTag),
                 color = AppColors.Text, style = AppText.Heading,
             )
             LazyRow(

@@ -8,6 +8,7 @@ internal fun homeViewModelPart(graph: CoreGraph): HomeViewModel = RealHomeViewMo
     settings = graph.settings,
     live = graph.liveStore,
     movies = graph.movieStore,
+    history = graph.historyStore,
     catalog = graph.catalogStore,
     sync = graph.syncQueue,
     users = graph.userStore,

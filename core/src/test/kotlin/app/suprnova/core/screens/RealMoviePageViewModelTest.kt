@@ -22,9 +22,12 @@ import app.suprnova.core.parts.FakeTitlePlayer
 import app.suprnova.core.parts.FakeXcApi
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.DetailsStore
+import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.JobState
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieInProgress
 import app.suprnova.core.storage.MovieStore
+import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.PlayableMovie
 import app.suprnova.core.storage.StoredDetails
 import app.suprnova.core.sync.CatalogPart
@@ -37,6 +40,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -62,6 +66,7 @@ class RealMoviePageViewModelTest {
     private val settings = SettingsInMemory(calls)
     private val movies = Movies()
     private val details = Details()
+    private val history = Places()
     private val api = Api()
     private val status = MutableStateFlow(status(PartState.Waiting))
     private val jobs = MutableStateFlow(emptyList<JobState>())
@@ -106,6 +111,13 @@ class RealMoviePageViewModelTest {
         }
     }
 
+    private class Places : HistoryStore {
+        val there = MutableStateFlow<Place?>(null)
+        override suspend fun place(profile: ProfileId, movie: MovieId): Place? = there.value.also { check(profile == ProfileId(2)) }
+        override fun continueWatching(filter: Filter, account: AccountId) = there.map { emptyList<MovieInProgress>() }
+        override suspend fun savePlace(profile: ProfileId, movie: MovieId, place: Place, at: Long) = error("The page saves no place")
+    }
+
     /** Answers when [answer] is completed, and counts the requests and those that were canceled. */
     private class Api(private val other: XcApi = FakeXcApi()) : XcApi by other {
         var answer = CompletableDeferred<ListResult<MovieDetails>>()
@@ -133,7 +145,7 @@ class RealMoviePageViewModelTest {
     }
 
     private fun model() = RealMoviePageViewModel(
-        FakeGate(calls), settings, movies, details, api, connections, FakeJobStore(calls), FakeSyncQueue(calls), FakeTitlePlayer(player), clock,
+        FakeGate(calls), settings, movies, details, history, api, connections, FakeJobStore(calls), FakeSyncQueue(calls), FakeTitlePlayer(player), clock,
     )
 
     /** Also ends the models, so that no test leaves a collector behind. */
@@ -263,5 +275,45 @@ class RealMoviePageViewModelTest {
         assertNull(model.state.value.card)
         model.play()
         assertEquals(emptyList<Any>(), player.made)
+    }
+
+    private fun starts() = player.made.filter { it.first == "play" }.map { it.second.last() }
+
+    @Test
+    fun thePlaceShowsWithTheMovieAndPlayGoesOnThere() = pageTest { _, model ->
+        history.there.value = Place(1_500_000, 6_600_000)
+        assertEquals(Place(1_500_000, 6_600_000), opened(model).place)
+        model.play()
+        opened(model)
+        model.playFromStart()
+        history.there.value = null
+        assertNull(opened(model).place)
+        model.play()
+        assertEquals(listOf<Any?>(1_500_000L, 0L, 0L), starts())
+    }
+
+    @Test
+    fun aPlaceThatIsSavedAfterThePageWasReadShowsToo() = pageTest { _, model ->
+        opened(model)
+        history.there.value = Place(90_000, 0)
+        advanceUntilIdle()
+        assertEquals(Place(90_000, 0), model.state.value.place)
+        model.play()
+        assertEquals(listOf<Any?>(90_000L), starts())
+    }
+
+    @Test
+    fun aNumberThatGetsAnotherMovieShowsThatOneWithItsOwnPlace() = pageTest { _, model ->
+        history.there.value = Place(1_500_000, 6_600_000)
+        opened(model)
+        val other = card.copy(name = card.name.copy(title = "Glass Orchard"))
+        movies.there = PlayableMovie(other, AccountId(5), 1015, "mkv")
+        history.there.value = null
+        status.value = status(PartState.Loading(10))
+        advanceUntilIdle()
+        assertEquals(other, model.state.value.card)
+        assertNull(model.state.value.place)
+        model.play()
+        assertEquals(listOf<Any?>(0L), starts())
     }
 }

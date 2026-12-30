@@ -7,6 +7,7 @@ internal fun moviesViewModelPart(graph: CoreGraph): MoviesViewModel = RealMovies
     gate = graph.gate,
     settings = graph.settings,
     movies = graph.movieStore,
+    history = graph.historyStore,
     catalog = graph.catalogStore,
     jobs = graph.jobStore,
     sync = graph.syncQueue,

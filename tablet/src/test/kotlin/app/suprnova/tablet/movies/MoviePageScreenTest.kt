@@ -40,6 +40,7 @@ import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LocalVideoArea
 import app.suprnova.core.screens.MoviePageState
 import app.suprnova.core.screens.StartScreen
+import app.suprnova.core.storage.Place
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppFrame
 import app.suprnova.tablet.frame.AppTheme
@@ -60,6 +61,8 @@ private fun page(state: MoviePageState) = FakeViewModels().also { it.moviePageMo
 private fun appModels() = FakeViewModels().also {
     ExampleStates.frames.getValue("T9").setUp(it)
     ExampleStates.frames.getValue("T3").setUp(it)
+    // A page without a saved place. `theButtonsOfASavedPlace...` has one.
+    it.moviePageModel.state.value = it.moviePageModel.state.value.copy(place = null)
 }
 
 @Composable
@@ -87,6 +90,38 @@ class MoviePageScreenTest : ScreenChecks() {
     fun theActionsAreThoseOfTheTable() {
         checkNavigation(Device.TABLET, "S06") { AppOnMoviePage() }
         checkNavigation(Device.TABLET, "S07", setOf("movie_page")) { AppOnMoviePage() }
+    }
+
+    @Test
+    fun theButtonsOfASavedPlaceAreThoseOfTheFrames() {
+        val states = listOf("T3", "P2").map { frame ->
+            val models = FakeViewModels().also { ExampleStates.frames.getValue(frame).setUp(it) }
+            ScreenState(frame, "movie_page", longNames = null) { PageOnly(models) }
+        }
+        checkLayout(Device.TABLET, "S08", screens = setOf("movie_page"), states = states)
+        checkNavigation(Device.TABLET, "S08", screens = setOf("movie_page")) { AppOnMoviePage(withPlace = true) }
+    }
+
+    @Test
+    fun theButtonsFollowThePlace() = runAndroidComposeUiTest<ComponentActivity> {
+        val example = ExampleStates.moviePage()
+        val models = page(example)
+        setContent { PageOnly(models) }
+        waitForIdle()
+        fun show(place: Place?) {
+            models.moviePageModel.state.value = example.copy(place = place)
+            waitForIdle()
+        }
+        onNodeWithTag("play").assertTextEquals("Play")
+        onNodeWithTag("from_start").assertDoesNotExist()
+        show(ExampleStates.place)
+        onNodeWithTag("play").assertDoesNotExist()
+        onNodeWithTag("resume").assertTextEquals("Resume  ·  48 min left")
+        onNodeWithTag("from_start").assertTextEquals("Start from the beginning")
+        show(Place(100 * 60_000L, 0))
+        onNodeWithTag("resume").assertTextEquals("Resume")
+        show(null)
+        onNodeWithTag("play").assertTextEquals("Play")
     }
 
     @Test
@@ -150,8 +185,10 @@ class MoviePageScreenTest : ScreenChecks() {
 }
 
 /** The app on the page of the first movie. */
-private class AppOnMoviePage : AppUnderTest {
-    private val models = appModels()
+private class AppOnMoviePage(withPlace: Boolean = false) : AppUnderTest {
+    private val models = appModels().also {
+        if (withPlace) it.moviePageModel.state.value = it.moviePageModel.state.value.copy(place = ExampleStates.place)
+    }
     override val content: @Composable () -> Unit = { Frame(models) }
 
     override fun arrange(row: ActionRow, hand: Hand) {

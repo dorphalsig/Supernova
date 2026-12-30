@@ -3,10 +3,13 @@ package app.suprnova.core.playback
 import app.suprnova.core.common.MovieId
 import app.suprnova.core.common.ServerAddress
 import app.suprnova.core.common.Tunables
+import app.suprnova.core.common.Written
 import app.suprnova.core.connections.Permit
 import app.suprnova.core.profiles.Filter
 import app.suprnova.core.storage.DetailsStore
+import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.MovieStore
+import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.PlayableMovie
 import kotlin.math.abs
 import kotlin.time.Duration.Companion.milliseconds
@@ -17,6 +20,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.slf4j.LoggerFactory
 
 private val log = LoggerFactory.getLogger("playback")
@@ -44,6 +49,7 @@ internal class RealTitlePlayer(
     private val stopTuner: () -> Unit,
     private val movies: MovieStore,
     private val details: DetailsStore,
+    private val history: HistoryStore,
     private val tracks: Tracks,
     private val scope: CoroutineScope,
 ) : TitlePlayer {
@@ -71,12 +77,24 @@ internal class RealTitlePlayer(
     /** Gives the connection back after a long pause. */
     private var pauseLimit: Job? = null
 
+    /** The movie whose place is to be saved. null: nothing of the movie was seen, or its end was saved. */
+    private var seen: Seen? = null
+
+    /** The place that was saved last. */
+    private var savedMs = 0L
+
+    /** One write after the other, so that the last place stays. */
+    private val saving = Mutex()
+
+    private data class Seen(val filter: Filter, val movie: PlayableMovie)
+
     override fun play(filter: Filter, movie: MovieId, fromMs: Long) {
         stop()
         stopTuner()
         wish = Wish(filter, movie)
         progress.value = NOTHING.copy(positionMs = fromMs)
-        read()
+        savedMs = fromMs
+        read(before = null)
     }
 
     override fun pause() {
@@ -88,7 +106,7 @@ internal class RealTitlePlayer(
         if (permit != null) {
             parts.streams.player.play()
         } else {
-            viewing = scope.launch { view(movie) }
+            read(movie)
         }
     }
 
@@ -106,11 +124,12 @@ internal class RealTitlePlayer(
             jump = null
             // Without a stream, the next one starts at the new place.
             if (permit != null) parts.streams.player.seekTo(progress.value.positionMs)
+            savePlace()
         }
     }
 
     override fun retry() {
-        if (state.value is TitleState.Stopped) read()
+        (state.value as? TitleState.Stopped)?.let { read(it.movie) }
     }
 
     override fun stopTrying() {
@@ -129,13 +148,13 @@ internal class RealTitlePlayer(
         progress.value = NOTHING
     }
 
-    /** Reads the movie that the user asked for, and starts it. */
-    private fun read() {
+    /** Reads the movie that the user asked for, and starts it. [before] is what played until now under its number. */
+    private fun read(before: PlayableMovie?) {
         val asked = wish ?: return
         viewing?.cancel()
         viewing = scope.launch {
             val movie = movies.movieToPlay(asked.filter, asked.movie)
-            if (movie == null) showGone() else view(movie)
+            if (movie == null || (before != null && !movie.isSame(before))) showGone() else view(movie)
         }
     }
 
@@ -164,6 +183,8 @@ internal class RealTitlePlayer(
     private suspend fun followPlace() {
         while (true) {
             readProgress()
+            val unsaved = abs(progress.value.positionMs - savedMs)
+            if (jump == null && unsaved >= Tunables.SAVE_PLACE_EVERY.inWholeMilliseconds) savePlace()
             delay(PROGRESS_STEP)
         }
     }
@@ -188,7 +209,7 @@ internal class RealTitlePlayer(
 
         override fun opening(reconnect: Int?) {
             // From here on the player no longer knows the place, because its stream is gone.
-            readProgress()
+            if (started) savePlace()
             started = false
             show(if (reconnect == null) TitleState.Loading(movie) else TitleState.Reconnecting(movie, reconnect))
         }
@@ -196,6 +217,7 @@ internal class RealTitlePlayer(
         override fun plays(stream: OpenStream) {
             played = true
             started = true
+            seen = wish?.let { Seen(it.filter, movie) }
             stream.onPlaying = { playerChanged(movie) }
             playerChanged(movie)
         }
@@ -235,6 +257,7 @@ internal class RealTitlePlayer(
                 readProgress()
                 endStream()
             }
+            savePlace()
         }
         readProgress()
     }
@@ -250,7 +273,30 @@ internal class RealTitlePlayer(
             durationMs = player.duration.takeIf { it > 0 } ?: now.durationMs,
             canSeek = player.isCurrentMediaItemSeekable,
             soundNotSupported = tracks.read(player).soundNotSupported,
+            pictureNotSupported = player.currentTracks.pictureNotSupported,
         )
+    }
+
+    /**
+     * Saves the place without waiting for it, in [scope], because the screen can be gone at once. The daily read of the list
+     * can give the number of this movie to another one while it plays, so the name is compared before.
+     */
+    private fun savePlace(ended: Boolean = false) {
+        val (filter, movie) = seen ?: return
+        readProgress()
+        val (position, length) = progress.value
+        savedMs = position
+        // At the end, the place is the length. If no length is known, the movie is as long as it played.
+        val end = if (length > 0) length else position
+        val place = if (ended) Place(end, end) else Place(position, length)
+        val at = parts.now()
+        scope.launch {
+            saving.withLock {
+                val id = movie.card.movie
+                if (movies.movieToPlay(filter, id)?.isSame(movie) != true) return@withLock
+                if (history.savePlace(filter.profile, id, place, at) !is Written.Ok) log.info("The place of movie {} was not saved", id.value)
+            }
+        }
     }
 
     private fun cancelJump() {
@@ -271,6 +317,8 @@ internal class RealTitlePlayer(
     }
 
     private fun end(last: TitleState) {
+        savePlace(ended = last is TitleState.Ended)
+        seen = null
         endStream()
         show(last)
     }

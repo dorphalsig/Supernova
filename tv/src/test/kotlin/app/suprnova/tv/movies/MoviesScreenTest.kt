@@ -41,6 +41,14 @@ import app.suprnova.core.checks.ScreenState
 import app.suprnova.core.checks.checkLayout
 import app.suprnova.core.checks.checkNavigation
 import app.suprnova.core.common.MovieId
+import android.content.pm.PackageManager
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import app.suprnova.core.checks.LONG_NAME
+import app.suprnova.core.storage.MovieInProgress
+import app.suprnova.core.storage.Place
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import app.suprnova.core.screens.ExampleStates
 import app.suprnova.core.screens.FakeViewModels
 import app.suprnova.core.screens.LocalVideoArea
@@ -53,6 +61,7 @@ import app.suprnova.tv.frame.AppTheme
 import app.suprnova.tv.frame.FakeVideoArea
 import app.suprnova.tv.frame.SideMenu
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.annotation.Config
 
@@ -64,6 +73,15 @@ private fun wall(count: Int, hasMore: Boolean = false): MoviesState {
 }
 
 private fun nothing(content: Content) = MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null)
+
+/** [count] movies of "Continue watching", numbered from 201, half watched. */
+private fun inProgress(vararg numbers: Int = intArrayOf(1, 2, 3)): List<MovieInProgress> {
+    val first = ExampleStates.inProgress.first()
+    return numbers.map {
+        val card = first.card.copy(movie = MovieId(200L + it), name = first.card.name.copy(title = "Started $it"))
+        first.copy(card = card)
+    }
+}
 
 /** The presses before which a page arrives: some rows late, one row late, and two pages at once. */
 private val PAGE_AT = setOf(14, 21, 35, 36)
@@ -125,6 +143,145 @@ class MoviesScreenTest : ScreenChecks() {
         checkLayout(Device.TV, "S05", states = listOf(wall))
         val list = ScreenState("10c", "movie_languages", longNames = null, open = { choose("language") }) { Screen(models) }
         checkLayout(Device.TV, "S09", states = listOf(wall, list))
+    }
+
+    /** As on a TV, where the focused card is scrolled towards the upper third, so that the rows around it are there. */
+    private fun asOnTv() = shadowOf(RuntimeEnvironment.getApplication().packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
+
+    private fun ComposeUiTest.onRail(number: Int) = onNodeWithTag("continue_$number").assertIsFocused().assertIsDisplayed()
+
+    private fun ComposeUiTest.set(models: FakeViewModels, state: MoviesState) {
+        models.moviesModel.state.value = state
+        waitForIdle()
+    }
+
+    @Test
+    fun continueWatchingIsThatOfTheFrameAlsoWithLongTitlesAndWithoutALength() {
+        val models = FakeViewModels().also { ExampleStates.frames.getValue("10").setUp(it) }
+        val long = FakeViewModels().also { ExampleStates.frames.getValue("10").setUp(it) }
+        val state = long.moviesModel.state.value
+        long.moviesModel.state.value = state.copy(
+            continueWatching = state.continueWatching.map {
+                it.copy(card = it.card.copy(name = it.card.name.copy(title = LONG_NAME)), place = Place(60_000, 0))
+            },
+        )
+        checkLayout(Device.TV, "S08", screens = setOf("movies"), states = listOf(ScreenState("10", "movies", longNames = { Screen(long) }) { Screen(models) }))
+        checkNavigation(Device.TV, "S08", screens = setOf("movies")) { AppOnMovies() }
+    }
+
+    @Test
+    fun theFocusBeginsOnContinueWatchingAndTheKeysLeadThroughThePage() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        val models = FakeViewModels().also { it.moviesModel.state.value = inLanguages(20).copy(continueWatching = inProgress()) }
+        var menus = 0
+        var left = 0
+        setContent {
+            AtTvSize { MoviesScreen(models.moviesModel, models.features, {}, {}, { menus++ }, { left++ }) }
+        }
+        waitForIdle()
+        onRail(1)
+        press(Key.DirectionRight, 5)
+        onRail(3)
+        back()
+        onRail(1)
+        press(Key.DirectionDown)
+        focusedOn(1)
+        press(Key.DirectionRight)
+        press(Key.DirectionDown, 2)
+        press(Key.DirectionUp, 2)
+        focusedOn(2)
+        press(Key.DirectionUp)
+        onRail(1)
+        onNodeWithTag("continue_title").assertIsDisplayed()
+        press(Key.DirectionUp)
+        focused("language")
+        press(Key.DirectionDown)
+        onRail(1)
+        press(Key.DirectionLeft)
+        assertEquals(1, menus)
+        // Back goes from a movie of the wall to the first card of the page, and from there leaves.
+        press(Key.DirectionDown)
+        back()
+        onRail(1)
+        assertEquals(0, left)
+        back()
+        assertEquals(1, left)
+    }
+
+    @Test
+    fun aMovieThatMovesOrGoesTakesTheFocusAlongAndTheLastOneLeavesItOnTheWall() = runComposeUiTest {
+        asOnTv()
+        val state = wall(10).copy(continueWatching = inProgress())
+        val models = FakeViewModels().also { it.moviesModel.state.value = state }
+        setContent { Screen(models) }
+        waitForIdle()
+        press(Key.DirectionRight, 2)
+        onRail(3)
+        set(models, state.copy(continueWatching = inProgress(3, 1, 2)))
+        onRail(1)
+        set(models, state.copy(continueWatching = inProgress(1, 2)))
+        onRail(1)
+        press(Key.DirectionRight)
+        set(models, state.copy(continueWatching = inProgress(1)))
+        onRail(1)
+        set(models, state.copy(continueWatching = emptyList()))
+        focusedOn(1)
+    }
+
+    @Test
+    fun continueWatchingThatComesLaterWaitsAboveTheWall() = runComposeUiTest {
+        asOnTv()
+        val state = wall(10)
+        val models = FakeViewModels().also { it.moviesModel.state.value = state }
+        setContent { Screen(models) }
+        waitForIdle()
+        press(Key.DirectionRight)
+        val before = onNodeWithTag("movie_2").getUnclippedBoundsInRoot()
+        set(models, state.copy(continueWatching = inProgress()))
+        focusedOn(2)
+        assertEquals(before, onNodeWithTag("movie_2").getUnclippedBoundsInRoot())
+        press(Key.DirectionUp)
+        onRail(1)
+        press(Key.DirectionDown)
+        focusedOn(2)
+    }
+
+    @Test
+    fun backFromAPageTheFocusIsOnTheSameCardAlsoWhenItMovedOrIsGone() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        val state = wall(10).copy(continueWatching = inProgress())
+        val models = models(state)
+        setContent { Frame(models) }
+        waitForIdle()
+        openMovies()
+        onRail(1)
+        press(Key.DirectionRight, 2)
+        press(Key.DirectionCenter)
+        assertEquals("open(MovieId(value=203))", models.moviePageModel.calls.last())
+        // Watched: it is the first one now.
+        set(models, state.copy(continueWatching = inProgress(3, 1, 2)))
+        back()
+        onRail(1)
+
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        // Watched to the end: the next one took its place.
+        set(models, state.copy(continueWatching = inProgress(3, 2)))
+        back()
+        onRail(2)
+
+        press(Key.DirectionCenter)
+        set(models, state.copy(continueWatching = emptyList()))
+        back()
+        focusedOn(1)
+
+        // From a movie of the wall, the first place of which is saved, back to the same movie.
+        press(Key.DirectionRight)
+        press(Key.DirectionCenter)
+        set(models, state)
+        back()
+        focusedOn(2)
+        onNodeWithTag("movie_2").assertIsDisplayed()
     }
 
     @Test
@@ -535,6 +692,336 @@ class MoviesScreenTest : ScreenChecks() {
         waitForIdle()
         focusedOn(116)
     }
+
+    private fun ComposeUiTest.assertFocus(tag: String, message: String) {
+        waitForIdle()
+        assertEquals(message, listOf(tag), focusedTags())
+        // Below the title of the page, and not cut by it.
+        assertTrue("$message: $tag is cut", onNodeWithTag(tag).getUnclippedBoundsInRoot().top >= 76.dp)
+    }
+
+    /** "Continue watching" above the wall is one more row, which can come or go at each moment of the way down. */
+    private fun noPressOfDownIsLostBelowContinueWatching() {
+        for (before in listOf(true, false)) for (after in listOf(true, false)) for (frames in 0..6) runComposeUiTest {
+            asOnTv()
+            fun state(count: Int, withRail: Boolean) =
+                wall(count, hasMore = true).copy(continueWatching = if (withRail) inProgress() else emptyList())
+            val models = FakeViewModels().also { it.moviesModel.state.value = state(60, before) }
+            setContent { Screen(models) }
+            waitForIdle()
+            if (before) press(Key.DirectionDown)
+            press(Key.DirectionDown, 12)
+            focusedOn(55)
+            mainClock.autoAdvance = false
+            models.moviesModel.state.value = state(120, before)
+            repeat(frames) { mainClock.advanceTimeByFrame() }
+            models.moviesModel.state.value = state(120, after)
+            mainClock.autoAdvance = true
+            assertFocus("movie_73", "row before: $before, after: $after, $frames frames")
+            press(Key.DirectionDown)
+            assertFocus("movie_79", "row before: $before, after: $after, $frames frames, and one more")
+        }
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun noPressOfDownIsLostBelowContinueWatchingOnAndroid8() = noPressOfDownIsLostBelowContinueWatching()
+
+    @Test
+    fun noPressOfDownIsLostBelowContinueWatchingOnAndroid15() = noPressOfDownIsLostBelowContinueWatching()
+
+    private fun afterAChoiceTheFocusIsOnContinueWatchingWheneverTheListArrives() {
+        for (frames in 0..10) runAndroidComposeUiTest<ComponentActivity> {
+            asOnTv()
+            val models = models(inLanguages(60).copy(continueWatching = inProgress()))
+            setContent { Frame(models) }
+            waitForIdle()
+            openMovies()
+            press(Key.DirectionRight)
+            press(Key.DirectionUp)
+            press(Key.DirectionCenter)
+            press(Key.DirectionDown)
+            mainClock.autoAdvance = false
+            onAllNodes(isFocused()).onLast().performKeyInput { pressKey(Key.DirectionCenter) }
+            repeat(frames) { mainClock.advanceTimeByFrame() }
+            models.moviesModel.state.value = inLanguages(60, language = null).withOtherMovies().copy(continueWatching = inProgress())
+            mainClock.autoAdvance = true
+            assertFocus("continue_1", "after $frames frames")
+            press(Key.DirectionDown)
+            assertFocus("movie_1", "after $frames frames, Down")
+        }
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun afterAChoiceTheFocusIsOnContinueWatchingOnAndroid8() = afterAChoiceTheFocusIsOnContinueWatchingWheneverTheListArrives()
+
+    @Test
+    fun afterAChoiceTheFocusIsOnContinueWatchingOnAndroid15() = afterAChoiceTheFocusIsOnContinueWatchingWheneverTheListArrives()
+
+    /** A list that changes by itself takes only the focus of its own cards. */
+    private fun aNewListBelowContinueWatching() = runComposeUiTest {
+        asOnTv()
+        val state = inLanguages(60).copy(continueWatching = inProgress())
+        val models = FakeViewModels().also { it.moviesModel.state.value = state }
+        setContent { Screen(models) }
+        waitForIdle()
+        press(Key.DirectionDown, 4)
+        press(Key.DirectionUp, 4)
+        press(Key.DirectionRight)
+        assertFocus("continue_2", "before")
+        set(models, state.withOtherMovies())
+        assertFocus("continue_2", "a new list, focus above it")
+        set(models, inLanguages(60, language = "de").copy(continueWatching = inProgress()))
+        assertFocus("continue_2", "another language, focus above it")
+        press(Key.DirectionDown, 4)
+        assertFocus("movie_19", "before")
+        set(models, inLanguages(60, language = "de").copy(continueWatching = inProgress()).withOtherMovies())
+        assertFocus("continue_1", "a new list, focus on it")
+        press(Key.DirectionDown, 4)
+        // Both change at once: the card goes, and so does "Continue watching".
+        set(models, inLanguages(60, language = "en"))
+        assertFocus("movie_1", "a new list without Continue watching")
+        press(Key.DirectionDown)
+        assertFocus("movie_7", "Down")
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun aNewListBelowContinueWatchingOnAndroid8() = aNewListBelowContinueWatching()
+
+    @Test
+    fun aNewListBelowContinueWatchingOnAndroid15() = aNewListBelowContinueWatching()
+
+    /** The focus is on the wall, in a row near the top or far down. It stays, and no card is cut. */
+    private fun continueWatchingComesAndGoesAboveTheFocus() {
+        for (row in 1..5) runComposeUiTest {
+            asOnTv()
+            val with = wall(60).copy(continueWatching = inProgress(1))
+            val models = FakeViewModels().also { it.moviesModel.state.value = with }
+            setContent { Screen(models) }
+            waitForIdle()
+            press(Key.DirectionDown, row)
+            val card = "movie_${row * 6 - 5}"
+            assertFocus(card, "before")
+            set(models, wall(60))
+            assertFocus(card, "gone")
+            set(models, with)
+            assertFocus(card, "there again")
+            press(Key.DirectionUp, row)
+            assertFocus("continue_1", "Up")
+        }
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun continueWatchingComesAndGoesAboveTheFocusOnAndroid8() = continueWatchingComesAndGoesAboveTheFocus()
+
+    @Test
+    fun continueWatchingComesAndGoesAboveTheFocusOnAndroid15() = continueWatchingComesAndGoesAboveTheFocus()
+
+    /** The second change comes while the focus is still on its way after the first. */
+    private fun twoQuickChangesOfContinueWatchingKeepTheFocus() {
+        for (frames in 1..5) for (last in listOf(true, false)) runComposeUiTest {
+            asOnTv()
+            val state = wall(10).copy(continueWatching = inProgress())
+            val models = FakeViewModels().also { it.moviesModel.state.value = state }
+            setContent { Screen(models) }
+            waitForIdle()
+            press(Key.DirectionRight, 2)
+            mainClock.autoAdvance = false
+            models.moviesModel.state.value = state.copy(continueWatching = inProgress(1, 2))
+            repeat(frames) { mainClock.advanceTimeByFrame() }
+            models.moviesModel.state.value = state.copy(continueWatching = if (last) inProgress(2, 1) else emptyList())
+            mainClock.autoAdvance = true
+            waitForIdle()
+            // Android 8 may have given the focus to the other card before the second change, which is as good.
+            if (last) assertTrue("after $frames frames: ${focusedTags()}", focusedTags().single() in setOf("continue_1", "continue_2"))
+            else assertFocus("movie_1", "after $frames frames")
+        }
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun twoQuickChangesOfContinueWatchingKeepTheFocusOnAndroid8() = twoQuickChangesOfContinueWatchingKeepTheFocus()
+
+    @Test
+    fun twoQuickChangesOfContinueWatchingKeepTheFocusOnAndroid15() = twoQuickChangesOfContinueWatchingKeepTheFocus()
+
+    private fun changesLeaveTheFocusInTheMenuOpenedFromContinueWatching() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        val state = inLanguages(60).copy(continueWatching = inProgress())
+        val models = models(state)
+        setContent { Frame(models) }
+        waitForIdle()
+        openMovies()
+        press(Key.DirectionLeft)
+        focused("menu_movies")
+        set(models, state.copy(continueWatching = inProgress(3, 1, 2)))
+        focused("menu_movies")
+        set(models, inLanguages(60, language = "de").withOtherMovies().copy(continueWatching = inProgress(3)))
+        focused("menu_movies")
+        press(Key.DirectionRight)
+        assertFocus("continue_1", "Right")
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun changesLeaveTheFocusInTheMenuOpenedFromContinueWatchingOnAndroid8() = changesLeaveTheFocusInTheMenuOpenedFromContinueWatching()
+
+    @Test
+    fun changesLeaveTheFocusInTheMenuOpenedFromContinueWatchingOnAndroid15() = changesLeaveTheFocusInTheMenuOpenedFromContinueWatching()
+
+    /** The only started movie is watched to its end from its card on the wall, and a further page has come meanwhile. */
+    private fun backFromAPageWhileContinueWatchingAndTheWallChanged() = runAndroidComposeUiTest<ComponentActivity> {
+        asOnTv()
+        val state = wall(60, hasMore = true).copy(continueWatching = inProgress(1))
+        val models = models(state)
+        setContent { Frame(models) }
+        waitForIdle()
+        openMovies()
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        set(models, wall(120, hasMore = true))
+        back()
+        assertFocus("movie_1", "gone meanwhile")
+        // From far down, with presses that wait for the next page, and the movie is the first in progress now.
+        press(Key.DirectionDown, 22)
+        focusedOn(115)
+        press(Key.DirectionCenter)
+        set(models, wall(180, hasMore = true).copy(continueWatching = inProgress(1, 2)))
+        back()
+        assertFocus("movie_115", "there meanwhile")
+        press(Key.DirectionDown)
+        assertFocus("movie_121", "Down")
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun backFromAPageWhileContinueWatchingAndTheWallChangedOnAndroid8() = backFromAPageWhileContinueWatchingAndTheWallChanged()
+
+    @Test
+    fun backFromAPageWhileContinueWatchingAndTheWallChangedOnAndroid15() = backFromAPageWhileContinueWatchingAndTheWallChanged()
+
+    /** A card that has the focus does not report it again, so the screen must not forget it when it sends the focus there. */
+    private fun theFirstCardThatKeptTheFocusCanGo() = runAndroidComposeUiTest<ComponentActivity> {
+        val models = models(inLanguages(60))
+        setContent { Frame(models) }
+        waitForIdle()
+        openMovies()
+        press(Key.DirectionUp)
+        press(Key.DirectionCenter)
+        press(Key.DirectionDown)
+        press(Key.DirectionCenter)
+        // The other language begins with the same movie, and a further read of its first page drops it.
+        val list = inLanguages(60, language = null)
+        set(models, list)
+        assertFocus("movie_1", "the new list")
+        set(models, list.copy(movies = list.movies.drop(1)))
+        assertFocus("movie_1", "its first movie gone")
+        press(Key.DirectionRight)
+        focusedOn(2)
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun theFirstCardThatKeptTheFocusCanGoOnAndroid8() = theFirstCardThatKeptTheFocusCanGo()
+
+    @Test
+    @Config(sdk = [35])
+    fun theFirstCardThatKeptTheFocusCanGoOnAndroid15() = theFirstCardThatKeptTheFocusCanGo()
+
+    /**
+     * Left on a card of the first column, and [change] arrives [frames] later: in the same frame for 0, or before Left for a
+     * negative number. The menu keeps the focus, Back closes it, and the focus is on a card again.
+     */
+    private fun theMenuKeepsTheFocus(
+        start: MoviesState, keys: ComposeUiTest.() -> Unit, change: MoviesState, frames: IntRange,
+    ) {
+        for (frame in frames) runAndroidComposeUiTest<ComponentActivity> {
+            asOnTv()
+            val models = models(start)
+            setContent { Frame(models) }
+            waitForIdle()
+            openMovies()
+            keys()
+            mainClock.autoAdvance = false
+            if (frame < 0) {
+                models.moviesModel.state.value = change
+                repeat(-frame) { mainClock.advanceTimeByFrame() }
+            }
+            // Without a card that has the focus there is nothing to press Left on.
+            val pressed = onAllNodes(isFocused()).fetchSemanticsNodes().isNotEmpty()
+            if (pressed) onAllNodes(isFocused()).onLast().performKeyInput { pressKey(Key.DirectionLeft) }
+            if (frame >= 0) {
+                repeat(frame) { mainClock.advanceTimeByFrame() }
+                models.moviesModel.state.value = change
+            }
+            mainClock.autoAdvance = true
+            waitForIdle()
+            if (!pressed) return@runAndroidComposeUiTest
+            assertEquals("$frame frames", listOf("menu_movies"), focusedTags())
+            back()
+            onNodeWithTag("screen:live_menu").assertDoesNotExist()
+            // The card that was left may be gone, and then Android 8 gives the focus to the button.
+            val tag = focusedTags().singleOrNull().orEmpty()
+            assertTrue(
+                "$frame frames, after Back: ${focusedTags()}",
+                tag == "language" || tag.startsWith("movie_") || tag.startsWith("continue_"),
+            )
+        }
+    }
+
+    private fun aListInTheSameFrameLeavesTheFocusInTheMenu() {
+        val list = inLanguages(60)
+        theMenuKeepsTheFocus(list, { press(Key.DirectionDown, 2) }, list.withOtherMovies(), 0..2)
+        val withRail = list.copy(continueWatching = inProgress())
+        theMenuKeepsTheFocus(withRail, { press(Key.DirectionDown, 3) }, withRail.withOtherMovies(), 0..2)
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun aListInTheSameFrameLeavesTheFocusInTheMenuOnAndroid8() = aListInTheSameFrameLeavesTheFocusInTheMenu()
+
+    @Test
+    @Config(sdk = [35])
+    fun aListInTheSameFrameLeavesTheFocusInTheMenuOnAndroid15() = aListInTheSameFrameLeavesTheFocusInTheMenu()
+
+    private fun continueWatchingThatChangesInTheSameFrameLeavesTheFocusInTheMenu() {
+        val state = inLanguages(60).copy(continueWatching = inProgress())
+        for (rail in listOf(inProgress(3, 1, 2), inProgress(2, 3), emptyList())) {
+            theMenuKeepsTheFocus(state, {}, state.copy(continueWatching = rail), 0..2)
+        }
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun continueWatchingThatChangesInTheSameFrameLeavesTheFocusInTheMenuOnAndroid8() =
+        continueWatchingThatChangesInTheSameFrameLeavesTheFocusInTheMenu()
+
+    @Test
+    @Config(sdk = [35])
+    fun continueWatchingThatChangesInTheSameFrameLeavesTheFocusInTheMenuOnAndroid15() =
+        continueWatchingThatChangesInTheSameFrameLeavesTheFocusInTheMenu()
+
+    /** The focus is on its way after a change when Left opens the menu. */
+    private fun aMoveThatIsOnItsWayLeavesTheFocusInTheMenu() {
+        val list = inLanguages(60)
+        theMenuKeepsTheFocus(list, { press(Key.DirectionDown, 2) }, inLanguages(60, language = "de"), -4..-1)
+        val withRail = list.copy(continueWatching = inProgress())
+        theMenuKeepsTheFocus(
+            withRail, { press(Key.DirectionDown, 3) }, inLanguages(60, language = "de").copy(continueWatching = inProgress()), -4..-1,
+        )
+        theMenuKeepsTheFocus(withRail, {}, withRail.copy(continueWatching = inProgress(2, 3)), -4..-1)
+    }
+
+    @Test
+    @Config(sdk = [26])
+    fun aMoveThatIsOnItsWayLeavesTheFocusInTheMenuOnAndroid8() = aMoveThatIsOnItsWayLeavesTheFocusInTheMenu()
+
+    @Test
+    @Config(sdk = [35])
+    fun aMoveThatIsOnItsWayLeavesTheFocusInTheMenuOnAndroid15() = aMoveThatIsOnItsWayLeavesTheFocusInTheMenu()
 
     @Test
     fun onlyTheFirstColumnOpensTheMenu() = runComposeUiTest {
