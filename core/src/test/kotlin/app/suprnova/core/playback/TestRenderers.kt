@@ -39,6 +39,9 @@ internal class TestRenderers : RenderersFactory {
     /** Only the video decoder fails. */
     @Volatile var brokenPicture = false
 
+    /** The place in the movie of the first picture that the running stream gave. */
+    @Volatile var firstPictureMs = -1L
+
     override fun createRenderers(
         eventHandler: Handler, videoRendererEventListener: VideoRendererEventListener,
         audioRendererEventListener: AudioRendererEventListener, textRendererOutput: TextOutput, metadataRendererOutput: MetadataOutput,
@@ -111,6 +114,7 @@ internal class TestRenderers : RenderersFactory {
             if (broken || (brokenPicture && trackType == C.TRACK_TYPE_VIDEO)) throw createRendererException(IllegalStateException("broken"), format, PlaybackException.ERROR_CODE_DECODING_FAILED)
             readUntilUs = sample.timeUs
             if (first) video?.videoSizeChanged(VideoSize(1920, 1080))
+            if (first && trackType == C.TRACK_TYPE_VIDEO) firstPictureMs = (sample.timeUs - streamOffsetUs) / 1_000
             if (first) onFirst()
             first = false
             counters.renderedOutputBufferCount++
