@@ -150,6 +150,15 @@ fun PlayerScreen(
         if (state.showHint && (player is PlayerState.Loading || player is PlayerState.Playing)) {
             PlayerHint(Modifier.align(Alignment.BottomCenter))
         }
+        if (player is PlayerState.Playing && state.stream?.pictureNotSupported == true) {
+            // Above the place of the hint.
+            Text(
+                stringResource(R.string.player_no_picture),
+                Modifier.align(Alignment.BottomStart).windowInsetsPadding(controlInsets())
+                    .padding(start = 24.dp, end = 24.dp, bottom = 128.dp).testTag("no_picture"),
+                style = AppText.Body, color = AppColors.Text,
+            )
+        }
         if (problem != null) {
             Problem(problem, player, model, onCheckLogin.takeIf { Feature.SETTINGS in features }, onBack)
         }

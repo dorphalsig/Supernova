@@ -90,6 +90,9 @@ internal class Viewing(
     /** Set as soon as no further try makes sense. */
     private var stopCause: StopCause? = null
 
+    /** The streams whose format is in the log. One line for each is enough, not one for each try. */
+    private val named = mutableSetOf<Long>()
+
     /** A movie came to its end. */
     private var over = false
 
@@ -181,6 +184,7 @@ internal class Viewing(
         log.debug("Opens stream {} at address {}", source.number, server.number)
         val stream = parts.streams.open(url, parts.client(), permit, source.startAtMs())
         stream.onTracks = { source.tracksChanged(stream) }
+        stream.onFormat = { if (named.add(source.number)) logFormat(source.number, it) }
         // A listing with a picture that plays is better than the sound of this one.
         val failure = stream.start() ?: Failure.NOT_SUPPORTED.takeIf { stream.pictureNotSupported && source != sources.last() }
         if (failure == null) {

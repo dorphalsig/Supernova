@@ -250,6 +250,7 @@ internal class RealTitlePlayer(
             durationMs = player.duration.takeIf { it > 0 } ?: now.durationMs,
             canSeek = player.isCurrentMediaItemSeekable,
             soundNotSupported = tracks.read(player).soundNotSupported,
+            pictureNotSupported = player.currentTracks.pictureNotSupported,
         )
     }
 
