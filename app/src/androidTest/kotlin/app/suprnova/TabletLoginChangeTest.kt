@@ -51,6 +51,11 @@ class TabletLoginChangeTest : TabletAppTest() {
         graph.assertNewPasswordAndSameFavorites(favorites)
 
         press(KeyEvent.KEYCODE_BACK)
+        // Held upright, Back leads to the list of sections first.
+        if (standsUpright()) {
+            waitFor("the list of sections") { button(R.string.settings_about)() != null }
+            press(KeyEvent.KEYCODE_BACK)
+        }
         waitForHome()
         openLiveTv()
         tap(row)
