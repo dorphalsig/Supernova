@@ -1,6 +1,7 @@
 package app.suprnova.core.storage
 
 import app.suprnova.core.catalog.SortedChannel
+import app.suprnova.core.catalog.cleanName
 import app.suprnova.core.catalog.sortKey
 import app.suprnova.core.common.CountryState
 import app.suprnova.core.common.Scope
