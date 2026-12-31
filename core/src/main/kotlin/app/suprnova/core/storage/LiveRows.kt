@@ -20,6 +20,11 @@ private val SLOT_TOPICS = setOf(Topic.EVENT_SLOT, Topic.UNNAMED_SLOT)
  * @param areas the countries of each area
  */
 internal class LiveRows(channels: List<SortedChannel>, private val areas: Map<String, Set<String>>) {
+    private val alphabeticalPlaces = channels
+        .sortedWith(compareBy({ sortKey(it.clean.cleanName) }, { it.clean.cleanName }, { it.clean.raw.listing.value }))
+        .mapIndexed { place, channel -> channel.clean.raw.listing.value to place }
+        .toMap()
+
     /** For each scope the place of each state in it, by the state's code. */
     private val statePlaces: Map<String, Map<String, Int>> = buildMap<String, MutableSet<CountryState>> {
         for (channel in channels) {
@@ -40,7 +45,8 @@ internal class LiveRows(channels: List<SortedChannel>, private val areas: Map<St
             topics.map { topic ->
                 LiveRow(
                     accountId = title.accountId, titleId = title.id, scope = scope, topic = topic.number,
-                    place = state(scope, topic, from) * PLACES_PER_STATE + (title.number ?: LAST_NUMBER).coerceAtMost(LAST_NUMBER),
+                    place = state(scope, topic, from) * PLACES_PER_STATE +
+                        alphabeticalPlaces.getValue(from.clean.raw.listing.value).coerceAtMost(LAST_NUMBER),
                     isMain = topic == from.topic && topic !in SLOT_TOPICS,
                     adult = title.adult, chip = chip(topic, from, category), eventStart = from.clean.eventStart,
                     guideChannelId = guide?.guideChannelId, guideUntil = guide?.guideUntil ?: 0,

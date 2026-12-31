@@ -113,6 +113,37 @@ class CatalogStoreTest {
     }
 
     @Test
+    fun seriesSortKeysAreAlphabeticalWithoutChangingCategoryOrder() = runBlocking<Unit> {
+        categories("z", "a", type = ListType.SERIES)
+        save(
+            entry(1, "z", name = "Zulu"),
+            entry(2, "a", name = "Éclair"),
+            entry(3, "z", name = "Alpha"),
+            type = ListType.SERIES,
+        )
+
+        assertEquals(
+            listOf("alpha", "eclair", "zulu"),
+            data.rows("SELECT sort_key FROM listing WHERE type = ${ListType.SERIES.number} ORDER BY sort_key, provider_id")
+                .map { it.single() },
+        )
+        assertEquals(listOf("z", "a"), catalog.categories(account, ListType.SERIES).map { it.providerId })
+
+        movieCategory("DE - Kino")
+        save(
+            entry(4, "m", name = "DE - Zulu"),
+            entry(5, "m", name = "DE - Éclair"),
+            entry(6, "m", name = "DE - Alpha"),
+            type = ListType.MOVIE,
+        )
+        assertEquals(
+            listOf("alpha", "eclair", "zulu"),
+            data.rows("SELECT sort_key FROM listing WHERE type = ${ListType.MOVIE.number} ORDER BY sort_key, provider_id")
+                .map { it.single() },
+        )
+    }
+
+    @Test
     fun aRenamedCategoryGivesItsMoviesTheNewLanguageAtTheNextRead() = runBlocking<Unit> {
         movieCategory("DE - KINO")
         val list = arrayOf(entry(1, "m"), entry(2, "m", name = "EN - Kept"))

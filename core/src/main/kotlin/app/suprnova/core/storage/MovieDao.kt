@@ -4,7 +4,8 @@ import androidx.room3.ColumnInfo
 import androidx.room3.Dao
 import androidx.room3.Query
 
-internal const val MOVIE_COLUMNS = "l.id, l.account_id, l.raw_name, l.picture, l.added, l.year, l.genre, l.rating, l.provider_id, l.extension"
+internal const val MOVIE_COLUMNS =
+    "l.id, l.account_id, l.raw_name, l.picture, l.added, l.year, l.genre, l.rating, l.provider_id, l.extension, l.sort_key"
 
 /** A movie is visible if the provider did not mark it and none of its categories is for adults. */
 internal const val MOVIE_VISIBLE = """(:adult OR l.provider_adult = 0 AND NOT EXISTS (SELECT 1 FROM listing_category k
@@ -24,6 +25,18 @@ interface MovieDao {
            AND (l.added, l.id) < (:added, :last) AND $MOVIE_VISIBLE ORDER BY l.added DESC, l.id DESC LIMIT :limit""",
     )
     suspend fun newestOfLanguage(account: Long, language: String, added: Long, last: Long, adult: Boolean, limit: Int): List<StoredMovie>
+
+    @Query(
+        """SELECT $MOVIE_COLUMNS FROM listing l WHERE l.account_id = :account AND l.type = 1 AND (l.sort_key, l.id) > (:sortKey, :last)
+           AND $MOVIE_VISIBLE ORDER BY l.sort_key, l.id LIMIT :limit""",
+    )
+    suspend fun alphabetical(account: Long, sortKey: String, last: Long, adult: Boolean, limit: Int): List<StoredMovie>
+
+    @Query(
+        """SELECT $MOVIE_COLUMNS FROM listing l WHERE l.account_id = :account AND l.type = 1 AND l.language = :language
+           AND (l.sort_key, l.id) > (:sortKey, :last) AND $MOVIE_VISIBLE ORDER BY l.sort_key, l.id LIMIT :limit""",
+    )
+    suspend fun alphabeticalOfLanguage(account: Long, language: String, sortKey: String, last: Long, adult: Boolean, limit: Int): List<StoredMovie>
 
     // From one language to the next higher one by the index. DISTINCT would read the index entries of all movies.
     @Query(
@@ -51,4 +64,5 @@ data class StoredMovie(
     val rating: Double?,
     @ColumnInfo(name = "provider_id") val providerId: Long,
     val extension: String?,
+    @ColumnInfo(name = "sort_key") val sortKey: String,
 )

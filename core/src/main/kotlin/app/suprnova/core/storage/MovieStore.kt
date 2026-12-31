@@ -19,6 +19,11 @@ interface MovieStore {
      */
     suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows
 
+    /** One page, alphabetically by displayed title. [language] is a code, "" for movies without one, null for all. */
+    suspend fun alphabetical(
+        filter: Filter, account: AccountId, language: String?, after: MovieAlphaKey?, limit: Int,
+    ): MovieAlphaRows
+
     /** The languages that have at least one visible movie, "" among them if a movie has none. In no order. */
     suspend fun languages(filter: Filter, account: AccountId): List<String>
     suspend fun movie(filter: Filter, movie: MovieId): MovieCard?             // null: not visible or gone
@@ -30,6 +35,8 @@ interface MovieStore {
 /** The place of a movie in "newest first". */
 data class MovieKey(val added: Long, val movie: Long)
 data class MovieRows(val movies: List<MovieCard>, val next: MovieKey?)        // next null: the end of the list
+data class MovieAlphaKey(val sortKey: String, val movie: Long)
+data class MovieAlphaRows(val movies: List<MovieCard>, val next: MovieAlphaKey?)
 data class MovieCard(val movie: MovieId, val name: MovieName, val year: Int?, val genre: String?, val rating: Double?, val poster: PosterSource)
 
 /** [providerId] is the provider's number of the movie, [extension] the one of the list, null if it names no usable one. */
@@ -65,6 +72,21 @@ class RealMovieStore(
         val page = rows.take(limit)
         val next = page.lastOrNull()?.takeIf { rows.size > limit }?.let { MovieKey(it.added, it.id) }
         MovieRows(page.map { it.card(titles) }, next)
+    }
+
+    override suspend fun alphabetical(
+        filter: Filter, account: AccountId, language: String?, after: MovieAlphaKey?, limit: Int,
+    ): MovieAlphaRows = withContext(display) {
+        val sortKey = after?.sortKey ?: ""
+        val last = after?.movie ?: 0
+        val rows = if (language == null) {
+            dao.alphabetical(account.value, sortKey, last, filter.showsAdult, limit + 1)
+        } else {
+            dao.alphabeticalOfLanguage(account.value, language, sortKey, last, filter.showsAdult, limit + 1)
+        }
+        val page = rows.take(limit)
+        val next = page.lastOrNull()?.takeIf { rows.size > limit }?.let { MovieAlphaKey(it.sortKey, it.id) }
+        MovieAlphaRows(page.map { it.card(titles) }, next)
     }
 
     override suspend fun languages(filter: Filter, account: AccountId): List<String> = withContext(display) {

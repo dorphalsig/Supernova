@@ -61,7 +61,9 @@ import app.suprnova.tablet.frame.AppButton
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppIcons
 import app.suprnova.tablet.frame.AppText
+import app.suprnova.tablet.frame.LetterBubble
 import app.suprnova.tablet.frame.MenuRow
+import app.suprnova.tablet.frame.rememberLetterBubble
 import app.suprnova.tablet.player.ProgressRing
 import kotlinx.coroutines.flow.first
 
@@ -162,28 +164,35 @@ private fun Wall(model: MoviesViewModel, state: MoviesState, onMovie: (MovieId) 
     remember { grid.keepPlace(hadRail, hasRail) }
     LaunchedEffect(hasRail) { hadRail = hasRail }
     LoadMore(grid, state, model)
-    LazyVerticalGrid(
-        columns = GridCells.FixedSize(PosterWidth),
-        modifier = Modifier.testTag("list:movies").padding(top = 9.dp).fillMaxSize(),
-        state = grid,
-        contentPadding = PaddingValues(bottom = 24.dp),
-        horizontalArrangement = Arrangement.spacedBy(GAP),
-        verticalArrangement = Arrangement.spacedBy(ROW_GAP),
-    ) {
-        // Its own item with its own key: one that comes later does not push the wall down, it waits above it.
-        if (hasRail) {
-            item(key = "wall:continue", span = { GridItemSpan(maxLineSpan) }) { ContinueRow(state.continueWatching, onMovie) }
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            columns = GridCells.FixedSize(PosterWidth),
+            modifier = Modifier.testTag("list:movies").padding(top = 9.dp).fillMaxSize(),
+            state = grid,
+            contentPadding = PaddingValues(bottom = 24.dp),
+            horizontalArrangement = Arrangement.spacedBy(GAP),
+            verticalArrangement = Arrangement.spacedBy(ROW_GAP),
+        ) {
+            // Its own item with its own key: one that comes later does not push the wall down, it waits above it.
+            if (hasRail) {
+                item(key = "wall:continue", span = { GridItemSpan(maxLineSpan) }) { ContinueRow(state.continueWatching, onMovie) }
+            }
+            item(key = "wall:recent", span = { GridItemSpan(maxLineSpan) }) {
+                Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
+            }
+            itemsIndexed(state.movies, key = { _, card -> card.movie.value }) { index, card ->
+                Poster(
+                    card,
+                    Modifier.padding(bottom = GAP - ROW_GAP).testTag("movie_${index + 1}").width(PosterWidth)
+                        .clickable { onMovie(card.movie) },
+                )
+            }
         }
-        item(key = "wall:recent", span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(R.string.movies_recently_added), color = AppColors.Text, style = AppText.Heading)
-        }
-        itemsIndexed(state.movies, key = { _, card -> card.movie.value }) { index, card ->
-            Poster(
-                card,
-                Modifier.padding(bottom = GAP - ROW_GAP).testTag("movie_${index + 1}").width(PosterWidth)
-                    .clickable { onMovie(card.movie) },
-            )
-        }
+        val titleStart = if (hasRail) 2 else 1
+        val movieIndex = grid.layoutInfo.visibleItemsInfo
+            .firstOrNull { it.index >= titleStart }?.index?.minus(titleStart)
+        val letter = movieIndex?.let(state.movies::getOrNull)?.name?.title?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
+        LetterBubble(rememberLetterBubble(letter, grid.isScrollInProgress), Modifier.align(Alignment.CenterEnd).padding(end = MARGIN))
     }
 }
 

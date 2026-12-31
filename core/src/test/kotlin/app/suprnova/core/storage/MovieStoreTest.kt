@@ -44,6 +44,17 @@ class MovieStoreTest {
         return all
     }
 
+    private suspend fun alphabeticalPages(filter: Filter, limit: Int, language: String? = null): List<MovieCard> {
+        val all = mutableListOf<MovieCard>()
+        var after: MovieAlphaKey? = null
+        do {
+            val rows = store.alphabetical(filter, account, language, after, limit)
+            all += rows.movies
+            after = rows.next
+        } while (after != null)
+        return all
+    }
+
     private fun newestFirst(ids: List<Long>) = ids.sortedWith(compareByDescending<Long> { MovieCatalog.addedOf(it) }.thenByDescending { it })
 
     @Test
@@ -53,6 +64,19 @@ class MovieStoreTest {
         for (limit in listOf(3, 60, 98)) {
             assertEquals(newestFirst(visible), pages(filter, limit).map { it.movie.value })
         }
+    }
+
+    @Test
+    fun alphabeticalPagesUseDisplayedTitleAndKeepLanguageBoundaries() = runBlocking {
+        data.execute("UPDATE listing SET raw_name = 'Zulu', sort_key = 'zulu', language = 'de' WHERE id = 1")
+        data.execute("UPDATE listing SET raw_name = 'Éclair', sort_key = 'eclair', language = 'de' WHERE id = 2")
+        data.execute("UPDATE listing SET raw_name = 'alpha', sort_key = 'alpha', language = 'de' WHERE id = 3")
+        data.execute("UPDATE listing SET raw_name = 'Other', sort_key = 'other', language = 'fr' WHERE id = 4")
+
+        assertEquals(listOf(3L, 2L, 1L), alphabeticalPages(filter, 1, "de").map { it.movie.value })
+        val all = alphabeticalPages(filter, 2).map { it.movie.value }
+        assertEquals(listOf(3L, 2L), all.take(2))
+        assertEquals(1L, all.last())
     }
 
     @Test

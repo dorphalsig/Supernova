@@ -82,6 +82,25 @@ class LiveTvScreenTest : ScreenChecks() {
     @Test
     fun fiveHundredRowsScrollAndOpenUpright() = scrollsThroughAndOpens(UPRIGHT)
 
+    @Test
+    fun scrollingAcrossChannelInitialsShowsAndUpdatesTheLetterBubble() = runComposeUiTest {
+        val state = channels(120)
+        val rows = state.rows.mapIndexed { index, row ->
+            row.copy(channel = row.channel.copy(name = if (index < 30) "Alpha $index" else "Beta $index"))
+        }
+        val models = models(state.copy(rows = rows))
+        setContent { Frame(models) }
+        toLiveTv()
+        waitForIdle()
+
+        onNodeWithTag("list:channels").performScrollToIndex(40)
+        onNodeWithTag("letter_bubble").assertIsDisplayed()
+        onNodeWithText("B").assertExists()
+
+        onNodeWithTag("list:channels").performScrollToIndex(10)
+        onNodeWithText("A").assertExists()
+    }
+
     private fun lastRowEndsAboveTheSmallPicture(size: DpSize) = runComposeUiTest {
         // With the panels and a channel that plays, the frame draws the small picture.
         val models = models(channels(60).copy(playing = TitleId(1)), setOf(Feature.PLAYER_PANELS))

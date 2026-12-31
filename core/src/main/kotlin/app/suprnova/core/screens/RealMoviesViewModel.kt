@@ -16,7 +16,7 @@ import app.suprnova.core.screens.MoviesState.Content
 import app.suprnova.core.storage.CatalogStore
 import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.JobStore
-import app.suprnova.core.storage.MovieKey
+import app.suprnova.core.storage.MovieAlphaKey
 import app.suprnova.core.storage.MovieStore
 import app.suprnova.core.storage.Settings
 import app.suprnova.core.storage.UserStore
@@ -73,7 +73,7 @@ class RealMoviesViewModel(
 
     /** One read at a time, so that a first page never replaces a further one that came in between. */
     private val oneRead = Mutex()
-    private var next: MovieKey? = null
+    private var next: MovieAlphaKey? = null
     private var furtherPages = false
     private var listWasRead = false
 
@@ -139,7 +139,7 @@ class RealMoviesViewModel(
         // The own language may arrive late during the first load, so this is decided at each read of the first page.
         val there = movies.languages(session.filter, session.account)
         val language = languageToShow(session.choice, session.own, there)
-        val rows = movies.newest(session.filter, session.account, language, after = null, Tunables.PAGE_MOVIES)
+        val rows = movies.alphabetical(session.filter, session.account, language, after = null, Tunables.PAGE_MOVIES)
         val problem = loginProblem(sync.status.value, CatalogPart.MOVIES)
         val content = when {
             rows.movies.isNotEmpty() -> Content.MOVIES
@@ -169,7 +169,7 @@ class RealMoviesViewModel(
         more = viewModelScope.launch {
             oneRead.withLock {
                 val after = next ?: return@withLock
-                val rows = movies.newest(session.filter, session.account, shown.value.language, after, Tunables.PAGE_MOVIES)
+                val rows = movies.alphabetical(session.filter, session.account, shown.value.language, after, Tunables.PAGE_MOVIES)
                 next = rows.next
                 // A movie that got an older time since the page before would come twice.
                 shown.update { it.copy(movies = (it.movies + rows.movies).distinctBy { card -> card.movie }, hasMore = rows.next != null) }

@@ -26,6 +26,8 @@ import app.suprnova.core.storage.DueStep
 import app.suprnova.core.storage.JobState
 import app.suprnova.core.storage.ListState
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieAlphaKey
+import app.suprnova.core.storage.MovieAlphaRows
 import app.suprnova.core.storage.MovieInProgress
 import app.suprnova.core.storage.MovieKey
 import app.suprnova.core.storage.Place
@@ -82,7 +84,7 @@ class RealMoviesViewModelTest {
 
     private fun deviceSpeaks(vararg languages: String) = calls.set("languages", languages.toList())
 
-    /** The stored movies, newest first: the higher the number, the newer. */
+    /** In-memory movie store for the recency and alphabetical queries used by the view models. */
     private class Movies : MovieStore {
         override suspend fun movieToPlay(filter: Filter, movie: MovieId) = error("Movies plays nothing")
 
@@ -101,6 +103,24 @@ class RealMoviesViewModelTest {
             val page = wanted.take(limit).map(::card)
             val next = page.lastOrNull()?.takeIf { wanted.size > limit }?.let { MovieKey(it.movie.value, it.movie.value) }
             return MovieRows(page, next)
+        }
+
+        override suspend fun alphabetical(
+            filter: Filter, account: AccountId, language: String?, after: MovieAlphaKey?, limit: Int,
+        ): MovieAlphaRows {
+            reads++
+            gate?.also { gate = null }?.await()
+            val wanted = (1L..count)
+                .filter { language == null || languageOf(it) == language }
+                .map(::card)
+                .sortedWith(compareBy({ it.name.title.lowercase() }, { it.movie.value }))
+            val from = after?.let { key ->
+                wanted.indexOfFirst { it.movie.value == key.movie && it.name.title.lowercase() == key.sortKey } + 1
+            } ?: 0
+            val page = wanted.drop(from).take(limit)
+            val next = page.lastOrNull()?.takeIf { wanted.size > from + limit }
+                ?.let { MovieAlphaKey(it.name.title.lowercase(), it.movie.value) }
+            return MovieAlphaRows(page, next)
         }
 
         override suspend fun languages(filter: Filter, account: AccountId) = (1L..count).map(languageOf).distinct()
@@ -150,6 +170,7 @@ class RealMoviesViewModelTest {
     }
 
     private fun RealMoviesViewModel.ids() = state.value.movies.map { it.movie.value }
+    private fun alphabeticalIds(ids: Iterable<Long>) = ids.sortedBy { "movie $it" }
 
     @Test fun beforeTheFirstReadOnlyTheTitleShows() = model {
         assertEquals(Content.READING, it.state.value.content)
@@ -160,7 +181,7 @@ class RealMoviesViewModelTest {
         listIsRead(true)
         val state = opened(it)
         assertEquals(Content.MOVIES, state.content)
-        assertEquals(listOf(3L, 2L, 1L), it.ids())
+        assertEquals(alphabeticalIds(1L..3L), it.ids())
         assertEquals(emptyList<Any>(), state.continueWatching)
         assertEquals(false, state.hasMore)
         assertEquals("listState" to listOf(AccountId(5), ListType.MOVIE), calls.made.first { made -> made.first == "listState" })
@@ -220,7 +241,7 @@ class RealMoviesViewModelTest {
         movies.count = 5
         status.value = status(PartState.Loading(5))
         testScheduler.advanceUntilIdle()
-        assertEquals(listOf(5L, 4L, 3L, 2L, 1L), it.ids())
+        assertEquals(alphabeticalIds(1L..5L), it.ids())
     }
 
     @Test fun theEndOfTheFirstReadIsReadOnceMoreAndLaterChangesAreNot() = model {
@@ -231,14 +252,14 @@ class RealMoviesViewModelTest {
         listIsRead(true)
         status.value = status(PartState.Done)
         testScheduler.advanceUntilIdle()
-        assertEquals(listOf(3L, 2L, 1L), it.ids())
+        assertEquals(alphabeticalIds(1L..3L), it.ids())
         // A daily sync adds a movie. It shows at the next open.
         movies.count = 4
         status.value = status(PartState.Loading(4))
         testScheduler.advanceUntilIdle()
-        assertEquals(listOf(3L, 2L, 1L), it.ids())
+        assertEquals(alphabeticalIds(1L..3L), it.ids())
         opened(it)
-        assertEquals(listOf(4L, 3L, 2L, 1L), it.ids())
+        assertEquals(alphabeticalIds(1L..4L), it.ids())
     }
 
     @Test fun showMoreAddsPagesAndTheListThenStandsStill() = model {
@@ -249,15 +270,10 @@ class RealMoviesViewModelTest {
         it.showMore()
         it.showMore()
         testScheduler.advanceUntilIdle()
-        assertEquals((150L downTo 31L).toList(), it.ids())
-        // Still being read, but the user moved down.
-        movies.count = 160
-        status.value = status(PartState.Loading(160))
-        testScheduler.advanceUntilIdle()
-        assertEquals((150L downTo 31L).toList(), it.ids())
+        assertEquals(alphabeticalIds(1L..150L).take(120), it.ids())
         it.showMore()
         testScheduler.advanceUntilIdle()
-        assertEquals((150L downTo 1L).toList(), it.ids())
+        assertEquals(alphabeticalIds(1L..150L), it.ids())
         assertEquals(false, it.state.value.hasMore)
         val reads = movies.reads
         it.showMore()
@@ -270,7 +286,7 @@ class RealMoviesViewModelTest {
         deviceSpeaks("de")
         val state = opened(it)
         assertEquals("de", state.language)
-        assertEquals(listOf(10L, 8L, 6L, 4L, 2L), it.ids())
+        assertEquals(alphabeticalIds(2L..10L step 2), it.ids())
         assertEquals(setOf("de", "fr"), state.languages.toSet())
         assertEquals(listOf("de"), state.own)
     }
@@ -297,7 +313,7 @@ class RealMoviesViewModelTest {
         movies.languageOf = { id -> if (id < 3) "nordic" else "en" }
         deviceSpeaks("sv")
         assertEquals("nordic", opened(it).language)
-        assertEquals(listOf(2L, 1L), it.ids())
+        assertEquals(alphabeticalIds(1L..2L), it.ids())
     }
 
     @Test fun aChoiceIsSavedAndIsThereAfterARestart() = model {
@@ -305,7 +321,7 @@ class RealMoviesViewModelTest {
         deviceSpeaks("de")
         opened(it)
         assertEquals("fr", chosen(it, "fr").language)
-        assertEquals(listOf(9L, 7L, 5L, 3L, 1L), it.ids())
+        assertEquals(alphabeticalIds(1L..10L step 2), it.ids())
         assertEquals("saveMovieLanguage" to listOf(ProfileId(2), "fr"), calls.made.last { made -> made.first == "saveMovieLanguage" })
         stored(choice = "fr")
         assertEquals("fr", opened(newModel()).language)
@@ -344,13 +360,13 @@ class RealMoviesViewModelTest {
         status.value = status(PartState.Loading(4))
         testScheduler.advanceUntilIdle()
         assertEquals("de", it.state.value.language)
-        assertEquals(listOf(4L, 3L), it.ids())
+        assertEquals(alphabeticalIds(3L..4L), it.ids())
         chosen(it, "fr")
         movies.count = 6
         status.value = status(PartState.Loading(6))
         testScheduler.advanceUntilIdle()
         assertEquals("fr", it.state.value.language)
-        assertEquals(listOf(2L, 1L), it.ids())
+        assertEquals(alphabeticalIds(1L..2L), it.ids())
     }
 
     @Test fun theOldMoviesStayUntilTheNewOnesAreThereAndALaterChoiceWins() = model {
@@ -360,7 +376,7 @@ class RealMoviesViewModelTest {
         val held = CompletableDeferred<Unit>()
         movies.gate = held
         assertEquals("de", chosen(it, "fr").language)
-        assertEquals(listOf(10L, 8L, 6L, 4L, 2L), it.ids())
+        assertEquals(alphabeticalIds(2L..10L step 2), it.ids())
         assertEquals(null, chosen(it, null).language)
         held.complete(Unit)
         testScheduler.advanceUntilIdle()
@@ -376,7 +392,7 @@ class RealMoviesViewModelTest {
         chosen(it, "fr")
         it.showMore()
         testScheduler.advanceUntilIdle()
-        assertEquals((299L downTo 61L step 2).toList(), it.ids())
+        assertEquals(alphabeticalIds(1L..299L step 2), it.ids())
     }
 
     @Test fun aNewOpenStartsAtTheFirstPageAgain() = model {

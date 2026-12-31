@@ -8,6 +8,8 @@ import app.suprnova.core.common.ProfileId
 import app.suprnova.core.storage.DetailsStore
 import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.MovieInProgress
+import app.suprnova.core.storage.MovieAlphaKey
+import app.suprnova.core.storage.MovieAlphaRows
 import app.suprnova.core.storage.Place
 import app.suprnova.core.storage.StoredDetails
 import app.suprnova.core.common.MovieDetails
@@ -53,6 +55,8 @@ import kotlinx.coroutines.flow.SharedFlow
 class FakeMovieStore(val calls: Calls = Calls()) : MovieStore {
     override suspend fun newest(filter: Filter, account: AccountId, language: String?, after: MovieKey?, limit: Int): MovieRows =
         calls.answer("newest", filter, account, language, after, limit)
+    override suspend fun alphabetical(filter: Filter, account: AccountId, language: String?, after: MovieAlphaKey?, limit: Int): MovieAlphaRows =
+        calls.answer("alphabetical", filter, account, language, after, limit)
     override suspend fun languages(filter: Filter, account: AccountId): List<String> = calls.answer("languages", filter, account)
     override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = calls.answer("movie", filter, movie)
     override suspend fun movieToPlay(filter: Filter, movie: MovieId): PlayableMovie? = calls.answer("movieToPlay", filter, movie)

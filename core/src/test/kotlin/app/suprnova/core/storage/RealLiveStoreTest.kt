@@ -168,7 +168,8 @@ class RealLiveStoreTest {
         val third = store.page(filter, request(list, after = second.next))
         assertNull(first.previous)
         assertNull(third.next)
-        assertEquals((1L..70).map { "Channel $it" }, (first.rows + second.rows + third.rows).map { it.channel.name })
+        val expected = (1L..40).map { "Channel $it" }.sorted() + (41L..70).map { "Channel $it" }.sorted()
+        assertEquals(expected, (first.rows + second.rows + third.rows).map { it.channel.name })
         val back = store.page(filter, request(list, after = third.previous, backward = true))
         assertEquals(second.rows, back.rows)
         assertEquals(second.next, back.next)
@@ -180,6 +181,18 @@ class RealLiveStoreTest {
         guide(2, channel = 7)
         assertEquals(listOf("Channel 2"), names(ChannelList.All(listOf(germany)), onlyWithGuide = true))
         assertEquals(listOf("Channel 1", "Channel 2"), names(ChannelList.All(listOf(germany))))
+    }
+
+    @Test
+    fun channelsAreAlphabeticalWithinEachTopic() = runBlocking {
+        load(
+            sortedChannel(1, "Zulu", number = 1, topic = Topic.NEWS),
+            sortedChannel(2, "Alpha", number = 2, topic = Topic.NEWS),
+            sortedChannel(3, "Bravo", number = 3, topic = Topic.SPORTS),
+        )
+
+        assertEquals(listOf("Alpha", "Zulu"), names(ChannelList.InTopic(listOf(germany), Topic.NEWS)))
+        assertEquals(listOf("Bravo"), names(ChannelList.InTopic(listOf(germany), Topic.SPORTS)))
     }
 
     // Lists that share channels

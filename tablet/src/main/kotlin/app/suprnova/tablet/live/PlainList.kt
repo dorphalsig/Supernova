@@ -1,6 +1,7 @@
 package app.suprnova.tablet.live
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -42,6 +43,8 @@ import app.suprnova.core.storage.ChannelList
 import app.suprnova.core.storage.GridRow
 import app.suprnova.tablet.frame.AppColors
 import app.suprnova.tablet.frame.AppText
+import app.suprnova.tablet.frame.LetterBubble
+import app.suprnova.tablet.frame.rememberLetterBubble
 import app.suprnova.tablet.frame.SmallPictureMargin
 import app.suprnova.tablet.frame.smallPictureSize
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -84,7 +87,7 @@ internal fun PlainList(state: LiveTvState, onWatch: (TitleId) -> Unit, onMore: (
     val screenWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val free = smallPictureSize(screenWidth).height + SmallPictureMargin
 
-    Column(modifier.testTag("screen:live_list").fillMaxSize()) {
+    Box(modifier.testTag("screen:live_list").fillMaxSize()) {
         LazyColumn(
             // Not a part of a screen: it only holds them, and a tap beside the open topics must find a place next to them.
             Modifier.testTag("list:channels").fillMaxSize(),
@@ -101,6 +104,9 @@ internal fun PlainList(state: LiveTvState, onWatch: (TitleId) -> Unit, onMore: (
                     )
                 }
             }
+            val firstVisible = list.layoutInfo.visibleItemsInfo.firstOrNull()?.index?.let(rows::getOrNull)
+            val letter = firstVisible?.channel?.name?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
+            LetterBubble(rememberLetterBubble(letter, list.isScrollInProgress), Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
         }
     }
 }

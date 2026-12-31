@@ -25,6 +25,8 @@ import app.suprnova.core.storage.DetailsStore
 import app.suprnova.core.storage.HistoryStore
 import app.suprnova.core.storage.JobState
 import app.suprnova.core.storage.MovieCard
+import app.suprnova.core.storage.MovieAlphaKey
+import app.suprnova.core.storage.MovieAlphaRows
 import app.suprnova.core.storage.MovieInProgress
 import app.suprnova.core.storage.MovieStore
 import app.suprnova.core.storage.Place
@@ -98,6 +100,8 @@ class RealMoviePageViewModelTest {
         override suspend fun movieToPlay(filter: Filter, movie: MovieId): PlayableMovie? = there
         override suspend fun movie(filter: Filter, movie: MovieId): MovieCard? = there?.card
         override suspend fun newest(filter: Filter, account: AccountId, language: String?, after: app.suprnova.core.storage.MovieKey?, limit: Int) =
+            error("The page lists nothing")
+        override suspend fun alphabetical(filter: Filter, account: AccountId, language: String?, after: MovieAlphaKey?, limit: Int): MovieAlphaRows =
             error("The page lists nothing")
         override suspend fun languages(filter: Filter, account: AccountId) = error("The page lists nothing")
     }

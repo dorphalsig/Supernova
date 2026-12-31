@@ -252,6 +252,24 @@ class MoviesScreenTest : ScreenChecks() {
         assertEquals(listOf("showMore()"), models.moviesModel.calls)
     }
 
+    @Test
+    fun scrollingAcrossMovieInitialsShowsAndUpdatesTheLetterBubble() = runAndroidComposeUiTest<ComponentActivity> {
+        val state = wall(120)
+        val movies = state.movies.mapIndexed { index, movie ->
+            movie.copy(name = movie.name.copy(title = if (index < 30) "Alpha $index" else "Beta $index"))
+        }
+        val models = models(state.copy(movies = movies))
+        setContent { Screen(models) }
+        waitForIdle()
+
+        onNodeWithTag("list:movies").performScrollToIndex(40)
+        onNodeWithTag("letter_bubble").assertIsDisplayed()
+        onNodeWithText("B").assertIsDisplayed()
+
+        onNodeWithTag("list:movies").performScrollToIndex(10)
+        onNodeWithText("A").assertIsDisplayed()
+    }
+
     private fun says(content: Content, message: String?) = runAndroidComposeUiTest<ComponentActivity> {
         val models = models(MoviesState(content, emptyList(), emptyList(), hasMore = false, language = null, languages = emptyList(), own = emptyList(), problem = null))
         setContent { Screen(models) }

@@ -2,6 +2,7 @@ package app.suprnova.core.storage
 
 import app.suprnova.core.catalog.MovieLanguages
 import app.suprnova.core.catalog.MovieTitles
+import app.suprnova.core.catalog.sortKey
 import app.suprnova.core.common.AccountId
 import app.suprnova.core.common.AdultField
 import app.suprnova.core.common.CategoryEntry
@@ -106,7 +107,8 @@ class RealCatalogStore(
                 new += row
             } else {
                 // The same fingerprint is the same entry (DEC-17). The language also counts, because the category or the rules may be new.
-                if (old.fingerprint != entry.fingerprint || old.language != language) changed += row
+                val sortKeyChanged = type != ListType.LIVE && old.sortKey != row.sortKey
+                if (old.fingerprint != entry.fingerprint || old.language != language || sortKeyChanged) changed += row
                 if (type == ListType.MOVIE && old.fingerprint != entry.fingerprint) outdated += old.id
                 ids[entry.id] = old.id
             }
@@ -137,12 +139,18 @@ class RealCatalogStore(
 
     /** The columns that the sorting fills stay. Only the two names start again as the raw name (T29 cleans them). */
     private fun rowOf(account: Long, type: ListType, entry: ProviderEntry, old: ListingRow?): ListingRow {
+        val key = when (type) {
+            // The channel sorter replaces this raw key after the catalog write.
+            ListType.LIVE -> entry.name.lowercase()
+            ListType.MOVIE -> sortKey(titles.cut(entry.name).title)
+            ListType.SERIES -> sortKey(entry.name)
+        }
         val row = old ?: ListingRow(
             accountId = account, type = type.number, providerId = entry.id, fingerprint = entry.fingerprint,
-            rawName = entry.name, name = entry.name, sortKey = entry.name.lowercase(),
+            rawName = entry.name, name = entry.name, sortKey = key,
         )
         return row.copy(
-            fingerprint = entry.fingerprint, rawName = entry.name, name = entry.name, sortKey = entry.name.lowercase(),
+            fingerprint = entry.fingerprint, rawName = entry.name, name = entry.name, sortKey = key,
             number = entry.number, picture = entry.picture,
             // 0 puts a movie without the time at the end of "newest first".
             added = if (type == ListType.MOVIE) entry.added ?: 0 else entry.added,
