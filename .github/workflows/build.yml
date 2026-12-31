@@ -3,8 +3,9 @@ on:
   # A change of documents only starts nothing.
   pull_request:
     paths-ignore: ['**.md', 'LICENSE']
-  # Pushes to every branch run the build and unit tests. Main also builds and keeps its APK.
+  # Every merge builds main and keeps its APK. A run on main also fills the caches that every pull request reads.
   push:
+    branches: [main]
     paths-ignore: ['**.md', 'LICENSE']
   workflow_dispatch:
 
@@ -19,7 +20,6 @@ permissions:
 jobs:
   build:
     name: build
-    if: github.event_name != 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -46,25 +46,6 @@ jobs:
           name: suprnova-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
-
-  unit-tests:
-    name: unit tests
-    if: github.event_name == 'push' && github.ref != 'refs/heads/main'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v5
-      # Robolectric's Android jars are not held in Gradle's cache.
-      - uses: actions/cache@v5
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '*/src/test/resources/robolectric.properties') }}
-      - run: ./gradlew testDebugUnitTest :fakeprovider:test
 
   # The emulator tests of a pull request: FirstJoinTest, those it changes and those its text names in a line
   # "Device tests: HomeTest TabletHomeTest". A change of the database adds the update test. On main they do not run.
