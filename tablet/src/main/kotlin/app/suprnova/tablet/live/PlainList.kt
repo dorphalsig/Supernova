@@ -104,10 +104,10 @@ internal fun PlainList(state: LiveTvState, onWatch: (TitleId) -> Unit, onMore: (
                     )
                 }
             }
-            val firstVisible = list.layoutInfo.visibleItemsInfo.firstOrNull()?.index?.let(rows::getOrNull)
-            val letter = firstVisible?.channel?.name?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
-            LetterBubble(rememberLetterBubble(letter, list.isScrollInProgress), Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
         }
+        val firstVisible = list.layoutInfo.visibleItemsInfo.firstOrNull()?.index?.let(rows::getOrNull)
+        val letter = firstVisible?.channel?.name?.firstOrNull { it.isLetterOrDigit() }?.uppercase()
+        LetterBubble(rememberLetterBubble(letter, list.isScrollInProgress), Modifier.align(Alignment.CenterEnd).padding(end = 8.dp))
     }
 }
 
