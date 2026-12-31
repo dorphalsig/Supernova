@@ -3,9 +3,8 @@ on:
   # A change of documents only starts nothing.
   pull_request:
     paths-ignore: ['**.md', 'LICENSE']
-  # Every merge builds main and keeps its APK. A run on main also fills the caches that every pull request reads.
+  # Pushes to every branch run the build and unit tests. Main also builds and keeps its APK.
   push:
-    branches: [main]
     paths-ignore: ['**.md', 'LICENSE']
   workflow_dispatch:
 
@@ -106,7 +105,7 @@ jobs:
   # the right to write to the repository are only in the next job.
   apk:
     name: apk
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -131,7 +130,7 @@ jobs:
   # a pull request can change this file, but GitHub then refuses the job. README, "Signing key", says how to set it up.
   publish:
     name: publish
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: apk
     runs-on: ubuntu-latest
     timeout-minutes: 10
