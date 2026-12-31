@@ -1,17 +1,12 @@
-name: build
+name: PR
 on:
   # A change of documents only starts nothing.
   pull_request:
     paths-ignore: ['**.md', 'LICENSE']
-  # Every merge builds main and keeps its APK. A run on main also fills the caches that every pull request reads.
-  push:
-    branches: [main]
-    paths-ignore: ['**.md', 'LICENSE']
-  workflow_dispatch:
 
-# A new push to a pull request stops the run of the old one. Each merge keeps its own run, because it makes an APK.
+# A new push to a pull request stops the run of the old one.
 concurrency:
-  group: build-${{ github.event.pull_request.number || github.run_id }}
+  group: pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 permissions:
@@ -40,12 +35,6 @@ jobs:
       - run: scripts/check-test-build.sh --built
       # A call that needs a newer Android than minSdk compiles and passes the unit tests. Only lint sees it.
       - run: ./gradlew :app:lintDebug -PnewApiOnly
-      # The APK to install on a device. The release build has no signing key, so this is the debug build.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: suprnova-apk
-          path: app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
 
   # The emulator tests of a pull request: FirstJoinTest, those it changes and those its text names in a line
   # "Device tests: HomeTest TabletHomeTest". A change of the database adds the update test. On main they do not run.
@@ -101,64 +90,3 @@ jobs:
         env:
           BUILD: ${{ needs.build.result }}
           DEVICE: ${{ needs.device.result }}
-
-  # Each merge puts its APKs on GitHub. This job builds them. Gradle runs the code of many libraries, so the key and
-  # the right to write to the repository are only in the next job.
-  apk:
-    name: apk
-    if: github.event_name == 'push'
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v5
-      - run: scripts/release-apk.sh build "$RUNNER_TEMP/apk"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: unsigned-release
-          path: ${{ runner.temp }}/apk/*.apk
-          if-no-files-found: error
-          retention-days: 1
-
-  # Signs the APKs and creates the release. The key is a secret of the environment `release`, which only main may use:
-  # a pull request can change this file, but GitHub then refuses the job. README, "Signing key", says how to set it up.
-  publish:
-    name: publish
-    if: github.event_name == 'push'
-    needs: apk
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    environment: release
-    permissions:
-      contents: write
-    steps:
-      - id: key
-        run: |
-          if [ -n "$KEYSTORE" ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
-          else echo "::warning::No APK was published. The environment \"release\" has no secret TEST_SIGNING_KEYSTORE. See README, \"Signing key\"."; fi
-        env:
-          KEYSTORE: ${{ secrets.TEST_SIGNING_KEYSTORE }}
-      - if: steps.key.outputs.there == 'yes'
-        uses: actions/checkout@v6
-        with:
-          # The text of the release lists the commits since the last one.
-          fetch-depth: 0
-          persist-credentials: false
-      - if: steps.key.outputs.there == 'yes'
-        uses: actions/download-artifact@v8
-        with:
-          name: unsigned-release
-          path: ${{ runner.temp }}/apk
-      - if: steps.key.outputs.there == 'yes'
-        run: scripts/release-apk.sh publish "$RUNNER_TEMP/apk"
-        env:
-          # The key store in base64.
-          KEYSTORE: ${{ secrets.TEST_SIGNING_KEYSTORE }}
-          GH_TOKEN: ${{ github.token }}
