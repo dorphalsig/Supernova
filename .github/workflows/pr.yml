@@ -1,8 +1,6 @@
 name: PR
 on:
-  # A change of documents only starts nothing.
   pull_request:
-    paths-ignore: ['**.md', 'LICENSE']
 
 # A new push to a pull request stops the run of the old one.
 concurrency:
@@ -35,6 +33,28 @@ jobs:
       - run: scripts/check-test-build.sh --built
       # A call that needs a newer Android than minSdk compiles and passes the unit tests. Only lint sees it.
       - run: ./gradlew :app:lintDebug -PnewApiOnly
+      - uses: actions/upload-artifact@v7
+        with:
+          name: suprnova-pr-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  deploy:
+    name: deploy preview
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: preview
+    permissions:
+      actions: read
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: suprnova-pr-apk
+          path: ${{ runner.temp }}/preview
+      - run: find "$RUNNER_TEMP/preview" -type f -name '*.apk' -size +0c -print -quit | grep -q .
 
   # The emulator tests of a pull request: FirstJoinTest, those it changes and those its text names in a line
   # "Device tests: HomeTest TabletHomeTest". A change of the database adds the update test. On main they do not run.
@@ -80,13 +100,14 @@ jobs:
   ready:
     name: ready to review
     if: always() && github.event_name == 'pull_request'
-    needs: [build, choose, device]
+    needs: [build, choose, device, deploy]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - run: |
-          echo "build: $BUILD, device tests: $DEVICE"
-          [ "$BUILD" = success ] && [ "$DEVICE" = success ]
+          echo "build: $BUILD, device tests: $DEVICE, preview deployment: $DEPLOY"
+          [ "$BUILD" = success ] && [ "$DEVICE" = success ] && [ "$DEPLOY" = success ]
         env:
           BUILD: ${{ needs.build.result }}
           DEVICE: ${{ needs.device.result }}
+          DEPLOY: ${{ needs.deploy.result }}
