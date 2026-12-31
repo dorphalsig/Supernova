@@ -1,0 +1,93 @@
+name: push
+on:
+  push:
+    branches: ['**']
+    paths-ignore: ['**.md', 'LICENSE']
+  workflow_dispatch:
+
+concurrency:
+  group: push-${{ github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - uses: actions/cache@v5
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '*/src/test/resources/robolectric.properties') }}
+      - run: ./gradlew assembleDebug assembleRelease testDebugUnitTest :fakeprovider:test assembleDebugAndroidTest -PtestBuild
+      - run: scripts/check-test-build.sh --built
+      - run: ./gradlew :app:lintDebug -PnewApiOnly
+      - uses: actions/upload-artifact@v7
+        with:
+          name: suprnova-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  apk:
+    name: apk
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - run: scripts/release-apk.sh build "$RUNNER_TEMP/apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-release
+          path: ${{ runner.temp }}/apk/*.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: publish
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - id: key
+        run: |
+          if [ -n "$KEYSTORE" ]; then echo "there=yes" >> "$GITHUB_OUTPUT"
+          else echo "::warning::No APK was published. The environment \"release\" has no secret TEST_SIGNING_KEYSTORE. See README, \"Signing key\"."; fi
+        env:
+          KEYSTORE: ${{ secrets.TEST_SIGNING_KEYSTORE }}
+      - if: steps.key.outputs.there == 'yes'
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: steps.key.outputs.there == 'yes'
+        uses: actions/download-artifact@v8
+        with:
+          name: unsigned-release
+          path: ${{ runner.temp }}/apk
+      - if: steps.key.outputs.there == 'yes'
+        run: scripts/release-apk.sh publish "$RUNNER_TEMP/apk"
+        env:
+          KEYSTORE: ${{ secrets.TEST_SIGNING_KEYSTORE }}
+          GH_TOKEN: ${{ github.token }}

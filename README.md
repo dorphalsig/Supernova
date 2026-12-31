@@ -80,11 +80,15 @@ nothing while the app is not up yet; repeat the `forward` line then.
 
 Do not log with `android.util.Log` in the app's code. A test refuses it.
 
-A pull request starts the workflow `build` by itself; a change of documents only starts nothing. It runs both builds
-and all tests without an emulator, and beside them these emulator tests: `FirstJoinTest`, each test class that the
+A pull request starts the workflow `PR`. It runs both builds and all tests without an emulator, and beside them these
+emulator tests: `FirstJoinTest`, each test class that the
 pull request adds or changes, and those that its text names, for example `Device tests: HomeTest TabletHomeTest`.
-`scripts/device-tests-of-pr.py` chooses them and the Android version. The check `ready to review` is green when all
-of them are. A new push stops the run of the old one.
+`scripts/device-tests-of-pr.py` chooses them and the Android version. The workflow uploads a debug APK artifact and
+deploys it to the secret-free `preview` environment. The check `ready to review` is green only when the build, device
+tests, and preview deployment succeed. Branch pushes run tests independently in the workflow `push`.
+
+An approval of the current PR head also starts `approved PR APK`, which uploads a debug APK for the exact approved
+commit. GitHub starts review-triggered workflows only after they are present on the default branch.
 
 All emulator tests run once for each milestone, on the workflow `emulator`, which is started by hand (Actions,
 "emulator", "Run workflow") and covers Android 8 and 16.
@@ -98,6 +102,11 @@ the repository: every branch could read a secret of the repository. Set it up in
 1. Create `release`, or open it if GitHub already made it. GitHub makes a missing environment without any rule.
 2. Under "Deployment branches and tags" choose "Selected branches and tags" and add the branch `main`.
 3. Only then add the secret there.
+
+**PR preview deployment.** The `PR` workflow uses the secret-free environment `preview`; GitHub creates it automatically
+when the workflow first runs if it does not exist. In Settings, "Rulesets", edit `Main` and require a deployment to
+`preview` before merging, replacing `release` in that requirement. Keep `preview` separate from `release` and do not
+put signing secrets in it; `release` is restricted to `main` so only merged code can publish.
 
 Without the secret nothing is published, and the job `publish` shows a warning.
 
