@@ -85,7 +85,8 @@ emulator tests: `FirstJoinTest`, each test class that the
 pull request adds or changes, and those that its text names, for example `Device tests: HomeTest TabletHomeTest`.
 `scripts/device-tests-of-pr.py` chooses them and the Android version. The workflow uploads a debug APK artifact and
 deploys it to the secret-free `preview` environment. The check `ready to review` is green only when the build, device
-tests, and preview deployment succeed. Branch pushes run tests independently in the workflow `push`.
+tests, and preview deployment succeed. Feature-branch tests run through the PR workflow only. The workflow `push`
+runs on `main` to build and publish APKs without repeating the PR tests; it can also be started manually for a build.
 
 An approval of the current PR head also starts `approved PR APK`, which uploads a debug APK for the exact approved
 commit. GitHub starts review-triggered workflows only after they are present on the default branch.
