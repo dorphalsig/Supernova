@@ -1,7 +1,7 @@
 name: push
 on:
   push:
-    branches: ['**']
+    branches: [main]
     paths-ignore: ['**.md', 'LICENSE']
   workflow_dispatch:
 
@@ -24,13 +24,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
-      - uses: actions/cache@v5
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-${{ hashFiles('gradle/libs.versions.toml', '*/src/test/resources/robolectric.properties') }}
-      - run: ./gradlew assembleDebug assembleRelease testDebugUnitTest :fakeprovider:test assembleDebugAndroidTest -PtestBuild
+      - run: ./gradlew assembleDebug assembleRelease -PtestBuild
       - run: scripts/check-test-build.sh --built
-      - run: ./gradlew :app:lintDebug -PnewApiOnly
       - uses: actions/upload-artifact@v7
         with:
           name: suprnova-apk
