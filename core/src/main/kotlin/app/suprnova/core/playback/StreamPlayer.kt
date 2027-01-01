@@ -105,7 +105,7 @@ internal class StreamPlayer(
         val buffer = bufferBytes(memory)
         log.info("Player created with a buffer of {} MB, Android gives the app {} MB", buffer / MB, memory)
         val sound = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
-        return ExoPlayer.Builder(context, renderers)
+        return ExoPlayer.Builder(context, playWhatArrived(renderers))
             .setLoadControl(DefaultLoadControl.Builder().setTargetBufferBytes(buffer).build())
             .setUsePlatformDiagnostics(false)
             .setHandleAudioBecomingNoisy(true)

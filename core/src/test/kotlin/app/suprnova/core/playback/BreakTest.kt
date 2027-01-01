@@ -2,6 +2,7 @@ package app.suprnova.core.playback
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.Quality
+import app.suprnova.core.common.StreamFormat
 import app.suprnova.fakeprovider.Endpoint
 import app.suprnova.fakeprovider.Fault
 import org.junit.After
@@ -137,6 +138,37 @@ class BreakTest {
         assertEquals("the permit is closed", 1, connectionCalls().count { it == "playbackEnded" })
         rig.tuner.retry()
         rig.untilPlaying(1)
+    }
+
+    /** Each request brings about 1.5 seconds before the decoder has its first picture. They play, and the attempts still end. */
+    private fun playsWhatArrivedBeforeEachBreak(format: StreamFormat) {
+        rig = TunerRig()
+        rig.channels[1] = TunerRig.channel(1, format = format)
+        rig.renderers.firstTakesMs = 450
+        rig.resetAfter = 45_000
+        rig.tune(1)
+        rig.untilPlaying(1)
+        // An HLS channel asks for its playlist more than once in each try.
+        val counted = format == StreamFormat.TS
+        if (counted) assertEquals("the first try plays", 1, rig.tries(1))
+        assertEquals(StopCause.ChannelNotResponding, rig.untilStopped().cause)
+        assertEquals((1..6).toList(), attempts().distinct())
+        if (counted) assertEquals("the start and six attempts", 7, rig.tries(1))
+        assertTrue("never two connections", rig.connections.mostOpenSockets <= 1)
+    }
+
+    @Test fun aTsChannelPlaysWhatArrivedBeforeEachBreak() = playsWhatArrivedBeforeEachBreak(StreamFormat.TS)
+
+    @Test fun anHlsChannelPlaysWhatArrivedBeforeEachBreak() = playsWhatArrivedBeforeEachBreak(StreamFormat.HLS)
+
+    @Test fun aChannelThatBreaksOffWithoutAPictureEndsAfterItsFourTries() {
+        rig = TunerRig()
+        rig.renderers.firstTakesMs = 450
+        rig.resetAfter = 1_000
+        rig.tune(1)
+        assertEquals(StopCause.ChannelNotResponding, rig.untilStopped().cause)
+        assertEquals(4, rig.tries(1))
+        assertEquals(emptyList<Int>(), attempts())
     }
 
     @Test fun aCleanEndCountsAsADrop() {

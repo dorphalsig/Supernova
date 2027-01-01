@@ -298,7 +298,7 @@ class MoviePlayTest {
         assertEquals("one request for each start", listOf(0L, 0L), requests())
     }
 
-    /** Until its first picture, a player takes a broken connection for a failed start. So the break has to come later. */
+    /** The break comes when the test says so, long after the first picture. */
     @Test fun aMovieThatWasResumedBreaksOffWhileItPlaysAndGoesOnAtItsPlace() {
         rig.renderers.firstTakesMs = 500
         rig.provider.fail(Fault.Stall, Endpoint.STREAM)
@@ -309,6 +309,25 @@ class MoviePlayTest {
         assertTrue("the buffer was played first: $place", place in 315_000..325_000)
         assertGoesOnHere()
         assertEquals(listOf(1), attempts())
+    }
+
+    @Test fun aMovieThatBreaksOffBeforeItsFirstPictureEachTimePlaysWhatArrivedAndGoesOnBehindIt() {
+        rig.renderers.firstTakesMs = 450
+        rig.provider.fail(Fault.BreakOff, Endpoint.STREAM)
+        play(142_000)
+        rig.until("the third part plays") { place > 142_000 + 45_000 && isPlaying() }
+        assertEquals("each part was steady, so the count began again", listOf(1, 1), attempts())
+        val firstBytes = requests().filter { it > 0 }
+        assertEquals("each request goes on behind the one before: $firstBytes", firstBytes.sorted().distinct(), firstBytes)
+    }
+
+    @Test fun aMovieThatBreaksOffWithoutAPictureEndsAfterItsFourTries() {
+        rig.renderers.firstTakesMs = 450
+        rig.resetAfter = 100_000
+        movies.play(FILTER, MovieId(MOVIE), 0)
+        assertEquals(StopCause.ChannelNotResponding, untilStopped())
+        assertEquals(4, requests().size)
+        assertEquals(emptyList<Int>(), attempts())
     }
 
     @Test fun aDropAfterAJumpGoesOnBehindTheJump() {
