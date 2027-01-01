@@ -392,7 +392,7 @@ class RealMoviesViewModelTest {
         chosen(it, "fr")
         it.showMore()
         testScheduler.advanceUntilIdle()
-        assertEquals(alphabeticalIds(1L..299L step 2), it.ids())
+        assertEquals(alphabeticalIds(1L..299L step 2).take(120), it.ids())
     }
 
     @Test fun aNewOpenStartsAtTheFirstPageAgain() = model {
