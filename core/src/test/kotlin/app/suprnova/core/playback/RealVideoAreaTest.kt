@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
 import androidx.media3.common.Player
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.lang.reflect.Proxy
@@ -35,6 +36,26 @@ class RealVideoAreaTest {
         holder.player = recording(player, given)
         compose.waitForIdle()
         assertSame(surface, given.last())
+        player.release()
+    }
+
+    /** The app was opened twice, such as by the installer and by its icon, and the second activity was closed. */
+    @Test fun anActivityThatShowsAgainGetsThePlayerBack() {
+        val player = androidx.media3.exoplayer.ExoPlayer.Builder(compose.activity).build()
+        val given = mutableListOf<Any?>()
+        holder.player = recording(player, given)
+        compose.setContent { RealVideoArea(holder).Show(Modifier.size(160.dp, 90.dp)) }
+        compose.waitForIdle()
+        assertSame(views().filterIsInstance<SurfaceView>().single(), given.last())
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        val second = SurfaceView(compose.activity)
+        checkNotNull(holder.player).setVideoSurfaceView(second)
+        compose.waitForIdle()
+        assertSame("The hidden activity took the player", second, given.last())
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertSame(views().filterIsInstance<SurfaceView>().single(), given.last())
         player.release()
     }
 
