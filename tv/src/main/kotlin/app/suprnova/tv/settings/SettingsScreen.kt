@@ -24,6 +24,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import app.suprnova.tv.frame.ShortMessage
+import app.suprnova.core.screens.SaveLogDialog
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -62,20 +65,29 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Settings on the TV: the section Account and its form, frames 17m and 17n. The left column has the sections that are built,
- * and the open one stands beside it. Only Account is built, so [startAtRegions] is not used until S43. Back goes from the
- * form as Cancel does, from the section to the list of sections, and from there out of Settings with [onBack].
+ * Settings on the TV: the section Account with its form, frames 17m and 17n, and About, frame 17q. The left column has the
+ * sections that are built, and the chosen one stands beside it. Regions is not built, so [startAtRegions] is not used until
+ * S43. Back goes from the form as Cancel does, from a section to the list of sections, and from there out of Settings
+ * with [onBack].
  */
 @Composable
 fun SettingsScreen(model: SettingsViewModel, startAtRegions: Boolean, onLoading: () -> Unit, onBack: () -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     val form = state.form
-    // The entry Account of the left column, and where the focus enters the section: the first address or "Edit".
-    val section = remember { FocusRequester() }
+    var chosen by rememberSaveable { mutableStateOf(Section.ACCOUNT) }
+    // The form belongs to Account, also when "Check login and address" opened it.
+    val shownSection = if (form != null) Section.ACCOUNT else chosen
+    // The entries of the left column, and where the focus enters the section: the first address, "Edit" or "Save log".
+    val rows = remember { Section.entries.associateWith { FocusRequester() } }
+    val section = rows.getValue(shownSection)
     val entry = remember { FocusRequester() }
     var inSection by remember { mutableStateOf(false) }
     var formWasOpen by remember { mutableStateOf(false) }
+    // Counts the choices in the left column. The section has to be drawn before it can take the focus.
+    var entered by remember { mutableIntStateOf(0) }
     val open = form != null
+    LaunchedEffect(open) { if (open) chosen = Section.ACCOUNT }
+    LaunchedEffect(entered) { if (entered > 0) entry.requestFocus() }
 
     // Below the PIN prompt no command works, so Back and the focus belong to the prompt then.
     // Where the focus is counts at the press itself: a second Back can come before the next frame, and still has to leave.
@@ -101,26 +113,75 @@ fun SettingsScreen(model: SettingsViewModel, startAtRegions: Boolean, onLoading:
         Column(Modifier.padding(start = 48.dp, top = 28.dp).width(240.dp).testTag("screen:settings_sections")) {
             Text(stringResource(R.string.common_settings), Modifier.testTag("title"), style = AppText.Title, color = AppColors.Text)
             Spacer(Modifier.height(14.dp))
-            ListRow(
-                stringResource(R.string.settings_account), onClick = { entry.requestFocus() },
-                Modifier.fillMaxWidth().testTag("section_1").focusRequester(section).leads(right = entry),
-                selected = true,
-            )
+            Section.entries.forEach { one ->
+                fun enter() {
+                    // Another section ends the form, as Cancel does.
+                    if (form != null && one != Section.ACCOUNT) model.editAccount(false)
+                    chosen = one
+                    entered++
+                }
+                ListRow(
+                    stringResource(one.title), onClick = ::enter,
+                    Modifier.fillMaxWidth().testTag("section_${one.number}").focusRequester(rows.getValue(one))
+                        .onPreviewKeyEvent {
+                            if (it.key != Key.DirectionRight) return@onPreviewKeyEvent false
+                            if (it.type == KeyEventType.KeyDown) enter()
+                            true
+                        },
+                    selected = one == shownSection,
+                )
+                Spacer(Modifier.height(4.dp))
+            }
         }
         Column(
-            Modifier.offset(x = 328.dp).width(584.dp).testTag(if (open) "screen:settings_form" else "screen:settings_account")
+            Modifier.offset(x = 328.dp).width(584.dp)
+                .testTag(if (open) "screen:settings_form" else "screen:settings_${shownSection.name.lowercase()}")
                 .onFocusChanged { inSection = it.hasFocus },
         ) {
             Text(
-                stringResource(if (open) R.string.settings_edit_login else R.string.settings_account),
+                stringResource(if (open) R.string.settings_edit_login else shownSection.title),
                 Modifier.padding(top = 34.dp).testTag("heading"), style = AppText.Heading, color = AppColors.Text,
             )
             // Each of the two starts at its top.
-            val scroll = key(open) { rememberScrollState() }
+            val scroll = key(open, shownSection) { rememberScrollState() }
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(top = 16.dp, bottom = 27.dp)) {
-                if (form == null) Facts(model, state, section, entry, onLoading) else Form(model, form, section, entry)
+                when {
+                    form != null -> Form(model, form, section, entry)
+                    shownSection == Section.ACCOUNT -> Facts(model, state, section, entry, onLoading)
+                    else -> About(model, state, section, entry)
+                }
             }
         }
+        SaveLogDialog(model)
+        ShortMessage(state.message)
+    }
+}
+
+/** The sections that are built. [number] is the place of the entry among the four of the finished screen. */
+private enum class Section(val number: Int, val title: Int) {
+    ACCOUNT(1, R.string.settings_account), ABOUT(4, R.string.settings_about),
+}
+
+/** The version and "Save log". The rest of the section comes with S45. */
+@Composable
+private fun About(model: SettingsViewModel, state: SettingsState, section: FocusRequester, save: FocusRequester) {
+    Text(
+        stringResource(R.string.settings_version, state.appVersion), Modifier.testTag("version"),
+        style = AppText.Body, color = AppColors.Text,
+    )
+    Spacer(Modifier.height(20.dp))
+    AppButton(
+        stringResource(R.string.settings_save_log), model::saveLog,
+        Modifier.testTag("save_log").focusRequester(save).leads(left = section), AppIcons.Download,
+    )
+    Spacer(Modifier.height(12.dp))
+    Text(
+        stringResource(R.string.settings_save_log_note), Modifier.testTag("save_log_note"),
+        style = AppText.Body, color = AppColors.SecondText,
+    )
+    state.logPath?.let {
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.settings_log_path, it), Modifier.testTag("log_path"), style = AppText.Body, color = AppColors.Text)
     }
 }
 

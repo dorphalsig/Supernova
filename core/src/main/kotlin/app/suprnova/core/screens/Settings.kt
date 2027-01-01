@@ -29,7 +29,7 @@ interface SettingsViewModel {
     fun setChannelReference(on: Boolean)
     fun setDebugLog(on: Boolean)
     fun saveLog()                                                             // prepares the file
-    fun saveLogTo(target: Uri)                                                // the answer of the dialog. Needs no pass
+    fun saveLogTo(target: Uri?)                                               // the answer of the dialog, null if it made no file. Needs no pass
     fun saveLogToStorage()                                                    // no app handles the dialog. Needs no pass
 }
 

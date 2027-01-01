@@ -467,5 +467,8 @@
     <string name="settings_debug_log">Debug log</string>
     <string name="settings_debug_log_note">More detail for finding errors. Never contains your login.</string>
     <string name="settings_save_log">Save log</string>
+    <string name="settings_log_saved">Log saved</string>
+    <string name="settings_log_not_saved">The log was not saved</string>
+    <string name="settings_log_path">Saved to %1$s</string>
     <string name="settings_save_log_note">You choose where to keep the file. The app never sends a log by itself.</string>
 </resources>

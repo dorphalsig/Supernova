@@ -17,4 +17,6 @@ internal fun settingsViewModelPart(graph: CoreGraph): SettingsViewModel = RealSe
     addresses = graph.typedAddress,
     device = graph.deviceFacts,
     zone = graph.zone,
+    logFile = graph.logFile,
+    openTarget = { graph.context.contentResolver.openOutputStream(it, "wt") },
 )

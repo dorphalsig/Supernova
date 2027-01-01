@@ -40,6 +40,10 @@ class LogProvider : SLF4JServiceProvider {
 }
 
 private const val PLACES = 5
+private val DECODER_NAME = Regex("[A-Za-z0-9._-]{1,100}")
+
+/** The name of a decoder of the device, such as c2.qti.avc.decoder. The one text that the log writes (DEC-36). */
+internal class DecoderName(val name: String)
 
 /** The logger of one part. LoggingEventAware: without it, SLF4J would glue the pairs of the fluent API into the text. */
 private class PartLogger(part: String) : AbstractLogger(), LoggingEventAware {
@@ -73,6 +77,8 @@ private class PartLogger(part: String) : AbstractLogger(), LoggingEventAware {
 
     private fun clean(value: Any?): Any? = when (value) {
         null, is Number, is Boolean, is AccountId, is TitleId, is ListingId, is ServerNumber -> value
+        // Android's name of a decoder. A text of another shape is removed like any other.
+        is DecoderName -> if (DECODER_NAME.matches(value.name)) value.name else "[String removed]"
         // The name, because an enum can override toString.
         is Enum<*> -> value.name
         else -> "[String removed]"

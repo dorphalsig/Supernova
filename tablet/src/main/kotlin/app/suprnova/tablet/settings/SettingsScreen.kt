@@ -34,6 +34,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import app.suprnova.tablet.frame.ShortMessage
+import app.suprnova.core.screens.SaveLogDialog
+import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,9 +77,10 @@ import java.time.ZoneId
 private val FORM_WIDTH = 560.dp
 
 /**
- * Settings on the tablet, inside the menu of the app: the section Account and its form, frames T20, T20b, P4b and P4c.
- * Sideways the sections stand beside the open one. Upright the arrow does the same as Back. Only Account is built, so
- * [startAtRegions] is not used until S43. In the form Back is Cancel; every other Back is left to the frame.
+ * Settings on the tablet, inside the menu of the app: the section Account with its form, frames T20, T20b, P4b and P4c, and
+ * About, frames T20e and P4f. Sideways the sections stand beside the open one. Upright they are a list of their own, frame
+ * P4, and the arrow of a section does the same as Back. Regions is not built, so [startAtRegions] is not used until S43. In
+ * the form Back is Cancel, on an upright section it leads to the list, and every other Back is left to the frame.
  */
 @Composable
 fun SettingsScreen(model: SettingsViewModel, startAtRegions: Boolean, onLoading: () -> Unit, onBack: () -> Unit) {
@@ -85,6 +92,10 @@ fun SettingsScreen(model: SettingsViewModel, startAtRegions: Boolean, onLoading:
     // The keyboard must not stay open for a field below the prompt.
     val focus = LocalFocusManager.current
     LaunchedEffect(state.needsPin) { if (state.needsPin) focus.clearFocus() }
+    // null: nothing is chosen yet, so an upright tablet shows the list and a tablet held sideways shows Account.
+    var chosen by rememberSaveable { mutableStateOf<Section?>(null) }
+    // The form belongs to Account, also when "Check login and address" opened it.
+    LaunchedEffect(form != null) { if (form != null) chosen = Section.ACCOUNT }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Read without the keyboard, which would make an upright screen look like one held sideways.
@@ -92,49 +103,115 @@ fun SettingsScreen(model: SettingsViewModel, startAtRegions: Boolean, onLoading:
         // The bar at the bottom lies between this screen and the lower edge, so the keyboard covers that much less.
         val keyboard = Modifier.consumeWindowInsets(PaddingValues(bottom = if (sideways) 0.dp else BarHeight))
             .windowInsetsPadding(WindowInsets.ime)
+        val section = if (form != null) Section.ACCOUNT else chosen ?: Section.ACCOUNT.takeIf { sideways }
+        val toList = { chosen = null }
+        BackHandler(enabled = !sideways && section != null && form == null && !state.needsPin) { toList() }
         Row(Modifier.fillMaxSize()) {
-            if (sideways) Sections()
-            Column(Modifier.weight(1f).testTag(if (form == null) "screen:settings_account" else "screen:settings_form")) {
-                val heading = stringResource(if (form == null) R.string.settings_account else R.string.settings_edit_login)
-                if (sideways) {
-                    Text(
-                        heading, Modifier.padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 24.dp).testTag("heading"),
-                        style = AppText.Heading, color = AppColors.Text,
-                    )
-                } else {
-                    Header(heading, if (form == null) onBack else cancel)
+            if (sideways) {
+                Sections(checkNotNull(section)) { one ->
+                    // Another section ends the form, as Cancel does.
+                    if (form != null && one != Section.ACCOUNT) cancel()
+                    chosen = one
                 }
-                // Each of the two starts at its top.
-                val scroll = key(form == null) { rememberScrollState() }
-                Column(
-                    keyboard.fillMaxSize().verticalScroll(scroll).padding(
-                        // The fields of the frames keep their width also on the smallest screens of both ways to hold it.
-                        start = if (form != null && !sideways) 20.dp else 24.dp,
-                        end = if (form == null) 24.dp else if (sideways) 16.dp else 20.dp,
-                        bottom = 16.dp,
-                    ),
-                    horizontalAlignment = if (sideways) Alignment.Start else Alignment.CenterHorizontally,
-                ) {
-                    if (form == null) Facts(model, state, onLoading) else Form(model, form, cancel)
+            }
+            if (section == null) {
+                SectionList { chosen = it }
+            } else {
+                val tag = if (form != null) "settings_form" else "settings_${section.name.lowercase()}"
+                Column(Modifier.weight(1f).testTag("screen:$tag")) {
+                    val heading = stringResource(if (form != null) R.string.settings_edit_login else section.title)
+                    if (sideways) {
+                        Text(
+                            heading, Modifier.padding(start = 24.dp, top = 18.dp, end = 24.dp, bottom = 24.dp).testTag("heading"),
+                            style = AppText.Heading, color = AppColors.Text,
+                        )
+                    } else {
+                        Header(heading, if (form == null) toList else cancel)
+                    }
+                    // Each of them starts at its top.
+                    val scroll = key(form == null, section) { rememberScrollState() }
+                    Column(
+                        keyboard.fillMaxSize().verticalScroll(scroll).padding(
+                            // The fields of the frames keep their width also on the smallest screens of both ways to hold it.
+                            start = if (form != null && !sideways) 20.dp else 24.dp,
+                            end = if (form == null) 24.dp else if (sideways) 16.dp else 20.dp,
+                            bottom = 16.dp,
+                        ),
+                        horizontalAlignment = if (sideways) Alignment.Start else Alignment.CenterHorizontally,
+                    ) {
+                        when {
+                            form != null -> Form(model, form, cancel)
+                            section == Section.ACCOUNT -> Facts(model, state, onLoading)
+                            else -> About(model, state)
+                        }
+                    }
                 }
             }
         }
+        SaveLogDialog(model)
+        ShortMessage(state.message)
     }
+}
+
+/** The sections that are built. [number] is the place of the entry among the four of the finished screen. */
+private enum class Section(val number: Int, val title: Int) {
+    ACCOUNT(1, R.string.settings_account), ABOUT(4, R.string.settings_about),
 }
 
 /** The left column of a tablet held sideways: the title and the sections that are built. */
 @Composable
-private fun Sections() {
+private fun Sections(open: Section, onChoose: (Section) -> Unit) {
     Column(Modifier.padding(start = 24.dp, top = 12.dp).width(240.dp).testTag("screen:settings_sections")) {
         Text(stringResource(R.string.common_settings), Modifier.testTag("title"), style = AppText.Title, color = AppColors.Text)
         Spacer(Modifier.height(22.dp))
-        Box(
-            Modifier.fillMaxWidth().testTag("section_1").clip(RoundedCornerShape(8.dp)).background(AppColors.High)
-                // The only section is always the open one.
-                .clickable(role = Role.Tab) {}.semantics { selected = true }.heightIn(min = 48.dp).padding(horizontal = 16.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            Text(stringResource(R.string.settings_account), style = AppText.Row, color = AppColors.Text)
+        Section.entries.forEach { one ->
+            SectionRow(one, Modifier.background(if (one == open) AppColors.High else Color.Transparent), one == open, onChoose)
+        }
+    }
+}
+
+/** The sections as a page of their own, on an upright tablet. */
+@Composable
+private fun SectionList(onChoose: (Section) -> Unit) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp).testTag("screen:settings_sections")) {
+        Text(
+            stringResource(R.string.common_settings), Modifier.padding(top = 15.dp, bottom = 19.dp).testTag("title"),
+            style = AppText.Title, color = AppColors.Text,
+        )
+        Section.entries.forEach { SectionRow(it, Modifier.heightIn(min = 56.dp), selected = false, onChoose) }
+    }
+}
+
+@Composable
+private fun SectionRow(section: Section, modifier: Modifier, selected: Boolean, onChoose: (Section) -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().testTag("section_${section.number}").clip(RoundedCornerShape(8.dp)).then(modifier)
+            .clickable(role = Role.Tab) { onChoose(section) }.semantics { this.selected = selected }
+            .heightIn(min = 48.dp).padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(stringResource(section.title), style = AppText.Row, color = AppColors.Text)
+    }
+}
+
+/** The version and "Save log". The rest of the section comes with S45. */
+@Composable
+private fun About(model: SettingsViewModel, state: SettingsState) {
+    Column(Modifier.fillMaxWidth()) {
+        Text(
+            stringResource(R.string.settings_version, state.appVersion), Modifier.testTag("version"),
+            style = AppText.Row, color = AppColors.Text,
+        )
+        Spacer(Modifier.height(24.dp))
+        AppButton(stringResource(R.string.settings_save_log), model::saveLog, Modifier.testTag("save_log"), AppIcons.Download)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            stringResource(R.string.settings_save_log_note), Modifier.testTag("save_log_note"),
+            style = AppText.Small, color = AppColors.SecondText,
+        )
+        state.logPath?.let {
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.settings_log_path, it), Modifier.testTag("log_path"), style = AppText.Small, color = AppColors.Text)
         }
     }
 }

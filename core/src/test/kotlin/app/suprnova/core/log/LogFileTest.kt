@@ -1,6 +1,7 @@
 package app.suprnova.core.log
 
 import android.content.Context
+import android.os.Build
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.suprnova.core.common.AccountId
@@ -254,5 +255,34 @@ class LogFileTest {
         assertFalse("A step" in text)
         assertFalse(File(context.getExternalFilesDir(null), "log.txt").exists())
         assertEquals(emptyList<String>(), logcat())
+    }
+
+    @Test fun theSavedCopyBeginsWithTheHeader() = runTest {
+        val file = RealLogFile(temp.root.resolve("log"), temp.root.resolve("cache"), temp.root, false, header = { "Suprnova 1\n" })
+        log.info("A line")
+        assertTrue(file.prepare())
+        val copy = ByteArrayOutputStream().also { assertTrue(file.writeTo(it)) }.toString()
+        assertTrue(copy, copy.startsWith("Suprnova 1\n") && "A line" in copy)
+    }
+
+    @Test fun theNameOfADecoderIsWrittenAndNoOtherText() {
+        logFile()
+        log.info("Decoder {}", DecoderName("c2.qti.avc.decoder"))
+        log.info("Decoder {}", DecoderName(address))
+        log.info("Decoder {}", DecoderName("zebrafjord quokkamoss"))
+        assertTrue(written(), "Decoder c2.qti.avc.decoder" in written())
+        assertNoPrivateValue(written())
+    }
+
+    @Test fun theLogFileOfTheAppNamesTheVersionTheDeviceAndItsScreen() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val file = CoreGraph(context, emptySet()).logFile
+        assertTrue(file.prepare())
+        val copy = ByteArrayOutputStream().also { assertTrue(file.writeTo(it)) }.toString()
+        val lines = copy.lines()
+        assertTrue(copy, lines[0].startsWith("Suprnova "))
+        assertTrue(copy, lines[1] == "Device: ${Build.MANUFACTURER} ${Build.MODEL}")
+        assertTrue(copy, lines[2].startsWith("Android ${Build.VERSION.RELEASE} "))
+        assertTrue(copy, Regex("""Screen: \d+x\d+ px, density \d+ dpi""").matches(lines[3]))
     }
 }

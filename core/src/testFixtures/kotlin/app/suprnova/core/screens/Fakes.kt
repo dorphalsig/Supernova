@@ -180,7 +180,7 @@ class FakeSettingsViewModel(initial: SettingsState) : SettingsViewModel, CallRec
     override fun setChannelReference(on: Boolean) = call("setChannelReference($on)")
     override fun setDebugLog(on: Boolean) = call("setDebugLog($on)")
     override fun saveLog() = call("saveLog()")
-    override fun saveLogTo(target: Uri) = call("saveLogTo($target)")
+    override fun saveLogTo(target: Uri?) = call("saveLogTo($target)")
     override fun saveLogToStorage() = call("saveLogToStorage()")
 }
 

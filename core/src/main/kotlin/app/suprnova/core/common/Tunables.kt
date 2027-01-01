@@ -86,6 +86,8 @@ object Tunables {
     fun EVENING(country: String): LocalTime = if (country == "DE" || country == "AT") LocalTime.of(20, 15) else LocalTime.of(20, 0)
 
     val MESSAGE_TIME = 4.seconds
+    /** A size that changes again within this time is not written to the log, only the last one. */
+    val LOG_SETTLE = 500.milliseconds
     val INFO_BAR_TIME = 4.seconds
     val NUMBER_ENTRY_TIME = 2.seconds
     /** The waits after wrong PIN 5, 6, 7, 8. The last one also applies to every later wrong PIN. */

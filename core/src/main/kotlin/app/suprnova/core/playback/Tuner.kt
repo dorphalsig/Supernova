@@ -65,6 +65,9 @@ class PlayerHolder {
 
     /** A channel with a picture loads, plays or reconnects. [Tuner] sets it, [VideoArea] keeps the screen on. */
     internal var keepScreenOn: Boolean by mutableStateOf(false)
+
+    /** The number of the stream that was opened last, for the lines about the picture area in the log. */
+    internal var stream: Long = 0
 }
 
 /** Turns off the player's own retries, so that a refused channel gets no request that [Tuner] does not know of. */

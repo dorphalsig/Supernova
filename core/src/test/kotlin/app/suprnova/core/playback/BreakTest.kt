@@ -175,7 +175,8 @@ class BreakTest {
         rig.tune(1)
         rig.untilPlaying(1)
         rig.provider.fail(Fault.Status(404), Endpoint.STREAM)
-        rig.until("it reconnects") { rig.tuner.state.value is PlayerState.Reconnecting }
+        // The first attempt has no wait. Its request can still be on its way when the state is there already.
+        rig.until("the first attempt asks the provider") { rig.tuner.state.value is PlayerState.Reconnecting && rig.tries(1) == 2 }
         rig.tuner.stopTrying()
         assertEquals(StopCause.UserStopped, (rig.tuner.state.value as PlayerState.Stopped).cause)
         val tries = rig.tries(1)

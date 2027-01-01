@@ -182,7 +182,7 @@ internal class Viewing(
         address = server
         val url = source.address(server) ?: return Failure.LOGIN_UNREADABLE
         log.debug("Opens stream {} at address {}", source.number, server.number)
-        val stream = parts.streams.open(url, parts.client(), permit, source.startAtMs())
+        val stream = parts.streams.open(url, parts.client(), permit, source.startAtMs(), source.number)
         stream.onTracks = { source.tracksChanged(stream) }
         stream.onFormat = { if (named.add(source.number)) logFormat(source.number, it) }
         // A listing with a picture that plays is better than the sound of this one.

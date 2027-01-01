@@ -75,6 +75,7 @@ import app.suprnova.tv.movies.MoviesScreen
 import app.suprnova.tv.pin.PinPrompt
 import app.suprnova.tv.player.PlayerScreen
 import app.suprnova.tv.setup.LoadingScreen
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Test
@@ -155,6 +156,11 @@ class SettingsScreenTest : ScreenChecks() {
                 val state = PinState.ChooseNewPin(repeat = false, didNotMatch = true, message = null)
                 Prompt(FakeViewModels(BUILT).also { it.pinModel.state.value = state })
             },
+            // Without the rows of frame 17q, which also holds what S45 adds.
+            ScreenState("about sideways and upright", "settings_about", longNames = null, open = { choose("section_4") }) { Settings(models("17q")) },
+            ScreenState("about with a path", "settings_about", longNames = null, open = { choose("section_4") }) {
+                Settings(models("17q").also { it.settings { state -> state.copy(logPath = "/storage/emulated/0/Android/data/app.suprnova/files/suprnova-log.txt") } })
+            },
             ScreenState("two long addresses", "settings_form", longNames = null) {
                 Settings(FakeViewModels(BUILT).also { models -> models.settings { it.copy(form = form(2, LONG)) } })
             },
@@ -171,7 +177,7 @@ class SettingsScreenTest : ScreenChecks() {
                 Themed { MoviesScreen(models.moviesModel, models.features, {}, {}, {}, {}) }
             },
         )
-        val expected = Regex("`section_[234]` is missing")
+        val expected = Regex("`section_[23]` is missing|`section_4`")
         val failure = runCatching {
             checkLayout(Device.TV, task = null, screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_account", "settings_form"), states = pins + settings + others)
         }.exceptionOrNull() ?: return
@@ -283,6 +289,7 @@ class SettingsScreenTest : ScreenChecks() {
             }
             models.pinModel.state.value = PinState.Correct
             hand.compose.waitForIdle()
+            if (row.screen == "settings_about") hand.choose("section_4")
             if (row.condition == "A load is not finished") {
                 models.settings { state ->
                     val parts = mapOf(CatalogPart.CHANNELS to PartState.Failed(SyncProblem.NO_ANSWER))
@@ -329,6 +336,7 @@ class SettingsScreenTest : ScreenChecks() {
                 "ChooseNewPin" -> ExampleStates.frames.getValue("09f").setUp(models)
                 "ChooseNewPin(repeat)" -> ExampleStates.frames.getValue("09g").setUp(models)
                 "ChooseNewPin(didNotMatch)" -> pin.value = PinState.ChooseNewPin(repeat = false, didNotMatch = true, message = null)
+                "saveDialogOpens" -> (models.settingsModel.saveDialogOpens as MutableSharedFlow<Unit>).tryEmit(Unit)
                 "form is set" -> models.settings { it.copy(form = form()) }
                 "form is null" -> models.settings { it.copy(form = null) }
                 "form with errors" -> models.settings { it.copy(form = form().copy(message = Message(R.string.common_login_no_network))) }
@@ -341,9 +349,9 @@ class SettingsScreenTest : ScreenChecks() {
     fun navigation() {
         // Rows of this story and the menu entry with the feature SETTINGS, beside the screens of the PIN prompt and Settings.
         val own = setOf("N050", "N460", "N462", "N464", "N466", "N480", "N482")
-        val screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_sections", "settings_account", "settings_form")
-        // Regions, privacy and about (S43 to S45).
-        val later = setOf("N294", "N298", "N300", "N302")
+        val screens = setOf("pin", "pin_login", "pin_new", "pin_repeat", "settings_sections", "settings_account", "settings_form", "settings_about")
+        // Regions and privacy (S43, S44), the rest of About (S45), and "no app can save", which has a test of its own.
+        val later = setOf("N294", "N298", "N300", "N357", "N359", "N361", "N365")
         // The ways back to Home and Movies are in `HomeNavigationTest`.
         val elsewhere = setOf("N531", "N533")
         checkNavigation(Device.TV, task = null, screens = screens + setOf("loading", "live_menu", "live_empty", "movies", "player_problem"),

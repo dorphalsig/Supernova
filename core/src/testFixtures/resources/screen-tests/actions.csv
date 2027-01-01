@@ -476,7 +476,6 @@ N474,tv,pin,back,,Opened from the loading screen,cancel,,loading,,S42
 N475,tablet,pin,back,,Opened from the loading screen,cancel,,loading,,S42
 N476,tv,settings_sections,back,,Opened from the loading screen,leave,,loading,,S42
 N477,tablet,settings_sections,back,,Opened from the loading screen,leave,,loading,,S42
-N478,tablet,settings_account,back,,"Upright, before S40",leave,,home,,S42
 N479,tablet,settings_account,back,,Opened from the loading screen,leave,,loading,,S42
 N480,tv,loading,choose,check_login,LOGIN_UNREADABLE,PinViewModel.open,,pin,,S41
 N481,tablet,loading,choose,check_login,LOGIN_UNREADABLE,PinViewModel.open,,pin,,S41
